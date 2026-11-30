@@ -9,6 +9,16 @@ import { rng, noise3, fbm3 } from './tex.js';
 import { buildGround, buildGrains, soilMaterial, imagePixels, sampleSoilH } from './ground.js';
 import * as PR from './props.js';
 
+// the queen wears the worker's hair, reshaped like her body (swollen gaster, heavier mesosoma); mirrors qdeform() in ant_build.py
+function queenHair(g) {
+  const h = g.clone(), P = h.attributes.position = h.attributes.position.clone(), R = h.attributes.aRig, ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < P.count; i++) { if (R.getX(i) > -0.5) continue; let x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    if (z < -0.27) { x *= 1.3; y = 0.242 + (y - 0.242) * 1.3; z = -0.27 + (z + 0.27) * 1.42; }
+    else if (z > -0.095 && z < 0.32) { y = 0.19 + (y - 0.19) * (1 + 0.24 * ss(0.17, 0.3, y)); x *= 1.14; }
+    P.setXYZ(i, x, y, z); }
+  return h;
+}
+
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, k) => a + (b - a) * k;
 
@@ -146,25 +156,33 @@ async function build(ctx) {
   const sunU = { uSunDir: { value: SUN }, uSunI: { value: 1 } };
   bladeMat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, sunU);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform vec3 uSunDir; uniform float uSunI;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; attribute vec2 aBuv; varying vec2 vBuv;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vBuv = aBuv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec2 vBuv; uniform vec3 uSunDir; uniform float uSunI;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ vec3 vd = normalize(vWP - cameraPosition); float bl = pow(max(dot(vd, uSunDir), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.85, 0.45) * (0.06 + 0.9 * bl) * uSunI; }`);
+{ vec3 vd = normalize(vWP - cameraPosition); float bl = pow(max(dot(vd, uSunDir), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.9, 1.0, 0.45) * (0.04 + 1.1 * bl) * uSunI; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ float vein = 0.5 + 0.5 * sin(vBuv.x * 3.14159 * 26.0); vec3 pp = -vViewPosition; vec3 dpx = dFdx(pp), dpy = dFdy(pp); float hx = dFdx(vein), hy = dFdy(vein);
+  vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); normal = normalize(abs(det) * normal - 0.004 * (hx * r1 + hy * r2) * sign(det));
+  diffuseColor.rgb *= 0.9 + 0.1 * vein; }`)
   };
   bladeMat.customProgramCacheKey = () => 'liv-blade';
-  const bladeTint = [new THREE.Color(1, 1, 1), new THREE.Color(1.08, 1.02, 0.85), new THREE.Color(0.9, 0.98, 0.9), new THREE.Color(1.15, 1.05, 0.78)];
+  const bladeTint = [0x6f8a3a, 0x7d8c40, 0x8e9248, 0xa49a58, 0xb9a565, 0xc8b47c, 0x9c8452, 0x5f7a34].map(c => new THREE.Color(c));
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
-  [0.12, 0.3, 0.55].forEach((bend, v) => {
+  [0.12, 0.3, 0.75].forEach((bend, v) => {
     const list = blades.filter(b => b.v === v && Math.hypot(b.x - DEW.x, b.z - DEW.z) > 4);
-    const im = new THREE.InstancedMesh(PR.bladeGeo(bend), bladeMat, list.length);
-    list.forEach((b, i) => { _q.setFromEuler(_e.set((R() - 0.5) * 0.12, b.yaw, (R() - 0.5) * 0.12)); _m.compose(_v.set(b.x, ground(b.x, b.z) - 0.3, b.z), _q, _s.set(b.w, b.h, b.h)); im.setMatrixAt(i, _m); im.setColorAt(i, bladeTint[(R() * 4) | 0]); });
+    const im = new THREE.InstancedMesh(PR.bladeGeo(bend, 8, v), bladeMat, list.length);
+    list.forEach((b, i) => { _q.setFromEuler(_e.set((R() - 0.5) * 0.12, b.yaw, (R() - 0.5) * 0.12)); _m.compose(_v.set(b.x, ground(b.x, b.z) - 0.3, b.z), _q, _s.set(b.w, b.h, b.h)); im.setMatrixAt(i, _m); im.setColorAt(i, bladeTint[(R() * bladeTint.length) | 0]); });
     surface.add(im);
   });
+  // nodding grass seed heads standing out of some clumps
+  { const heads = blades.filter((b, i) => i % 11 === 0 && b.h > 18), im = new THREE.InstancedMesh(PR.seedHeadGeo(), bladeMat, heads.length);
+    heads.forEach((b, i) => { _q.setFromEuler(_e.set((R() - 0.5) * 0.2, R() * 6.3, (R() - 0.5) * 0.2)); _m.compose(_v.set(b.x + 0.3, ground(b.x, b.z) - 0.2, b.z), _q, _s.set(b.h * 1.1, b.h * 1.1, b.h * 1.1)); im.setMatrixAt(i, _m); im.setColorAt(i, bladeTint[4 + ((R() * 3) | 0)]); });
+    surface.add(im); }
   progress(0.4);
 
   // pebbles: gravel disc + scattered outside
-  const pebMat = new THREE.MeshStandardMaterial({ roughness: 0.78, flatShading: false, metalness: 0, envMap, envMapIntensity: 0.6 });
-  const pebCols = [0xb8afa4, 0xb08a76, 0x8a837c, 0x4a443f, 0x8e5a44, 0xa89a8a, 0x6c5c52].map(c => new THREE.Color(c));
+  const pebMat = PR.rockMaterial(envMap);
+  const pebCols = [0x9a9288, 0x8e7464, 0x726c66, 0x3e3935, 0x76503e, 0x8c8072, 0x5a4e46, 0xa0907a].map(c => new THREE.Color(c));
   const pebbles = [];
   for (let i = 0; i < 640; i++) {
     const near = i < 300, a = R() * 6.283, r = near ? 3.4 + Math.pow(R(), 1.3) * 12 : 4 + Math.sqrt(R()) * 40;
@@ -393,14 +411,15 @@ async function build(ctx) {
   // Blender-made ant: LOD0 (+ ~1100 hair strands) near the camera, LOD1, LOD2; all animated in the vertex shader
   const mo = { envMap, uTime, sunDir: { value: SUN }, sunI: sunU.uSunI };
   const antMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm }); antMat.userData.U.uWalk = uTime;   // crowd legs run on the clock
-  const antMatL2 = antMaterial({ ...mo, col: A.col }); antMatL2.userData.U.uWalk = uTime;
+  const antMatL2 = antMaterial({ ...mo, col: A.col, fuzz: 1 }); antMatL2.userData.U.uWalk = uTime;   // distant ants: a soft hair-fuzz rim instead of strands
+  const antMatL1 = antMaterial({ ...mo, col: A.col, nrm: A.nrm, fuzz: 0.8 }); antMatL1.userData.U.uWalk = uTime;
   const hairMat = hairMaterial(mo); hairMat.userData.U.uWalk = uTime;
   const guideMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm }), guideHair = hairMaterial(mo); guideHair.userData.U.uWalk = guideMat.userData.U.uWalk;
   const queenMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm, vertexColors: true, rimCol: 0xffc080 });
   const pupaMat = antMaterial({ ...mo, col: A.col, fold: 1, pale: 1, rimCol: 0xfff0d8 });
-  const antMats = [antMat, antMatL2, guideMat, queenMat, pupaMat];
+  const antMats = [antMat, antMatL1, antMatL2, guideMat, queenMat, pupaMat];
   const GEOS = { lod0: A.lod0, lod1: A.lod1, lod2: A.lod2, hair: A.hair };
-  const crowdOpts = o => Object.assign({ geos: GEOS, mat: antMat, loMat: antMatL2, hairMat }, o);
+  const crowdOpts = o => Object.assign({ geos: GEOS, mat: antMat, midMat: antMatL1, loMat: antMatL2, hairMat }, o);
   // carried items
   const off = (x, y, z, s, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(s, s, s));
   const larvaGeo = PR.larvaGeo(), eggGeo = PR.eggGeo();
@@ -409,7 +428,7 @@ async function build(ctx) {
   const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 30, off: off(0, 0.19, 0.72, 0.13), colors: pebCols };
   const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 20, off: off(0, 0.02, 0.76, 0.5, Math.PI / 2) };
   const carryHusk = { geo: huskGeo, mat: huskMat, max: 30, off: off(0, 0.18, 0.7, 1.0, Math.PI / 2, 0.6) };
-  const trail = new Crowd(crowdOpts({ max: [4, 16, 120], dist: [2.8, 9], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN }));
+  const trail = new Crowd(crowdOpts({ max: [2, 16, 120], dist: [2.8, 9], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN }));
   scene.add(trail.group);
   // one closed track = the whole route, in lanes; lanes are wider on the surface than in tunnels
   const lanes = [[-1, 2.7], [1, 2.7], [-1, 1.75], [1, 1.75]].map(([lane, sw]) => { const pts = []; for (let i = 0; i < NS; i += 2) { const surfK = ss(-1.6, -0.2, PY[i]); const inCh = chambers.some(ch => ch.zone > 0 && inside(ch, PX[i], PY[i], PZ[i], 0.8)); const w = lerp(inCh ? 1.7 : 0.82, sw, surfK);
@@ -425,7 +444,7 @@ async function build(ctx) {
   const trailUpdate = trail.update.bind(trail);
   trail.update = (dt, cam) => { for (let i = 0; i < trail.items.length; i++) { const it = trail.items[i]; if (it.carryBase >= 0) it.carry = ZONE_CARRY[zoneOf(it.s)]; } trailUpdate(dt, cam); };
   // patrollers and nest workers on the disc around the mound
-  const disc = new Crowd(crowdOpts({ max: [2, 12, 24], dist: [2.8, 9], farDist: 70, carry: [carryPeb], sun: SUN }));
+  const disc = new Crowd(crowdOpts({ max: [1, 12, 24], dist: [2.8, 9], farDist: 70, carry: [carryPeb], sun: SUN }));
   for (let k = 0; k < 5; k++) { const rr = 5.5 + k * 2.2, pts = []; for (let a = 0; a <= 64; a++) { const t = a / 64 * 6.283, w = rr + Math.sin(t * 3 + k) * 1.2, x = Math.cos(t) * w, z = Math.sin(t) * w; pts.push([x, groundBase(x, z) + 0.01, z]); }
     const tr = makeTrack(pts); for (let j = 0; j < 4; j++) disc.walker(tr, R() * tr.len, (R() < 0.5 ? 1 : -1) * (0.3 + R() * 0.3), { carry: R() < 0.4 ? 0 : -1 }); }
   surface.add(disc.group);
@@ -493,6 +512,7 @@ async function build(ctx) {
     const queen = new THREE.InstancedMesh(instanceGeo(A.queen, 1), queenMat, 1); queen.frustumCulled = false;
     _m.compose(place(ch, qx, qz), _q.setFromEuler(_e.set(0, qyaw, 0)), _s.setScalar(1.45)); queen.setMatrixAt(0, _m);
     queen.geometry.attributes.aAnim.array.set([0, 0.5, 1.1, 0]); zoneGroups[6].add(queen);
+    const qh = new THREE.InstancedMesh(instanceGeo(queenHair(A.hair), 1, queen.geometry.attributes.aAnim), hairMat, 1); qh.instanceMatrix = queen.instanceMatrix; qh.frustumCulled = false; zoneGroups[6].add(qh);
     const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 1.75 + R() * 0.3 + (Math.abs(Math.cos(a - qyaw)) * 1.15), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.3, pitch: -0.22, ant: 4 + R() * 3, mode: i % 3 ? 1 : 0 }); }
     statics(6, att);
     const eggs = []; const ex = qx - Math.sin(qyaw) * 4.2, ez = qz - Math.cos(qyaw) * 4.2;

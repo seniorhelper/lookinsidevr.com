@@ -67,14 +67,14 @@ void rig(inout vec3 p, inout vec3 n) {
 }`;
 
 function commonUniforms(o) {
-  return { uWalk: { value: 0 }, uTime: o.uTime || { value: 0 }, uFold: { value: o.fold || 0 }, uRim: { value: 0.4 }, uRimCol: { value: new THREE.Color(o.rimCol || 0xffd7a0) },
+  return { uWalk: { value: 0 }, uTime: o.uTime || { value: 0 }, uFold: { value: o.fold || 0 }, uRim: { value: 0.4 }, uFuzz: { value: o.fuzz || 0 }, uRimCol: { value: new THREE.Color(o.rimCol || 0xffd7a0) },
     uSunDir: o.sunDir || { value: new THREE.Vector3(0.8, 0.34, -0.5).normalize() }, uSunI: o.sunI || { value: 1 }, uPale: { value: o.pale || 0 } };
 }
 
 // Chitin: baked albedo*AO (rgb) + gloss (a), baked normal map, clearcoat, warm translucency on thin parts when backlit.
 export function antMaterial(o = {}) {
   const m = new THREE.MeshPhysicalMaterial({ map: o.col, normalMap: o.nrm || null, normalScale: new THREE.Vector2(1, 1), roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.2,
-    envMap: o.envMap || null, envMapIntensity: 0.7, vertexColors: !!o.vertexColors });
+    envMap: o.envMap || null, envMapIntensity: 0.5, vertexColors: !!o.vertexColors });
   const U = commonUniforms(o); m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -82,18 +82,18 @@ export function antMaterial(o = {}) {
       .replace('#include <begin_vertex>', 'vec3 transformed = rp;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 rp = position; rig(rp, objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uRim; uniform vec3 uRimCol; uniform vec3 uSunDir; uniform float uSunI; uniform float uPale; varying float vThin; float gGloss;`)
+uniform float uRim; uniform float uFuzz; uniform vec3 uRimCol; uniform vec3 uSunDir; uniform float uSunI; uniform float uPale; varying float vThin; float gGloss;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-gGloss = diffuseColor.a; diffuseColor.a = 1.0; diffuseColor.rgb *= 1.15;
+gGloss = diffuseColor.a; diffuseColor.a = 1.0; diffuseColor.rgb *= 0.95;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.85, 0.76) * (0.8 + 0.4 * diffuseColor.r), uPale);`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(0.72, 0.28, gGloss);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(0.86, 0.34, smoothstep(0.15, 0.85, gGloss));`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-material.clearcoat = mix(0.05, 0.9, smoothstep(0.62, 0.85, gGloss)) * (1.0 - 0.6 * uPale); material.clearcoatRoughness = mix(0.45, 0.1, gGloss);`)
+material.clearcoat = 0.3 * smoothstep(0.55, 0.8, gGloss) * (1.0 - 0.6 * uPale); material.clearcoatRoughness = mix(0.5, 0.22, gGloss);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 vv = normalize(vViewPosition); float fr = pow(1.0 - clamp(dot(vv, normal), 0.0, 1.0), 3.0);
   vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   float back = pow(max(dot(-vv, L), 0.0), 6.0) * vThin;            // light shining through thin legs and antennae
-  totalEmissiveRadiance += uRimCol * fr * uRim * 0.25 + diffuseColor.rgb * vec3(1.0, 0.45, 0.2) * back * 1.6 * uSunI; }`);
+  totalEmissiveRadiance += uRimCol * fr * uRim * 0.25 + vec3(0.7, 0.46, 0.2) * pow(fr, 1.6) * uFuzz * (0.15 + 0.35 * uSunI) + diffuseColor.rgb * vec3(1.0, 0.45, 0.2) * back * 1.6 * uSunI; }`);
   };
   m.customProgramCacheKey = () => 'liv-ant2';
   return m;
@@ -101,7 +101,7 @@ material.clearcoat = mix(0.05, 0.9, smoothstep(0.62, 0.85, gGloss)) * (1.0 - 0.6
 
 // Hair: view-facing ribbons along combed strands, alpha-to-coverage (no sorting), Kajiya-Kay style highlight along the strand.
 export function hairMaterial(o = {}) {
-  const m = new THREE.MeshStandardMaterial({ color: o.color || 0xb98544, roughness: 0.6, metalness: 0, envMap: o.envMap || null, envMapIntensity: 0.6, side: THREE.DoubleSide, alphaToCoverage: true });
+  const m = new THREE.MeshStandardMaterial({ color: o.color || 0xa87436, roughness: 0.55, metalness: 0, envMap: o.envMap || null, envMapIntensity: 0.6, side: THREE.DoubleSide, alphaToCoverage: true });
   const U = commonUniforms(o); m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -114,7 +114,7 @@ IM = modelMatrix * instanceMatrix;
 #endif
 mat3 M3 = mat3(IM); vec3 wp = (IM * vec4(rp, 1.0)).xyz; vec3 tw = normalize(M3 * tl); vec3 vw = normalize(cameraPosition - wp);
 vec3 sw = normalize(cross(tw, vw)); float s2 = dot(M3[0], M3[0]);
-float wdt = aHair.z * mix(1.0, 0.2, aHair.y);
+float wdt = aHair.z * (1.0 - aHair.y);
 rp += (transpose(M3) * sw) / s2 * wdt * aHair.x;
 vec3 objectNormal = (transpose(M3) * normalize(cross(sw, tw))) / s2;
 vH = aHair.xy; vTW = tw; vWH = wp;`)
@@ -123,11 +123,11 @@ vH = aHair.xy; vTW = tw; vWH = wp;`)
 uniform vec3 uSunDir; uniform float uSunI; varying vec2 vH; varying vec3 vTW; varying vec3 vWH;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 diffuseColor.rgb *= mix(0.5, 1.1, vH.y);
-diffuseColor.a = clamp((1.0 - vH.x * vH.x) * 1.6, 0.0, 1.0) * (1.0 - smoothstep(0.85, 1.0, vH.y));`)
+diffuseColor.a = clamp((1.0 - vH.x * vH.x) * 1.4, 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, vH.y)) * 0.9;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 V = normalize(cameraPosition - vWH); vec3 H = normalize(uSunDir + V); float th = dot(vTW, H);
   float kk = pow(sqrt(max(0.0, 1.0 - th * th)), 90.0); float back = pow(max(dot(-V, uSunDir), 0.0), 6.0);
-  totalEmissiveRadiance += (vec3(1.0, 0.86, 0.6) * kk * 0.3 + diffuseColor.rgb * back * 1.0) * uSunI; }`)
+  totalEmissiveRadiance += (vec3(1.0, 0.86, 0.6) * kk * 0.3 + diffuseColor.rgb * vec3(1.2, 0.8, 0.4) * back * 1.6) * uSunI; }`)
       .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);');
   };
   m.customProgramCacheKey = () => 'liv-hair2';

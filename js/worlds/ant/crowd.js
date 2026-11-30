@@ -34,13 +34,13 @@ export function shadowTex() {
 
 export class Crowd {
   constructor(o) {
-    const { geos, mat, loMat, hairMat, max = [8, 40, 150], dist = [3.2, 14], farDist = 120, carry = [], shadow = 0.42 } = o;
+    const { geos, mat, loMat, midMat, hairMat, max = [8, 40, 150], dist = [3.2, 14], farDist = 120, carry = [], shadow = 0.42 } = o;
     this.group = new THREE.Group(); this.items = []; this.d0 = dist[0] ** 2; this.d1 = dist[1] ** 2; this.far2 = farDist * farDist; this.t = 0; this.rr = 0;
     this.sun = o.sun || null;   // Vector3 sun direction (surface) or null (shadow straight down)
     this.lods = [];
     [geos.lod0, geos.lod1, geos.lod2].forEach((g, k) => {
       if (!g || !max[k]) { this.lods.push(null); return; }
-      const im = new THREE.InstancedMesh(instanceGeo(g, max[k]), k === 2 && loMat ? loMat : mat, max[k]);
+      const im = new THREE.InstancedMesh(instanceGeo(g, max[k]), k === 2 && loMat ? loMat : k === 1 && midMat ? midMat : mat, max[k]);
       im.frustumCulled = false; im.count = 0; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(im); this.lods.push(im);
     });
     if (geos.hair && hairMat && this.lods[0]) {   // hair shares LOD0's instance buffers

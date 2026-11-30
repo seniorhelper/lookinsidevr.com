@@ -49,10 +49,11 @@ def frames(P, up_hint=(0, 0, 1)):
 
 class Part:
     """A lofted, closed surface: grid of rings along a path with pole caps. Keeps (t, theta) for detail functions."""
-    def __init__(self, name, P, section, nt, nth, up_hint=(0, 0, 1), rig=(-1, 0, 0), piv=(0, 0, 0), piv2=(0, 0, 0), kind='body', wfun=None):
+    def __init__(self, name, P, section, nt, nth, up_hint=(0, 0, 1), rig=(-1, 0, 0), piv=(0, 0, 0), piv2=(0, 0, 0), kind='body', wfun=None, cluster=0.35):
         self.name, self.kind = name, kind
         T, S, U = frames(P, up_hint)
-        t = np.linspace(0, 1, nt)[1:-1]; th = np.linspace(0, 2 * math.pi, nth, endpoint=False)
+        u_ = np.linspace(0, 1, nt)[1:-1]; t = (1 - cluster) * u_ + cluster * (0.5 - 0.5 * np.cos(np.pi * u_));   # rings gather at the ends (crisp joints)
+        th = np.linspace(0, 2 * math.pi, nth, endpoint=False)
         Pi = interp_path(P, t); Si = interp_path(S, t); Ui = interp_path(U, t)
         Si /= np.linalg.norm(Si, axis=1)[:, None]; Ui /= np.linalg.norm(Ui, axis=1)[:, None]
         tt, hh = np.meshgrid(t, th, indexing='ij')
@@ -143,15 +144,18 @@ def build_parts(res, queen=False):
     parts.append(head)
     # clypeus: low plate on the front of the face, between the antennal sockets
     if res != 'l2':
-        cly_keys = [(0.535, 0.262, 0.236, 0.02), (0.545, 0.272, 0.222, 0.06), (0.565, 0.268, 0.214, 0.07), (0.585, 0.25, 0.214, 0.05), (0.592, 0.236, 0.222, 0.015)]
-        parts.append(body_loft('clypeus', cly_keys, 2.4, n(90, 8, 4), n(120, 10, 4), rig=HEAD, piv=NECK, kind='clypeus'))
+        # clypeus: a low flat plate on the front of the face, front margin slightly concave
+        cly_keys = [(0.528, 0.262, 0.248, 0.02), (0.538, 0.266, 0.240, 0.062), (0.556, 0.262, 0.234, 0.07), (0.568, 0.254, 0.233, 0.064), (0.575, 0.246, 0.236, 0.02)]
+        cl = body_loft('clypeus', cly_keys, 2.6, n(90, 8, 4), n(120, 10, 4), rig=HEAD, piv=NECK, kind='clypeus')
+        cl.grid[..., 1] -= 0.009 * np.clip(1 - (cl.grid[..., 0] / 0.068) ** 2, 0, 1) * ss(0.55, 0.575, cl.grid[..., 1])
+        parts.append(cl)
     # compound eyes, oval, at the middle of the head sides
     for s in (1, -1):
-        cx = s * 0.142
+        cx = s * 0.141
         P = np.stack([np.full(32, cx), np.linspace(0.40, 0.475, 32), np.full(32, 0.258)], 1)
         def sec(tt, hh, s=s):
             k = np.sqrt(np.clip(1 - (2 * tt - 1) ** 2, 0, 1))
-            return superellipse(0.028 * k, 0.031 * k, hh, 2.0)
+            return superellipse(0.02 * k, 0.03 * k, hh, 2.0)
         parts.append(Part('eye', P, sec, n(120, 9, 4), n(140, 10, 4), rig=HEAD, piv=NECK, kind='eye'))
     # mandibles: triangular toothed blades, closed and overlapping at the tips
     for s in (1, -1):
@@ -218,17 +222,22 @@ def build_parts(res, queen=False):
             rid = pr * 2 + si; reach = np.linalg.norm(tip - hip)
             def seg(name, a, b, rfun, nt, nth, bend=None, kind='leg'):
                 P = spline([a, (a + b) / 2 + (bend if bend is not None else 0), b], 24)
-                def sec(tt, hh): r = rfun(tt); return r * np.cos(hh), r * np.sin(hh) * 0.92
-                p = Part(name, P, sec, nt, nth, up_hint=(0, 0, 1), rig=(rid, 0, 0), piv=hip, piv2=knee, kind=kind)
+                def sec(tt, hh): r = rfun(tt); return r * np.cos(hh), r * np.sin(hh) * 0.8   # slightly flattened shafts
+                p = Part(name, P, sec, nt, nth, up_hint=(0, 0, 1), rig=(rid, 0, 0), piv=hip, piv2=knee, kind=kind, cluster=1.0)
                 p.wfun = lambda V: np.clip(np.linalg.norm(V - hip, axis=-1) / reach, 0, 1)
                 parts.append(p)
+            # narrow proximal neck (condyle, dark membrane) -> tapered shaft -> distal socket rim, closed flat
+            def J(tt, r, neck=0.42):
+                nk = neck + (1 - neck) * ss(0.015, 0.09, tt); cup = 1 + 0.12 * ss(0.86, 0.95, tt)
+                close = np.sqrt(np.clip(1 - ((np.clip(tt, 0.975, 1) - 0.975) / 0.025) ** 2, 0, 1)) * np.sqrt(np.clip(1 - ((0.015 - np.clip(tt, 0, 0.015)) / 0.015) ** 2, 0, 1))
+                return r * nk * cup * close + 0.0008
             cap = lambda tt, k=0.12: np.sqrt(np.clip(1 - ((np.clip(tt, 0, k) - k) / k) ** 2, 0, 1)) * np.sqrt(np.clip(1 - ((np.clip(tt, 1 - k, 1) - (1 - k)) / k) ** 2, 0, 1))
             rc = 0.040 if pr == 0 else 0.032
-            seg('coxa', hip, cox, lambda tt: (rc - 0.006 * tt) * cap(tt, 0.2), n(60, 7, 3), n(56, 7, 3))
-            if res != 'l2': seg('troch', cox, tro + (tro - cox) * 0.6, lambda tt: 0.022 * cap(tt, 0.3), n(30, 5, 3), n(40, 6, 3))
-            seg('femur', tro, knee, lambda tt: (0.019 + 0.016 * np.sin(np.clip(tt * 1.25, 0, 1) * math.pi) ** 1.3 * (1 - 0.3 * tt)) * cap(tt, 0.1) + 0.002, n(140, 12, 3), n(64, 9, 3),
+            seg('coxa', hip, cox, lambda tt: J(tt, rc - 0.008 * tt, 0.75), n(60, 7, 3), n(56, 7, 3))
+            if res != 'l2': seg('troch', cox, tro + (tro - cox) * 0.6, lambda tt: J(tt, 0.02, 0.6), n(30, 5, 3), n(40, 6, 3))
+            seg('femur', tro, knee, lambda tt: J(tt, 0.015 + 0.017 * np.sin(np.clip(tt * 1.2, 0, 1) * math.pi) ** 1.2 * (1 - 0.35 * tt)), n(140, 12, 3), n(64, 9, 3),
                 bend=np.array([0, 0, 0.012]))
-            seg('tibia', knee, ank, lambda tt: (0.0125 + 0.006 * tt ** 2) * cap(tt, 0.08) + 0.0015, n(140, 11, 3), n(48, 8, 3), bend=np.array([0, 0, 0.01]))
+            seg('tibia', knee, ank, lambda tt: J(tt, 0.0105 + 0.0055 * tt ** 1.5), n(140, 11, 3), n(48, 8, 3), bend=np.array([0, 0, 0.01]))
             if res == 'l2':
                 seg('tarsus', ank, tip, lambda tt: 0.009 * cap(tt, 0.2) + 0.001, 4, 3)
                 continue
@@ -239,12 +248,12 @@ def build_parts(res, queen=False):
             for k in range(5):
                 a = ank + (tip - ank) * (fr[k] - 0.01 * (k > 0)); b = ank + (tip - ank) * (fr[k + 1] - 0.004)
                 a[2] += 0.006 * (1 - fr[k]); b[2] += 0.006 * (1 - fr[k + 1])
-                r0 = 0.0105 - k * 0.0007
-                seg('tarsus', a, b, lambda tt, r0=r0: (r0 * (0.75 + 0.35 * tt)) * cap(tt, 0.15) + 0.0012, n(40, 6, 3), n(36, 6, 3), kind='tarsus')
+                r0 = 0.0072 - k * 0.0005
+                seg('tarsus', a, b, lambda tt, r0=r0: J(tt, r0 * (0.8 + 0.3 * tt), 0.55), n(40, 6, 3), n(36, 6, 3), kind='tarsus')
             for c in (-1, 1):   # paired tarsal claws
                 fwd = (tip - ank) / np.linalg.norm(tip - ank); side = np.cross(fwd, [0, 0, 1]); side /= np.linalg.norm(side)
                 cb = tip - fwd * 0.004; ce = tip + fwd * 0.016 + side * c * 0.007 + np.array([0, 0, -0.006])
-                seg('claw', cb, ce, lambda tt: 0.0032 * (1 - tt) ** 0.8 + 0.0004, n(24, 4, 3), n(16, 4, 3), bend=np.array([0, 0, 0.004]), kind='claw')
+                seg('claw', cb, ce, lambda tt: 0.002 * (1 - tt) ** 0.8 + 0.0003, n(24, 4, 3), n(16, 4, 3), bend=np.array([0, 0, 0.004]), kind='claw')
     # ---- antennae: socket at the front between the eyes; long scape to eye level; elbow; 12-segment funiculus with a slight club
     for si, s in enumerate((1, -1)):
         sock, elbow = np.array([s * 0.056, 0.528, 0.278]), np.array([s * 0.172, 0.382, 0.366])
@@ -252,7 +261,7 @@ def build_parts(res, queen=False):
         def aseg(a, b, rfun, nt, nth, w, kind='antenna', bend=None):
             P = spline([a, (a + b) / 2 + (bend if bend is not None else 0), b], 16)
             def sec(tt, hh): r = rfun(tt); return r * np.cos(hh), r * np.sin(hh)
-            parts.append(Part('ant', P, sec, nt, nth, rig=(rid, w, 0), piv=sock, piv2=elbow, kind=kind))
+            parts.append(Part('ant', P, sec, nt, nth, rig=(rid, w, 0), piv=sock, piv2=elbow, kind=kind, cluster=1.0))
         capA = lambda tt, k=0.15: np.sqrt(np.clip(1 - ((np.clip(tt, 0, k) - k) / k) ** 2, 0, 1)) * np.sqrt(np.clip(1 - ((np.clip(tt, 1 - k, 1) - (1 - k)) / k) ** 2, 0, 1))
         aseg(sock, elbow, lambda tt: (0.0085 + 0.004 * tt ** 1.5) * capA(tt, 0.08) + 0.0015, n(120, 9, 3), n(48, 8, 3), 0.3, bend=np.array([0, 0, 0.018]))
         fun = spline([elbow, np.array([s * 0.255, 0.56, 0.392]), np.array([s * 0.322, 0.74, 0.31]), np.array([s * 0.35, 0.83, 0.235])], 200)
@@ -291,7 +300,9 @@ def detail(p, V, N):
         fine = cell(160, (1, 0.35, 1))
         vent = ss(0.21, 0.185, z)                               # underside: much weaker sculpture
         eyezone = np.exp(-((y - 0.4375) / 0.05) ** 2 - ((np.abs(x) - 0.145) / 0.03) ** 2 - ((z - 0.258) / 0.04) ** 2)
-        out = (0.0032 * rid + 0.0008 * (1 - ss(0.0, 0.12, fine))) * (1 - 0.75 * vent) * (1 - eyezone) + 0.0005 * nz(80)
+        rid2 = (0.5 + 0.5 * np.cos(ang * 410 + warp * 4.0)) ** 3 * ss(0.575, 0.53, y)
+        pits = ss(0.13, 0.0, np.array([noise.noise(Vector(v * 260), noise_basis='VORONOI_F1') for v in V]))
+        out = (0.0028 * rid + 0.0009 * rid2 + 0.0008 * (1 - ss(0.0, 0.12, fine))) * (1 - 0.7 * vent) * (1 - eyezone) + 0.0004 * nz(80) - 0.0008 * pits * (1 - eyezone)
         # antennal fossae: shallow pits just behind the sockets
         for s in (1, -1):
             out -= 0.012 * np.exp(-((x - s * 0.06) / 0.03) ** 2 - ((y - 0.52) / 0.03) ** 2 - ((z - 0.285) / 0.03) ** 2)
@@ -314,7 +325,9 @@ def detail(p, V, N):
         sc = 34 if k == 'meso' else 52
         net = cell(sc, (1, 0.55, 1.2)); net2 = cell(sc * 2.3, (1, 1, 1))
         ridge = 1 - ss(0.0, 0.16, net)
-        out = 0.0058 * ridge + 0.0016 * (1 - ss(0.0, 0.12, net2)) + 0.0008 * nz(70)
+        net3 = cell(sc * 5.5)
+        pits = ss(0.13, 0.0, np.array([noise.noise(Vector(v * 240), noise_basis='VORONOI_F1') for v in V]))
+        out = 0.005 * ridge + 0.0016 * (1 - ss(0.0, 0.12, net2)) + 0.0007 * (1 - ss(0.0, 0.1, net3)) + 0.0006 * nz(70) - 0.0007 * pits
         if k == 'meso':
             y = V[:, 1]   # transverse arcs on the pronotum
             arcs = (0.5 + 0.5 * np.cos((y - 0.2 * V[:, 0] ** 2 * 10) * 230 + nz(12) * 2)) ** 2
@@ -326,10 +339,11 @@ def detail(p, V, N):
             dd = g - b
             out += np.where(dd < 0, 0.0042 * np.exp(dd / 0.05), -0.0015 * np.exp(-dd / 0.02))
         out += 0.0004 * nz(45) + 0.00025 * nz(160)
+        out -= 0.0006 * ss(0.1, 0.0, np.array([noise.noise(Vector(v * 150), noise_basis='VORONOI_F1') for v in V]))   # hair pits
         pits = cell(140)                                                           # hair pits (piligerous punctures)
         out -= 0.0006 * (1 - ss(0.0, 0.05, 1 - pits)) * 0
     elif k in ('leg', 'tarsus', 'antenna'):
-        out = (0.0007 * (0.5 + 0.5 * np.cos(th * 9 + nz(18) * 1.2)) ** 2 + 0.0003 * nz(120)) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.6
+        out = (0.0007 * (0.5 + 0.5 * np.cos(th * 16 + nz(18) * 1.2)) ** 2 + 0.0003 * nz(120)) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.6
     elif k == 'scar':
         out = 0.001 * nz(60)
     return out
@@ -338,7 +352,7 @@ def detail(p, V, N):
 def srgb(h):
     c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     return np.array([x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c])
-RUST, RUST_D, GAS, LEGC, JOINT, EYE, MAND_T, SCAR = srgb('#96361a'), srgb('#6a2410'), srgb('#5e1e10'), srgb('#92381a'), srgb('#b45426'), srgb('#0e0908'), srgb('#120604'), srgb('#2a0d06')
+RUST, RUST_D, GAS, LEGC, JOINT, EYE, MAND_T, SCAR = srgb('#7c2a12'), srgb('#5a1e0c'), srgb('#46160a'), srgb('#7a2c14'), srgb('#9a4420'), srgb('#0e0908'), srgb('#120604'), srgb('#2a0d06')
 
 def colour(p, V, D):
     n = len(V); k = p.kind
@@ -347,20 +361,21 @@ def colour(p, V, D):
     ridge = np.clip(D[:, None] / 0.004, -1, 1)
     gloss = np.full(n, 0.5)
     if k in ('head', 'clypeus'):
-        c = RUST * (0.9 + 0.25 * var) * (1 + 0.18 * ridge); gloss[:] = 0.42 + 0.15 * ridge[:, 0]
+        c = RUST * (0.86 + 0.3 * var) * (1 + 0.3 * ridge); gloss[:] = 0.34 + 0.26 * ridge[:, 0]
         c = c * (1 - 0.25 * ss(0.21, 0.17, V[:, 2:3]))
     elif k == 'eye': c = np.tile(EYE, (n, 1)) * (1 + 0.4 * var); gloss[:] = 0.95
     elif k == 'mandible':
-        tip = ss(0.62, 0.69, V[:, 1:2]); edge = ss(0.004, 0.0, np.abs(D[:, None])) * 0
-        c = RUST_D * (1 - tip) + MAND_T * tip; c = c * (0.9 + 0.2 * var); gloss[:] = 0.7
+        tip = ss(0.655, 0.695, V[:, 1:2]); edge = ss(0.004, 0.0, np.abs(D[:, None])) * 0
+        c = RUST * 0.85 * (1 - tip) + MAND_T * tip; c = c * (0.85 + 0.3 * var) * (1 + 0.3 * np.clip(D[:, None] / 0.002, -1, 1)); gloss[:] = 0.55
     elif k in ('meso', 'waist', 'spine'):
-        c = RUST * (0.92 + 0.22 * var) * (1 + 0.2 * ridge); gloss[:] = 0.38 + 0.15 * ridge[:, 0]
+        c = RUST * (0.86 + 0.3 * var) * (1 + 0.32 * ridge); gloss[:] = 0.3 + 0.28 * ridge[:, 0]
     elif k == 'gaster':
         c = GAS * (0.9 + 0.25 * var); g = np.clip(D[:, None] / 0.004, 0, 1); c = c * (1 + 0.25 * g)
-        gloss[:] = 0.82
+        gloss[:] = 0.6 + 0.15 * np.clip(D / 0.004, -1, 1)
     elif k in ('leg', 'tarsus', 'antenna', 'spur', 'claw'):
-        ends = np.maximum(ss(0.2, 0.0, tt), ss(0.8, 1.0, tt)) * (0.25 if k == 'antenna' else 0.7)   # joints slightly lighter
-        c = LEGC * (1 - ends) + JOINT * ends; c = c * (0.92 + 0.18 * var); gloss[:] = 0.55
+        memb = ss(0.075, 0.03, tt) * (0.3 if k == 'antenna' else 1.0); rim = ss(0.84, 0.93, tt) * (0.3 if k == 'antenna' else 1.0)
+        c = (LEGC * (1 - rim) + JOINT * rim) * (0.88 + 0.24 * var) * (1 + 0.25 * ridge)
+        c = c * (1 - memb) + np.array(srgb('#2a0e06')) * memb; gloss[:] = 0.42 + 0.2 * ridge[:, 0] - 0.2 * memb[:, 0]
         if k in ('spur', 'claw'): c = np.tile(MAND_T * 1.6, (n, 1)); gloss[:] = 0.7
     elif k == 'scar': c = np.tile(SCAR, (n, 1)); gloss[:] = 0.6
     else: c = np.tile(RUST, (n, 1))
@@ -417,7 +432,7 @@ def vertex_normals(V, F):
 # ------------------------------------------------------------------ hairs (strands placed along surface normals, combed)
 def make_hairs(parts_hi, queen=False):
     strands = []   # list of (points[K,3], width0, rig(3), piv, piv2)
-    K = 4
+    K = 3
     def comb_dir(p, P, N):
         k = p.kind
         if k in ('leg', 'tarsus', 'antenna'):
@@ -425,8 +440,8 @@ def make_hairs(parts_hi, queen=False):
             d = p.grid[-1].mean(0) - p.grid[0].mean(0); d /= np.linalg.norm(d) + 1e-9
             return np.tile(d, (len(P), 1))
         return np.tile(np.array([0, -1.0, 0.25]), (len(P), 1))   # body: backward and a little up
-    zones = {'head': (140, 0.035, 0.06, 0.55), 'meso': (130, 0.04, 0.07, 0.75), 'waist': (24, 0.04, 0.06, 0.8), 'gaster': (300 if not queen else 420, 0.045, 0.085, 0.6),
-             'leg': (10, 0.016, 0.03, 0.35), 'tarsus': (3, 0.01, 0.018, 0.3), 'antenna': (2, 0.007, 0.012, 0.15), 'mandible': (8, 0.012, 0.02, 0.4), 'clypeus': (8, 0.025, 0.04, 0.5)}
+    zones = {'head': (520, 0.016, 0.03, 0.5), 'meso': (480, 0.018, 0.034, 0.6), 'waist': (90, 0.02, 0.034, 0.65), 'gaster': (1100, 0.02, 0.038, 0.5),
+             'leg': (25, 0.01, 0.02, 0.35), 'tarsus': (6, 0.006, 0.012, 0.3), 'antenna': (5, 0.004, 0.008, 0.15), 'mandible': (20, 0.008, 0.016, 0.4), 'clypeus': (20, 0.012, 0.022, 0.5)}
     for p in parts_hi:
         if p.kind not in zones: continue
         cnt, l0, l1, erect = zones[p.kind]
@@ -442,14 +457,14 @@ def make_hairs(parts_hi, queen=False):
         C = comb_dir(p, P0, N0)
         for i in range(len(P0)):
             n0 = N0[i]; c = C[i] - n0 * np.dot(C[i], n0); c /= np.linalg.norm(c) + 1e-9
-            L = l0 + (l1 - l0) * RNG.random(); e = erect * (0.7 + 0.6 * RNG.random())
+            L = (l0 + (l1 - l0) * RNG.random()) * (1.0 + 0.7 * (n0[2] < -0.3)); e = erect * (0.7 + 0.6 * RNG.random())
             d = n0 * e + c * (1 - e); d /= np.linalg.norm(d)
             pts = [P0[i] - n0 * 0.0015]; cur = pts[0].copy()
             for s in range(K - 1):
                 d = d + c * 0.22 + RNG.normal(0, 0.06, 3); d /= np.linalg.norm(d)   # curve over toward the comb direction
                 cur = cur + d * L / (K - 1); pts.append(cur.copy())
             W = p.wfun(np.array(pts[:1]))[0] if p.wfun is not None else p.rig[1]
-            strands.append((np.array(pts), 0.0017 if p.kind not in ('antenna', 'tarsus', 'leg') else 0.0011, (p.rig[0], W, p.rig[2]), p.piv, p.piv2))
+            strands.append((np.array(pts), 0.0009 if p.kind not in ('antenna', 'tarsus', 'leg') else 0.0006, (p.rig[0], W, p.rig[2]), p.piv, p.piv2))
     # psammophore: basket of long J-shaped hairs under the head (and the mandible bases)
     head = [p for p in parts_hi if p.kind == 'head'][0]
     for i in range(110 if not queen else 120):
@@ -460,14 +475,26 @@ def make_hairs(parts_hi, queen=False):
         j = np.argmin(np.sum((G[m][:, :2] - root[:2]) ** 2, 1)); root = G[m][j].copy()
         L = 0.065 + 0.035 * RNG.random() * (0.6 + 0.4 * u)
         pts = [root + np.array([0, 0, 0.002])]; d = np.array([a * 0.15, 0.12, -1.0]); d /= np.linalg.norm(d)
-        for s in range(K - 1):
-            t = (s + 1) / (K - 1)
+        for s in range(4):
+            t = (s + 1) / 4
             d = d * (1 - 0.55 * t) + np.array([0, 1.0, 0.25]) * 0.55 * t; d /= np.linalg.norm(d)   # J-curve: down, then forward and up
-            pts.append(pts[-1] + d * L / (K - 1))
-        strands.append((np.array(pts), 0.0016, (8, 0, 0), np.array([0, 0.30, 0.245]), np.zeros(3)))
-    if queen:
-        for s in strands: s[0][:] = s[0]
+            pts.append(pts[-1] + d * L / 4)
+        strands.append((np.array(pts), 0.0011, (8, 0, 0), np.array([0, 0.30, 0.245]), np.zeros(3)))
     return strands
+
+def qdeform(co, body):
+    """Queen reshaping shared by her mesh and her hair: swollen gaster, heavier mesosoma (game-mesh space, Blender axes)."""
+    co = co.copy(); gas = body & (co[:, 1] < -0.27); meso = body & (co[:, 1] > -0.095) & (co[:, 1] < 0.32)
+    c0 = np.array([0, -0.27, 0.242]); s_ = co[gas] - c0; s_[:, 1] *= 1.42; s_[:, 0] *= 1.3; s_[:, 2] *= 1.3; co[gas] = c0 + s_
+    m = co[meso]; m[:, 2] = 0.19 + (m[:, 2] - 0.19) * (1 + 0.24 * ss(0.17, 0.3, m[:, 2])); m[:, 0] *= 1.14; co[meso] = m
+    return co
+
+def queen_hairs(strands):
+    out = []
+    for pts, w, rig, piv, piv2 in strands:
+        if rig[0] < -0.5: pts = qdeform(pts, np.ones(len(pts), bool))
+        out.append((pts, w, rig, piv, piv2))
+    return out
 
 def hair_curves(strands, name):
     cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.0009; cu.bevel_resolution = 1
@@ -558,7 +585,8 @@ def build_and_bake():
     # UV atlas for the game mesh: keep the lofts' own unwraps (seams underneath), pack by world area
     for ob in (LO, L2):
         select_only(ob); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.pack_islands(rotate=True, margin=0.004 if ob is LO else 0.01)
+        if ob is LO: bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.004, scale_to_bounds=False)
+        else: bpy.ops.uv.pack_islands(rotate=True, margin=0.01)
         bpy.ops.object.mode_set(mode='OBJECT')
     # AO on the high mesh into a colour attribute (vertex bake), then albedo*AO for the colour bake
     setup_cycles(48 if not FAST else 8)
@@ -579,7 +607,7 @@ def build_and_bake():
     imgN = bpy.data.images.new('ant_nrm', S_N, S_N, alpha=False); imgN.colorspace_settings.name = 'Non-Color'
     imgC = bpy.data.images.new('ant_col', S_C, S_C, alpha=False)
     imgG = bpy.data.images.new('ant_gloss', S_C, S_C, alpha=False); imgG.colorspace_settings.name = 'Non-Color'
-    bk = dict(use_selected_to_active=True, cage_extrusion=0.01, max_ray_distance=0.03, margin=6)
+    bk = dict(use_selected_to_active=True, cage_extrusion=0.006, max_ray_distance=0.014, margin=10)
     scene.cycles.samples = 1
     HI.data.materials.clear(); HI.data.materials.append(attr_material('hiCol', 'BakeCol'))
     select_only(HI, LO, active=LO)

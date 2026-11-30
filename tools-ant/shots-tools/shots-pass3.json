@@ -1,0 +1,37 @@
+[
+{
+"name": "stop0",
+"js": "__liv.jump(0); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "",
+"js": "__liv.jump(2); __ant.camera.position.set(0,0,0); 1",
+"wait": 3500
+},
+{
+"name": "f_side",
+"js": "__ant.crowds.forEach(c=>c.group.visible=false); window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0).addScaledVector(r,1.0);w.y+=0.28;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*-0.02,p.y+0.2,p.z+f.z*-0.02);window.__dbg='';return 1})()",
+"wait": 900
+},
+{
+"name": "f_head",
+"js": "__ant.crowds.forEach(c=>c.group.visible=false); window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0.72).addScaledVector(r,0.32);w.y+=0.1;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.42,p.y+0.18,p.z+f.z*0.42);window.__dbg='';return 1})()",
+"wait": 900
+},
+{
+"name": "f_low34",
+"js": "__ant.crowds.forEach(c=>c.group.visible=false); window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0.75).addScaledVector(r,0.55);w.y+=0.07;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.35,p.y+0.17,p.z+f.z*0.35);window.__dbg='';return 1})()",
+"wait": 900
+},
+{
+"name": "f_sand",
+"js": "__ant.crowds.forEach(c=>c.group.visible=true); window.__antHold=0; __liv.jump(0); __ant.camera.position.set(0,-0.38,0); __ant.camera.rotation.set(-0.25,2.2,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "f_tunnel",
+"js": "__liv.at(0.565); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(-0.15,1.25,0,'YXZ')",
+"wait": 3000
+}
+]

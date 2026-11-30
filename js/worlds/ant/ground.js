@@ -108,7 +108,7 @@ mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPo
     im.onBeforeRender = (r, s, camera) => { cam.value.setFromMatrixPosition(camera.matrixWorld); };
     return im;
   };
-  return [mk(geoNear, 600, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1700, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
+  return [mk(geoNear, 480, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1700, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
 }
 
 // moist packed soil, triplanar: baked albedo*AO + normal; darker and wetter deeper down; smoother floor where ants walk
