@@ -85,6 +85,7 @@ async function run(world) {
     await p.eval('__liv.jump(0)');
     if (await p.until(`${S} u.state==='stop' && u.info && !u.map`, 4000)) ok('map closed itself when the stop panel opened'); else fail('map stayed open over the stop panel ' + JSON.stringify(await ui()));
     await gaze('Map', `__liv.ui().map`, 'map can be opened at a stop');
+    await wait(800);   // software GL needs a moment to upload the map texture; the hover must be fresh before the next gaze
     await gaze('Continue ride', `${S} u.state==='ride' && !u.map`, 'Continue closes the map');
     await gaze('Map', `__liv.ui().map`, 'map open for the timeout'); await away();
     const life0 = (await ui()).mapLife;

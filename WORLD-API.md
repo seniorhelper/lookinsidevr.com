@@ -178,12 +178,20 @@ boom: [1.6, 0.5],    // optional: [metres back, metres up], overrides the defaul
 ## Draw numbers measured in v3 (headless Chrome, software GL, 1280x800, one eye, stop panel and menu included)
 Budget is 120 calls and 400k triangles. In VR both eyes are drawn, so `?perf=1` shows about double.
 
-@@NUMBERS@@
+| World | At intro | Per stop (calls / triangles) |
+|---|---|---|
+| ant | 50 / 379k | 48/375k, 49/374k, **63/413k (stop 3 is over the 400k budget)**, 48/232k, 41/198k, 57/360k, 53/191k |
+| body | 38 / 270k | 40/272k, 67/321k, 58/263k, 75/352k, 86/355k, 72/317k, 65/298k, 64/262k, 48/180k, 62/210k |
+| tree | 33 / 218k | not measured per stop |
+| phone | 47 / 285k | not measured per stop |
+| volcano | 36 / 119k | not measured per stop |
+
+Frame times on software GL say nothing about the headset and are not listed. App (JavaScript) time in these runs was 2 to 3 ms per frame.
 
 ## Testing (v3)
 - **One headless Chrome at a time on this PC (6 GB RAM).** Use `node tools/with-lock.mjs <helper-name> <command...>`: it waits for `C:\Users\zachw\Sites\lookinsidevr-wt\CHROME-LOCK` (retry every 60 s, gives up after 20 min), runs the command and always removes the lock. Chrome is always launched with `--mute-audio`. Never leave Chrome or http.server running when you finish.
 - Each worktree serves its own folder on its own port (engine 8771, site 8772, ant 8773, body 8774, tree 8775, phone 8776, volcano 8777). Set `LIV_CDP_PORT` to your own debug port.
 - `node tools/page-check.mjs <base> <shotDir> "/play/?w=<id>"`: console errors and Content-Security-Policy violations (both must be zero) plus a screenshot.
-- `node tools/popup-test.mjs <base> <id> ""`: every stop, menu, fork, the map rules above and the View button, all by gaze dwell.
+- `node tools/popup-test.mjs <base> <id> ""` (use `LIV_W=640 LIV_H=400` on software GL; below about 4 fps its gaze checks time out): every stop, menu, fork, the map rules above and the View button, all by gaze dwell.
 - `node tools/game-test.mjs <base> <id> <shotDir>`: Mission mode end to end (it adds its own test targets and questions through `__liv.game`, nothing is left in the world), Explore stays calm, View fade, `?perf=1`, per-stop draw numbers, CSP.
 - QA hooks added in v3: `__liv.setView(0|1)`, `__liv.setMode('mission'|'explore')`, `__liv.perf()`, `__liv.game.state()`, `__liv.game.addTarget(metresAhead, opts)`, `__liv.game.setQuiz(stopIndex, quiz)`, `__liv.game.aim(targetIndex)`, and `__liv.ui()` now also reports `quiz`, `badge`, `mode`, `view`, `mapLife`.
