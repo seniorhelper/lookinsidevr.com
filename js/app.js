@@ -4,7 +4,14 @@ import { WORLDS } from './worlds.js';
 import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js';
 
 const params = new URLSearchParams(location.search);
-const WORLD = WORLDS[params.get('w')] || WORLDS.body;
+// v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
+const WORLD_ID = params.get('w') || 'body';
+let WORLD = WORLDS[WORLD_ID] || WORLDS.body;
+if (!params.has('classic')) {
+  try { const m = await import(`./worlds/${WORLD_ID}/world.js`); WORLD = { ...WORLD, ...m.default }; }
+  catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, '- using classic', e && e.message); }
+}
+if (!WORLD.particles) WORLD.particles = [];
 document.title = WORLD.name + ' — LookInsideVR';
 
 /* ---------------- settings (saved per viewer) ---------------- */
@@ -143,6 +150,7 @@ class SubCurve extends THREE.Curve {
 const stops = WORLD.stops.map((s, i) => ({ ...s, i, u: (i + 0.5) / WORLD.stops.length }));
 const decorUpdates = [], cullables = [], glows = [];
 stops.forEach(s => { s.Rc = s.radius || WORLD.chamberRadius; s.du = (s.Rc * 0.86) / L; });
+if (!WORLD.ownsScene) {
 for (let i = 0; i < stops.length; i++) {
   const a = stops[i], b = stops[(i + 1) % stops.length];
   const ua = a.u + a.du, ub = (b.u - b.du) + (i === stops.length - 1 ? 1 : 0);
@@ -175,6 +183,14 @@ stops.forEach(s => {
   const d = buildDecor(ev.gen, { R, tubeR: R, pal: ev.pal, seed: 500 + k });
   g.add(d.group); if (d.update) decorUpdates.push({ f: d.update, holder: g }); scene.add(g); cullables.push({ obj: g, test: u => arcDist(u, ev.u) < 60 });
 });
+} // end classic scene
+// v2 world module builds its own scene (sets, materials, lights, effects). Contract: WORLD-API.md
+let worldHooks = null;
+if (WORLD.ownsScene && WORLD.build) {
+  worldHooks = WORLD.build({ THREE, scene, camera, rig, renderer, curve, L, R, frameAt, mkF, wrap, arcDist, stops, ENV, softMat, params,
+    get quality() { return typeof quality === 'number' ? quality : 1; } }) || {};
+  (worldHooks.cullables || []).forEach(c => cullables.push(c));
+}
 scene.traverse(o => { if (o.userData.glow) glows.push(o); });
 
 /* ---------------- flowing particles ---------------- */
@@ -638,6 +654,7 @@ renderer.setAnimationLoop(() => {
   cullTimer -= dt; if (cullTimer < 0) { cullTimer = 0.3; cullables.forEach(c => c.obj.visible = c.test(u)); }
   updateParticles(dt, riderS, state === 'stop' || paused ? 0.9 : Math.max(0.9, riderVel * 1.08));
   decorUpdates.forEach(d => { if (d.holder.visible) d.f(dt, ENV.uTime.value); });
+  if (worldHooks && worldHooks.update) worldHooks.update(dt, ENV.uTime.value, u, riderVel, state);
   guide.userData.update && guide.userData.update(dt, ENV.uTime.value);
   if (myCell.visible) { myCell.position.y = -0.36 + Math.sin(ENV.uTime.value * 1.2) * 0.02; myCell.rotation.set(1.1 + Math.sin(ENV.uTime.value * 0.7) * 0.15, 0, ENV.uTime.value * 0.3); if (d0.colorByU) myCell.material.uniforms.uColor.value.copy(colorAtU(u, pcol)); }
   audioTick(dt);
