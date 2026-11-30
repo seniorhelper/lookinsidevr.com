@@ -23,14 +23,14 @@ const KEYS = [
   [0.395, 0x5a4a32, 0.026, 0xdfe8ff, 0x3a2c1c, 0.8, 0xfff0d0, 2.6, 1.5, 1.1],
   [0.420, 0xa9bcb8, 0.016, 0xcfe6ff, 0x4a3a28, 1.0, 0xfff0d0, 3.2, 0.0, 1.0],
   [0.455, 0x8b9a6a, 0.028, 0xcfe6ff, 0x4a3a28, 0.9, 0xfff0d0, 2.6, 0.5, 1.05],
-  [0.490, 0x3e6a30, 0.032, 0xc8ffb0, 0x1c3a18, 0.8, 0xeaffd0, 2.2, 1.5, 1.1],
-  [0.520, 0x2f5a2a, 0.026, 0xc8ffb0, 0x1c3a18, 0.9, 0xeaffd0, 2.4, 1.0, 1.1],
-  [0.700, 0x274c24, 0.030, 0xb8f0a0, 0x18321a, 0.8, 0xeaffd0, 2.0, 1.5, 1.1],
-  [0.752, 0x2a4a26, 0.030, 0xb8f0a0, 0x18321a, 0.8, 0xfff2c8, 2.2, 1.0, 1.1],
+  [0.490, 0x3e6030, 0.032, 0xe8f4d8, 0x2a3020, 0.7, 0xfff8e0, 2.2, 1.5, 1.0],
+  [0.520, 0x2e4c28, 0.026, 0xeef4e0, 0x2a3020, 0.7, 0xfff8e0, 2.4, 1.0, 0.95],
+  [0.700, 0x2a4626, 0.030, 0xe0f0d0, 0x22301c, 0.7, 0xfff8e0, 2.0, 1.5, 1.0],
+  [0.752, 0x2c4828, 0.030, 0xe0f0d0, 0x22301c, 0.7, 0xfff2c8, 2.2, 1.0, 1.0],
   [0.772, 0xf2eedc, 0.050, 0xffffff, 0x9aa080, 1.2, 0xfff0c8, 3.0, 0.0, 0.95],
-  [0.800, 0xece6cc, 0.022, 0xbfe0ff, 0x5a6a2a, 1.0, 0xffe2a8, 3.4, 0.0, 1.0],
-  [0.830, 0xe6e2c6, 0.007, 0xbfe0ff, 0x5a6a2a, 1.0, 0xffe2a8, 3.4, 0.0, 1.0],
-  [0.905, 0xeef0f0, 0.008, 0xd8ecff, 0x6a7a4a, 1.1, 0xfff0d0, 3.4, 0.0, 1.0],
+  [0.800, 0xd8e2dc, 0.022, 0xa8d0ff, 0x4a5a22, 0.9, 0xffe2a8, 3.4, 0.0, 0.92],
+  [0.830, 0xb8cfdc, 0.008, 0xa8d0ff, 0x4a5a22, 0.9, 0xffe2a8, 3.4, 0.0, 0.9],
+  [0.905, 0xc8d8e4, 0.009, 0xc0dcff, 0x5a6a3a, 1.0, 0xfff0d0, 3.4, 0.0, 0.92],
   [0.935, 0xdfe5ea, 0.030, 0xe8f0ff, 0x6a7080, 1.0, 0xf0f4ff, 2.0, 0.0, 1.0],
   [0.965, 0x8a949c, 0.055, 0xb0bcc8, 0x3a3a3a, 0.8, 0xd0dcff, 1.0, 0.0, 1.05],
   [0.990, 0x2a2018, 0.060, 0x8a6a48, 0x1a120a, 0.5, 0xffcf8a, 0.8, 2.0, 1.15],
@@ -123,7 +123,7 @@ export default {
     // ---- environment maps (gentle reflections on wet surfaces), one per mood
     const pm = ctx.pmrem || new THREE.PMREMGenerator(renderer);
     const envEarth = pm.fromScene(envScene(0x5a3c20, 0x2a1a0c, 0x0c0804, [[[0.3, 1, -0.2], 0xffd9a0, 6, 1.4]]), 0.03).texture;
-    const envLeaf = pm.fromScene(envScene(0xe0ffc0, 0x4c8a3a, 0x16300f, [[[0.1, 1, 0.1], 0xf4ffd8, 5, 2.0]]), 0.03).texture;
+    const envLeaf = pm.fromScene(envScene(0xeef6e0, 0x4a6a3a, 0x16240f, [[[0.1, 1, 0.1], 0xfff8e8, 4, 2.0]]), 0.03).texture;
     const envSky = pm.fromScene(envScene(0x7fb2ee, 0xfff0d6, 0x4a5a2a, [[[0.5, 0.6, 0.4], 0xfff2d0, 10, 1.0]]), 0.03).texture;
     const envWood = pm.fromScene(envScene(0xffe0a8, 0x6a4a24, 0x1a1008, [[[1, 0.3, 0], 0xffe0b0, 5, 2.2]]), 0.03).texture;
     scene.environment = envEarth;
@@ -166,6 +166,8 @@ export default {
       if (env !== envNow) { envNow = env; scene.environment = env; }
     }
     look(0);
+    // compile every material now (all sets are visible until the first cull), so no shader hitch on first sight
+    try { renderer.compile(scene, camera); } catch (e) { console.warn('[tree] precompile', e && e.message); }
     void cTmp;
     const xrScale = () => renderer.xr.isPresenting ? 900 : renderer.domElement.height * 0.5 / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
     console.info('[tree] build ms', Math.round(performance.now() - t0), 'textures ms', Math.round(tTex - t0));

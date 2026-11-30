@@ -11,10 +11,10 @@ export function buildLeaf(W) {
   const yTop = yS + 6.2, yBot = yS - 5.2;
 
   // --- palisade cells: tall plump translucent green columns, lit from the top
-  const palMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.chloro.map, normalMap: T.chloro.normal, color: 0xb0e890, roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 1.1 }),
-    { color: 0x9cff60, base: 0.12, rim: 0.55, back: 0.35, y0: yS - 1, y1: yTop, top: 0.9, sunDir, key: 'pal' });
-  T.chloro.map.repeat.set(2, 3); T.chloro.normal.repeat.set(2, 3);
-  const capG = new THREE.CapsuleGeometry(1, 6.4, 4, 14);
+  const palMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.chloro.map, normalMap: T.chloro.normal, normalScale: new THREE.Vector2(0.45, 0.45), color: 0x8cbc5c, roughness: 0.4, clearcoat: 0.45, clearcoatRoughness: 0.3, envMapIntensity: 0.9 }),
+    { color: 0xd8f0a0, base: 0.02, rim: 0.32, back: 0.25, y0: yS - 1, y1: yTop + 1, top: 0.4, sunDir, key: 'pal' });
+  T.chloro.map.repeat.set(7, 12); T.chloro.normal.repeat.set(7, 12);
+  const capG = new THREE.CapsuleGeometry(1, 6.4, 3, 11);
   const pal = new THREE.InstancedMesh(capG, palMat, 560); let pk = 0; const near = [];
   const uA = U.leafIn + 2 / L, uB = U.palB + 6 / L;
   for (let u = uA; u < uB && pk < 560; u += 2.75 / L) {
@@ -31,11 +31,11 @@ export function buildLeaf(W) {
   pal.count = pk; g.add(pal);
 
   // --- chloroplasts: glossy green lozenges pressed against the walls of the nearest cells, slowly streaming
-  const chlG = new THREE.SphereGeometry(1, 8, 6); chlG.scale(0.42, 0.24, 0.3);
-  const chlMat = new THREE.MeshPhysicalMaterial({ color: 0x2f9a2a, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, emissive: 0x0c3a08, envMapIntensity: 1.4 });
-  const NCH = Math.min(1500, near.length * 11); const chl = new THREE.InstancedMesh(chlG, chlMat, NCH); const aCell = new Float32Array(NCH * 4); let ck = 0;
-  for (const [c, r, hh] of near) for (let k = 0; k < 11 && ck < NCH; k++) {
-    const a = rnd() * Math.PI * 2, y = rr(-hh * 0.85, hh * 0.85); p.set(c.x + Math.cos(a) * r * 1.02, c.y + y, c.z + Math.sin(a) * r * 1.02);
+  const chlG = new THREE.SphereGeometry(1, 9, 5); chlG.scale(0.3, 0.09, 0.2);
+  const chlMat = new THREE.MeshPhysicalMaterial({ color: 0x2a8424, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, emissive: 0x0c3a08, envMapIntensity: 1.4 });
+  const NCH = Math.min(1700, near.length * 14); const chl = new THREE.InstancedMesh(chlG, chlMat, NCH); const aCell = new Float32Array(NCH * 4); let ck = 0;
+  for (const [c, r, hh] of near) for (let k = 0; k < 14 && ck < NCH; k++) {
+    const a = rnd() * Math.PI * 2, y = rr(-hh * 0.8, hh * 0.8); p.set(c.x + Math.cos(a) * r * 0.975, c.y + y, c.z + Math.sin(a) * r * 0.975);
     q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); const sz = rr(0.8, 1.2);
     chl.setMatrixAt(ck, m4.compose(p, q, s.set(sz, sz, sz))); aCell[ck * 4] = c.x; aCell[ck * 4 + 1] = c.z; aCell[ck * 4 + 2] = rnd() * 6.28; aCell[ck * 4 + 3] = rr(0.12, 0.3); ck++;
   }
@@ -45,7 +45,7 @@ export function buildLeaf(W) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCell; uniform float uTime;')
       .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
-    mat4 cim = instanceMatrix; float ang = 0.45 * sin(uTime * aCell.w + aCell.z);
+    mat4 cim = instanceMatrix; float ang = 0.3 * sin(uTime * aCell.w + aCell.z);
     float cs = cos(ang), sn = sin(ang); mat4 R = mat4(cs, 0.0, -sn, 0.0, 0.0, 1.0, 0.0, 0.0, sn, 0.0, cs, 0.0, 0.0, 0.0, 0.0, 1.0);
     vec3 c = vec3(aCell.x, 0.0, aCell.y); vec3 t = cim[3].xyz - c; cim[3].xyz = vec3(0.0);
     cim = R * cim; t = (R * vec4(t, 0.0)).xyz; t.y += 0.25 * sin(uTime * 0.3 + aCell.z * 3.0); cim[3].xyz = c + t;
@@ -69,7 +69,7 @@ export function buildLeaf(W) {
   }
 
   // --- spongy mesophyll: loose irregular cells with big air spaces (where gases move)
-  const spMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.chloro.map, normalMap: T.chloro.normal, color: 0xa8dc88, roughness: 0.32, clearcoat: 0.5, envMapIntensity: 1 }), { color: 0x8cf060, base: 0.1, rim: 0.5, back: 0.3, sunDir, key: 'sp' });
+  const spMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.chloro.map, normalMap: T.chloro.normal, normalScale: new THREE.Vector2(0.45, 0.45), color: 0x94bc6c, roughness: 0.4, clearcoat: 0.4, envMapIntensity: 1 }), { color: 0xd0f0a0, base: 0.03, rim: 0.35, back: 0.25, sunDir, key: 'sp' });
   const spNear = new THREE.InstancedMesh(lumpy(smoothIco(1, 2), 0.2, 0.9, 51), spMat, 140), spFar = new THREE.InstancedMesh(lumpy(smoothIco(1, 1), 0.22, 0.9, 53), spMat, 220);
   let sn = 0, sf = 0;
   const uSp0 = U.leafIn, uSp1 = U.stop4 + 3 / L;
@@ -102,7 +102,7 @@ export function buildLeaf(W) {
   const epiLow = new THREE.MeshPhysicalMaterial({ map: T.epi.map.clone(), normalMap: T.epi.normal, color: 0xcfe6b8, roughness: 0.25, clearcoat: 0.8, emissive: 0x2a4a20, emissiveIntensity: 0.5 });
   epiLow.map.repeat.set(1, 1); epiLow.map.needsUpdate = true;
   const wm = new THREE.Mesh(wg, epiLow); wm.position.copy(f.pos); wm.quaternion.copy(qW); sg.add(wm);
-  const guardMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.chloro.map, normalMap: T.chloro.normal, color: 0x9ce070, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.3 }), { color: 0xa0ff70, base: 0.15, rim: 0.6, back: 0.6, sunDir, key: 'guard' });
+  const guardMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.chloro.map, normalMap: T.chloro.normal, color: 0x9ce070, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 1.3 }), { color: 0xd0f8a0, base: 0.06, rim: 0.45, back: 0.5, sunDir, key: 'guard' });
   const gL = new THREE.Group(), gR = new THREE.Group(); gL.userData.dynamic = gR.userData.dynamic = true;
   const kid = new THREE.TorusGeometry(3.3, 1.25, 16, 32, Math.PI); kid.scale(1.15, 0.7, 1.1);
   const mL = new THREE.Mesh(kid, guardMat); mL.rotation.z = Math.PI / 2; gL.add(mL);

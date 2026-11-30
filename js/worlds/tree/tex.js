@@ -67,7 +67,7 @@ function paint0(w, h, fill, nStrength = 2, repeat = true) {
     const yu = repeat ? (y - 1 + h) % h : Math.max(0, y - 1), yd = repeat ? (y + 1) % h : Math.min(h - 1, y + 1);
     const dx = (hgt[y * w + xr] - hgt[y * w + xl]) * nStrength, dy = (hgt[yd * w + x] - hgt[yu * w + x]) * nStrength;
     const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
-    nrm[i] = (-dx / l * 0.5 + 0.5) * 255; nrm[i + 1] = (dy / l * 0.5 + 0.5) * 255; nrm[i + 2] = (1 / l * 0.5 + 0.5) * 255; nrm[i + 3] = 255;
+    nrm[i] = (-dx / l * 0.5 + 0.5) * 255; nrm[i + 1] = (-dy / l * 0.5 + 0.5) * 255; nrm[i + 2] = (1 / l * 0.5 + 0.5) * 255; nrm[i + 3] = 255;
   }
   return { map: dataTex(col, w, h, true, repeat), normal: dataTex(nrm, w, h, false, repeat) };
 }
@@ -88,7 +88,7 @@ export function makeTextures() {
   T.pebble = paint(512, 512, (u, v, o) => {
     const n = fbm(u, v, 4, 4, 5, 21), m = fbm(u, v, 32, 32, 2, 23), sp = hash(Math.floor(u * 512), Math.floor(v * 512), 9);
     let k = 0.55 + 0.6 * n; let r = 0.55 * k, g = 0.5 * k, b = 0.44 * k;
-    if (m > 0.68) { r *= 0.45; g *= 0.42; b *= 0.40; }               // dark mica flecks
+    if (m > 0.8) { r *= 0.7; g *= 0.68; b *= 0.66; }                 // dark mica flecks
     if (sp > 0.992) { r = g = b = 0.95; }                           // glints
     o[0] = r; o[1] = g; o[2] = b; o[3] = n * 0.8 + m * 0.4;
   }, 2.5);
@@ -137,10 +137,10 @@ export function makeTextures() {
   }, 2);
   // chlorenchyma surface: pale translucent green wall with chloroplast lozenges pressed against it
   T.chloro = paint(512, 512, (u, v, o) => {
-    const c = voronoi(u, v, 16, 16, 131, 0.95); const d = Math.hypot(c.cx * 1.0, c.cy * 1.9);
-    const plast = 1 - sstep(0.22, 0.32, d); const n = fbm(u, v, 6, 6, 3, 133);
-    let r = 0.62 + n * 0.1, g = 0.86 + n * 0.08, b = 0.46 + n * 0.08;
-    r = mix(r, 0.12 + c.id * 0.08, plast); g = mix(g, 0.45 + c.id * 0.15, plast); b = mix(b, 0.08, plast);
+    const c = voronoi(u, v, 22, 22, 131, 0.95); const d = Math.hypot(c.cx * 1.0, c.cy * 1.7);
+    const plast = 1 - sstep(0.36, 0.5, d); const n = fbm(u, v, 6, 6, 3, 133);
+    let r = 0.78 + n * 0.08, g = 0.86 + n * 0.06, b = 0.55 + n * 0.08;
+    r = mix(r, 0.42 + c.id * 0.12, plast); g = mix(g, 0.7 + c.id * 0.1, plast); b = mix(b, 0.22 + c.id * 0.06, plast);
     o[0] = r; o[1] = g; o[2] = b; o[3] = plast * (1 - d * 2) + n * 0.2;
   }, 4);
   // canopy leaf: u across blade, v base->tip; midrib, secondary veins, fine net

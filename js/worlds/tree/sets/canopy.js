@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { rnd, rr, taperTube, merge, smoothIco, lumpy, translucent, particles, shaft, glowSprite, n3 } from '../util.js';
 
-function leafGeometry() {
-  const nu = 6, nv = 12, pos = [], uv = [], idx = [];
+function leafGeometry(nu = 6, nv = 12) {
+  const pos = [], uv = [], idx = [];
   for (let j = 0; j <= nv; j++) {
     const t = j / nv, w = 0.36 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.85) + 0.012;
     for (let i = 0; i <= nu; i++) {
@@ -29,14 +29,15 @@ export function buildCanopy(W) {
 
   // --- sky dome (follows you, so it is always "at infinity")
   const sky = new THREE.Mesh(new THREE.SphereGeometry(370, 48, 24), new THREE.ShaderMaterial({
-    uniforms: { uSun: { value: SUN } },
+    uniforms: { uSun: { value: SUN }, uFogC: { value: new THREE.Color() }, uFogK: { value: 0 } },
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uSun; varying vec3 vD;
+    fragmentShader: `uniform vec3 uSun; uniform vec3 uFogC; uniform float uFogK; varying vec3 vD;
 void main(){ vec3 d = normalize(vD); float y = d.y;
-  vec3 zen = vec3(0.16, 0.42, 0.85), hor = vec3(0.98, 0.9, 0.74), gnd = vec3(0.52, 0.6, 0.42);
+  vec3 zen = vec3(0.12, 0.36, 0.82), hor = vec3(0.74, 0.82, 0.88), gnd = vec3(0.42, 0.52, 0.36);
   vec3 c = y > 0.0 ? mix(hor, zen, pow(y, 0.55)) : mix(hor, gnd, pow(-y, 0.4));
   float sd = max(0.0, dot(d, normalize(uSun)));
-  c += vec3(1.0, 0.85, 0.6) * pow(sd, 8.0) * 0.55 + vec3(1.0, 0.95, 0.85) * pow(sd, 400.0) * 6.0;
+  c += vec3(1.0, 0.85, 0.6) * pow(sd, 6.0) * 0.6 + vec3(1.0, 0.95, 0.85) * pow(sd, 400.0) * 6.0;
+  c = mix(c, uFogC, uFogK);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -46,60 +47,66 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
   const skyG = new THREE.Group(); skyG.name = 'sky'; skyG.add(sky);
   const sunGlow = glowSprite(0xfff0d0, 90, 0.5); sunGlow.userData.dynamic = true; skyG.add(sunGlow);
 
-  // --- branches (wet-free dry bark this time) and twigs, kept clear of the ride line
-  const barkMat = new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normal, normalScale: new THREE.Vector2(1.5, 1.5), color: 0xb09a86, roughness: 0.9 });
+  // --- the tree itself: a giant trunk in the haze, big limbs reaching across your route, branches, twigs
+  const barkMat = new THREE.MeshStandardMaterial({ map: T.bark.map, normalMap: T.bark.normal, normalScale: new THREE.Vector2(1.5, 1.5), color: 0xb8a28c, roughness: 0.9 });
+  const trunkPos = mid.clone().addScaledVector(left, -62).addScaledVector(fwd, 12); trunkPos.y = mid.y;
+  const trunkG = new THREE.CylinderGeometry(13, 17, 300, 40, 12, true);
+  { const P = trunkG.attributes.position, uvA = trunkG.attributes.uv; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); const k = 1 + 0.06 * (n3(x * 0.1, y * 0.03, z * 0.1, 3) - 0.5); P.setX(i, x * k); P.setZ(i, z * k); uvA.setXY(i, uvA.getX(i) * 8, uvA.getY(i) * 22); } trunkG.computeVertexNormals(); }
+  const trunk = new THREE.Mesh(trunkG, barkMat); trunk.position.copy(trunkPos); g.add(trunk);
   const brGeos = [], twigs = [];
-  const tryBranch = (start, dir, len, r0, r1, depth) => {
-    const pts = [start.clone()]; const d = dir.clone(); const c = start.clone(); const n = 6;
-    for (let k = 1; k <= n; k++) { d.x += rr(-0.15, 0.15); d.y += rr(-0.1, 0.12); d.z += rr(-0.15, 0.15); d.normalize(); c.addScaledVector(d, len / n); pts.push(c.clone()); }
-    for (let k = 0; k < pts.length; k++) if (dist(pts[k], u0 - 0.03, u1 + 0.03) < r0 + 2.6) return false;
-    brGeos.push(taperTube(pts, t => r0 + (r1 - r0) * t, depth === 0 ? 14 : 7, { uRep: 2, vScale: 5, step: depth === 0 ? 1.2 : 0.8, noise: 0.06, nFreq: 0.5 }));
-    twigs.push({ pts, r1, depth });
-    if (depth < 2) { const kids = depth === 0 ? 4 : 3; for (let i = 0; i < kids; i++) { const at = pts[2 + Math.floor(rnd() * (pts.length - 3))]; const nd = d.clone().add(new THREE.Vector3(rr(-1, 1), rr(-0.2, 0.8), rr(-1, 1))).normalize(); tryBranch(at, nd, len * rr(0.45, 0.65), r1 * 1.1 + 0.05, r1 * 0.5, depth + 1); } }
-    return true;
-  };
-  for (let i = 0, made = 0; i < 80 && made < 7; i++) {
-    const u = u0 + (u1 - u0) * rnd(); frameAt(u, f); const sd = rnd() < 0.5 ? -1 : 1; const lat = new THREE.Vector3().crossVectors(f.T, Y).normalize();
-    const start = f.pos.clone().addScaledVector(lat, sd * rr(9, 22)).add(new THREE.Vector3(0, rr(-18, -8), 0));
-    const dir = lat.clone().multiplyScalar(-sd * rr(0.1, 0.5)).add(new THREE.Vector3(rr(-0.3, 0.3), 1, rr(-0.3, 0.3))).normalize();
-    if (tryBranch(start, dir, rr(26, 40), rr(0.9, 1.4), rr(0.3, 0.45), 0)) made++;
+  const clear = (pts, r) => pts.every(v => dist(v, u0 - 0.04, u1 + 0.04) > r + 2.4);
+  function grow(start, dir, len, r0, r1, depth, steps) {
+    const pts = [start.clone()]; const d = dir.clone(), c = start.clone();
+    for (let k = 1; k <= steps; k++) { d.x += rr(-0.12, 0.12); d.y += rr(-0.06, 0.1) + (depth ? 0.03 : 0.015); d.z += rr(-0.12, 0.12); d.normalize(); c.addScaledVector(d, len / steps); pts.push(c.clone()); }
+    if (!clear(pts, r0)) return null;
+    brGeos.push(taperTube(pts, t => r0 + (r1 - r0) * t, depth === 0 ? 16 : depth === 1 ? 8 : 5, { uRep: depth ? 1 : 3, vScale: depth ? 3 : 8, step: depth === 0 ? 2 : depth === 1 ? 1 : 0.6, noise: depth ? 0.03 : 0.08, nFreq: 0.3 }));
+    twigs.push({ pts, r1, depth }); return pts;
+  }
+  for (let i = 0, made = 0; i < 60 && made < 5; i++) {
+    const tu = U.hazeOut + (U.stop5 - U.hazeOut) * (made + rnd()) / 5; frameAt(tu, f);
+    const tgt = f.pos.clone().add(new THREE.Vector3(rr(-6, 6), rr(-12, 4), rr(-6, 6)));
+    const ang = rnd() * 6.28, st = trunkPos.clone().add(new THREE.Vector3(Math.cos(ang) * 13, tgt.y - trunkPos.y - rr(4, 14), Math.sin(ang) * 13));
+    const dir = tgt.clone().sub(st); const len = dir.length() + rr(20, 40); dir.normalize();
+    const pts = grow(st, dir, len, rr(2.2, 3.2), 0.4, 0, 24); if (!pts) continue; made++;
+    for (let k = 6; k < pts.length - 1; k += 2) {
+      const bd = new THREE.Vector3(rr(-1, 1), rr(0.1, 0.9), rr(-1, 1)).normalize(); const bp = grow(pts[k], bd, rr(10, 22), 0.55, 0.12, 1, 8); if (!bp) continue;
+      for (let j = 2; j < bp.length; j += 2) { const td = bd.clone().add(new THREE.Vector3(rr(-0.9, 0.9), rr(-0.3, 0.6), rr(-0.9, 0.9))).normalize(); grow(bp[j], td, rr(3, 7), 0.12, 0.04, 2, 4); }
+    }
   }
   g.add(new THREE.Mesh(merge(brGeos), barkMat));
 
   // --- leaves: translucent, glowing where the sun shines through them, gently swaying
   const leafMat = translucent(new THREE.MeshStandardMaterial({ map: T.leaf.map, normalMap: T.leaf.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.7 }),
-    { color: 0xd0ff60, base: 0.03, rim: 0.08, back: 1.25, sunDir, key: 'leaf', wind: 0.05, time });
-  const LG = leafGeometry(); const NL = 720; const leaves = new THREE.InstancedMesh(LG, leafMat, NL); let lk = 0;
-  for (const tw of twigs) {
+    { color: 0xd0ff60, base: 0.04, rim: 0.08, back: 1.3, sunDir, key: 'leaf', wind: 0.05, time });
+  const NL = 1500; const leaves = new THREE.InstancedMesh(leafGeometry(4, 8), leafMat, NL); let lk = 0;
+  const addLeaf = (mesh, base, dir, sz, k) => {
+    q.setFromUnitVectors(Y, dir); e.set(0, rnd() * 6.28, 0); q.multiply(new THREE.Quaternion().setFromEuler(e));
+    mesh.setMatrixAt(k, m4.compose(base, q, s.set(sz, sz, sz))); col.setRGB(rr(0.75, 1.1), rr(0.85, 1.1), rr(0.6, 1)); mesh.setColorAt(k, col);
+  };
+  for (let pass = 0; pass < 3 && lk < NL; pass++) for (const tw of twigs) {
     if (tw.depth === 0) continue;
-    for (let k = 1; k < tw.pts.length && lk < NL; k++) for (let m = 0; m < (tw.depth === 2 ? 4 : 2) && lk < NL; m++) {
+    for (let k = Math.floor(tw.pts.length / 2); k < tw.pts.length && lk < NL; k++) for (let m = 0; m < (tw.depth === 2 ? 2 : 1) && lk < NL; m++) {
       const base = tw.pts[k].clone().lerp(tw.pts[k - 1], rnd());
-      const dir = new THREE.Vector3(rr(-1, 1), rr(-0.1, 0.9), rr(-1, 1)).normalize(); const sz = rr(2.2, 4.6);
-      const ctr = base.clone().addScaledVector(dir, sz * 0.5); if (dist(ctr, u0 - 0.03, u1 + 0.03) < sz * 0.55 + 2.0) continue;
-      q.setFromUnitVectors(Y, dir); e.set(0, rnd() * 6.28, 0); const qr = new THREE.Quaternion().setFromEuler(e); q.multiply(qr);
-      leaves.setMatrixAt(lk, m4.compose(base, q, s.set(sz, sz, sz))); col.setRGB(rr(0.8, 1.1), rr(0.85, 1.1), rr(0.6, 1)); leaves.setColorAt(lk++, col);
+      const dir = new THREE.Vector3(rr(-1, 1), rr(-0.2, 0.7), rr(-1, 1)).normalize(); const sz = rr(1.8, 3.8);
+      const ctr = base.clone().addScaledVector(dir, sz * 0.5); if (dist(ctr, u0 - 0.03, u1 + 0.03) < sz * 0.55 + 1.8) continue;
+      addLeaf(leaves, base, dir, sz, lk++);
     }
   }
   leaves.count = lk; g.add(leaves);
-
-  // --- far canopy masses, the giant trunk in the haze
-  const massMat = translucent(new THREE.MeshStandardMaterial({ map: T.moss.map, normalMap: T.moss.normal, color: 0x5a8a3a, roughness: 0.95 }), { color: 0x9cd050, base: 0.05, rim: 0.25, back: 0.3, sunDir, key: 'mass' });
-  const mass = new THREE.InstancedMesh(lumpy(smoothIco(1, 2), 0.25, 1.4, 61), massMat, 70); let mk = 0;
-  for (let i = 0; i < 400 && mk < 70; i++) {
-    const u = u0 + (u1 - u0 + 0.06) * rnd(); frameAt(u, f); const a = rnd() * 6.28, d = rr(55, 200); const sz = rr(14, 40);
-    p.copy(f.pos).add(new THREE.Vector3(Math.cos(a) * d, rr(-60, -10), Math.sin(a) * d)); if (dist(p, u0 - 0.05, 1) < sz + 12) continue;
-    mass.setMatrixAt(mk++, m4.compose(p, q.identity(), s.set(sz, sz * 0.7, sz)));
+  // distant foliage: clusters of simple leaves (layers of canopy fading into the haze)
+  const NF = 2400; const far = new THREE.InstancedMesh(leafGeometry(2, 4), leafMat, NF); let fk = 0;
+  for (let c = 0; c < 110 && fk < NF; c++) {
+    const u = u0 + (u1 - u0 + 0.05) * rnd(); frameAt(u, f); const a = rnd() * 6.28, d = rr(28, 130);
+    const cc = f.pos.clone().add(new THREE.Vector3(Math.cos(a) * d, rr(-35, 22), Math.sin(a) * d)); if (dist(cc, u0 - 0.05, 1) < 22) continue;
+    const R = rr(4, 8);
+    for (let k = 0; k < 34 && fk < NF; k++) { const v = new THREE.Vector3(rr(-1, 1), rr(-0.6, 1), rr(-1, 1)).normalize(); p.copy(cc).addScaledVector(v, R * Math.cbrt(rnd())); addLeaf(far, p, v.add(new THREE.Vector3(0, 0.4, 0)).normalize(), rr(2.5, 4.5), fk++); }
   }
-  mass.count = 0; void mk;
-  const trunkPos = mid.clone().addScaledVector(left, -120).addScaledVector(fwd, 40);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(20, 28, 360, 40, 1, true), barkMat.clone()); trunk.material.map = T.bark.map.clone(); trunk.material.map.repeat.set(4, 10); trunk.material.map.needsUpdate = true;
-  trunk.position.copy(trunkPos); g.add(trunk);
-
+  far.count = fk; g.add(far);
   // --- god rays through the canopy, pollen and dust in the sun
   for (let i = 0; i < 6; i++) {
     const u = u0 + 0.01 + (u1 - u0 - 0.02) * (i + 0.5) / 6; frameAt(u, f); const lat = new THREE.Vector3().crossVectors(f.T, Y).normalize();
     const c = f.pos.clone().addScaledVector(lat, rr(-10, 10)).add(new THREE.Vector3(0, rr(-6, 2), 0));
-    g.add(shaft(c.clone().addScaledVector(SUN, 70), c.clone().addScaledVector(SUN, -22), rr(2.5, 4.5), rr(6, 9), time, 0xfff0c0));
+    g.add(shaft(c.clone().addScaledVector(SUN, 70), c.clone().addScaledVector(SUN, -22), rr(2.5, 4.5), rr(6, 9), time, 0x9a8a68));
   }
   g.add(particles({ count: 1100, size: 0.08, color: 0xffe9a8, span: 12, speed: 0.18, kind: 3, time, opacity: 0.85,
     place: () => { frameAt(u0 + (u1 - u0) * rnd(), f); const v = f.pos.clone().add(new THREE.Vector3(rr(-12, 12), rr(-6, 8), rr(-12, 12))); return [v.x, v.y, v.z]; } }));
@@ -117,14 +124,16 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
 
   // --- clouds around the high point, then the rain
   const cg = new THREE.Group(); cg.name = 'clouds';
-  const cloudMat = translucent(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x8a96a8, emissiveIntensity: 0.6 }), { color: 0xffffff, base: 0.05, rim: 0.5, back: 0.5, sunDir, key: 'cloud' });
-  const puff = new THREE.InstancedMesh(lumpy(smoothIco(1, 2), 0.15, 1.2, 71), cloudMat, 110); let pk = 0;
+  const ccv = document.createElement('canvas'); ccv.width = ccv.height = 256; const cx2 = ccv.getContext('2d');
+  for (let i = 0; i < 26; i++) { const x = 128 + rr(-70, 70), y = 140 + rr(-40, 40) - Math.abs(x - 128) * 0.15, r = rr(30, 62); const gr = cx2.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx2.fillStyle = gr; cx2.fillRect(0, 0, 256, 256); }
+  const cloudTex = new THREE.CanvasTexture(ccv); cloudTex.colorSpace = THREE.SRGBColorSpace;
   frameAt(U.stop5, f); const c5 = f.pos.clone();
-  for (let cl = 0; cl < 12; cl++) {
-    const a = rnd() * 6.28, d = rr(45, 170); const cc = c5.clone().add(new THREE.Vector3(Math.cos(a) * d, rr(-30, 25), Math.sin(a) * d));
-    for (let k = 0; k < 9 && pk < 110; k++) { const sz = rr(6, 16); p.copy(cc).add(new THREE.Vector3(rr(-18, 18), rr(-3, 6), rr(-18, 18))); if (dist(p, U.stop5 - 0.06, 1) < sz + 6) continue; puff.setMatrixAt(pk++, m4.compose(p, q.identity(), s.set(sz, sz * 0.7, sz))); }
+  for (let cl = 0; cl < 40; cl++) {
+    const a = rnd() * 6.28, d = rr(35, 160); p.copy(c5).add(new THREE.Vector3(Math.cos(a) * d, cl < 14 ? rr(-40, -12) : rr(-10, 35), Math.sin(a) * d));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: new THREE.Color().setHSL(0.11, 0.35, rr(0.9, 0.99)), transparent: true, depthWrite: false, fog: true, rotation: rr(-0.2, 0.2) }));
+    sp.position.copy(p); const sz = rr(40, 95); sp.scale.set(sz, sz * 0.62, 1); cg.add(sp);
   }
-  puff.count = pk; cg.add(puff);
   // raindrops falling with you (they wrap in a box that follows the rider; shader-only motion)
   const rg = new THREE.Group(); rg.name = 'rain';
   const dropG = new THREE.CylinderGeometry(0.012, 0.02, 0.7, 4, 1, true);
@@ -154,7 +163,7 @@ void main(){ gl_FragColor = vec4(0.85, 0.9, 1.0, 0.35);
     sun: [[8, SUN], [9, SUN]],
     update(dt, t, u) {
       const cam = ctx.rig.position;
-      if (skyG.visible) { sky.position.copy(cam); sunGlow.position.copy(cam).addScaledVector(SUN, 300); }
+      if (skyG.visible) { const fo = W.scene.fog; sky.material.uniforms.uFogC.value.copy(fo.color); sky.material.uniforms.uFogK.value = Math.min(1, Math.max(0, (fo.density - 0.009) / 0.03)); sky.position.copy(cam); sunGlow.position.copy(cam).addScaledVector(SUN, 300); }
       if (g.visible) {
         bfAt(t, bfP); bfAt(t + 0.1, bfN); bf.position.copy(bfP); bf.lookAt(bfN);
         const fl = Math.sin(t * 11) * 0.9 + 0.2; wL.rotation.z = fl; wR.rotation.z = -fl;

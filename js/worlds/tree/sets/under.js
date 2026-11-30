@@ -76,7 +76,7 @@ export function buildUnder(W) {
   const roots = new THREE.Mesh(merge(rootGeos), rootMat); g.add(roots);
 
   // --- root hairs: single-cell hairs bristling from the roots
-  const hairs = new THREE.InstancedMesh((() => { const c = new THREE.CylinderGeometry(0.018, 0.04, 1, 5, 2, true); c.translate(0, 0.5, 0); return c; })(),
+  const hairs = new THREE.InstancedMesh((() => { const c = new THREE.CylinderGeometry(0.008, 0.022, 1, 5, 2, true); c.translate(0, 0.5, 0); return c; })(),
     translucent(new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.45, emissive: 0x000000 }), { color: 0xfff2d0, base: 0.08, rim: 0.4, back: 0.5, sunDir, key: 'hair' }), 2600);
   let hk = 0; const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3();
   const addHairs = (geo, n, lenMin, lenMax) => {
@@ -89,7 +89,7 @@ export function buildUnder(W) {
       q.setFromUnitVectors(up, nrm); s.set(1, len, 1); hairs.setMatrixAt(hk++, m4.compose(p, q, s));
     }
   };
-  rootGeos.slice(0, -1).forEach(rg => addHairs(rg, 230, 0.5, 2.4)); addHairs(mainOut, 500, 0.6, 2.6);
+  rootGeos.slice(0, -1).forEach(rg => addHairs(rg, 200, 0.3, 1.5)); addHairs(mainOut, 420, 0.4, 1.8);
   hairs.count = hk; g.add(hairs);
 
   // --- mycorrhizal fungus: silvery hyphae threads, nutrients pulsing along them (soft, slow glow)
@@ -103,7 +103,7 @@ export function buildUnder(W) {
       dir.x += rr(-0.45, 0.45); dir.y += rr(-0.45, 0.45); dir.z += rr(-0.45, 0.45); dir.normalize();
       c.addScaledVector(dir, 0.8); if (dist(c) < 1.2) { dir.negate(); c.addScaledVector(dir, 1.6); } pts.push(c.clone());
     }
-    hyGeos.push(taperTube(pts, t => 0.035 * (1 - 0.5 * t), 3, { step: 0.5, vScale: 1 }));
+    hyGeos.push(taperTube(pts, t => 0.022 * (1 - 0.4 * t), 3, { step: 0.5, vScale: 1 }));
   }
   const hyMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
@@ -119,7 +119,7 @@ void main(){ vAlong = uv.y; vN = normalize(normalMatrix * normal); vSeed = fract
 uniform float uTime; varying float vAlong; varying vec3 vN; varying float vSeed;
 void main(){ float l = 0.55 + 0.45 * vN.y;
   float pulse = pow(0.5 + 0.5 * sin(vAlong * 0.55 - uTime * 0.9), 10.0);
-  vec3 c = vec3(0.78, 0.82, 0.86) * l * 0.55 + vec3(0.55, 0.85, 1.0) * (0.25 + 1.6 * pulse);
+  vec3 c = vec3(0.78, 0.82, 0.86) * l * 0.32 + vec3(0.5, 0.8, 1.0) * (0.1 + 1.3 * pulse);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

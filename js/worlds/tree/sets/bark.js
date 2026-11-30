@@ -115,15 +115,15 @@ export function buildBark(W) {
   const sample = (jMin, jMax) => { const i = Math.floor(rnd() * rows), j = jMin + Math.floor(rnd() * (jMax - jMin)); const k = i * (cols + 1) + j; return { k, p: new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]) }; };
   const NA = fGeo.attributes.normal, nrm = new THREE.Vector3();
   // moss cushions (sheen = soft velvety highlight)
-  const mossMat = new THREE.MeshPhysicalMaterial({ map: T.moss.map, normalMap: T.moss.normal, color: 0x6a9a2a, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xd8ff80), sheenRoughness: 0.45, envMapIntensity: 0.6 });
-  T.moss.map.repeat.set(3, 3); T.moss.normal.repeat.set(3, 3);
+  const mossMat = new THREE.MeshPhysicalMaterial({ map: T.moss.map, normalMap: T.moss.normal, normalScale: new THREE.Vector2(0.7, 0.7), color: 0xffffff, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xd8ff80), sheenRoughness: 0.45, envMapIntensity: 0.6 });
+  T.moss.map.repeat.set(7, 7); T.moss.normal.repeat.set(7, 7);
   const moss = new THREE.InstancedMesh(lumpy(smoothIco(1, 2), 0.22, 1.8, 41), mossMat, 170); let mk = 0;
   const setas = [], caps = [];
   for (let i = 0; i < 400 && mk < 170; i++) {
     const zone = rnd(); const sm = zone < 0.55 ? sample(cols * 0.3 | 0, cols * 0.7 | 0) : sample(0, cols + 1);
     if (dist(sm.p) < 2.2) continue; nrm.fromBufferAttribute(NA, sm.k);
-    const sz = rr(0.5, 1.6); q.setFromUnitVectors(Y, nrm); s.set(sz * rr(1, 1.6), sz * 0.45, sz * rr(1, 1.6));
-    moss.setMatrixAt(mk++, m4.compose(sm.p, q, s));
+    const sz = rr(0.5, 1.5); q.setFromUnitVectors(Y, nrm); e.set(0, rnd() * 6, 0); q.multiply(new THREE.Quaternion().setFromEuler(e)); s.set(sz * rr(1.3, 2), sz * 0.32, sz * rr(1.3, 2));
+    moss.setMatrixAt(mk, m4.compose(sm.p.clone().addScaledVector(nrm, -sz * 0.08), q, s)); col.setHSL(rr(0.2, 0.27), rr(0.45, 0.7), rr(0.3, 0.45)); moss.setColorAt(mk++, col);
     if (rnd() < 0.5) for (let c = 0; c < 3; c++) { const base = sm.p.clone().addScaledVector(nrm, sz * 0.3).add(new THREE.Vector3(rr(-0.6, 0.6), 0, rr(-0.6, 0.6)).multiplyScalar(sz)); setas.push([base, nrm.clone().add(new THREE.Vector3(rr(-0.3, 0.3), 0.6, rr(-0.3, 0.3))).normalize(), rr(1.2, 2.8)]); }
   }
   moss.count = mk; fg.add(moss);

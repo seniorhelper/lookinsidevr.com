@@ -34,10 +34,12 @@ void main(){
   float ph = fract(along / uPitch + kind * vUv.x * 2.0);
   float aa = fwidth(along / uPitch) * 1.5 + 0.01;
   float band = smoothstep(0.12 + aa, 0.12 - aa, abs(ph - 0.5) - 0.32);
+  float ph2 = fract(along / uPitch - kind * vUv.x * 2.0 + 0.25); float band2 = smoothstep(0.12 + aa, 0.12 - aa, abs(ph2 - 0.5) - 0.34) * kind;
   float lit = 0.35 + 0.65 * max(0.0, dot(N, uSun));
   float flow = 0.5 + 0.5 * sin(along * 0.35 - uTime * 0.7 * uFlow + vUv.x * 6.2832 * 2.0);
-  vec3 col = uLiquid * (0.5 + 0.5 * lit) * (0.85 + 0.25 * flow);
-  col += uBand * band * (0.25 + 0.55 * lit) * (0.6 + 0.6 * fr);
+  vec3 col = uLiquid * (0.35 + 0.5 * lit) * (0.8 + 0.3 * flow) * (0.55 + 0.6 * nv);
+  col += uBand * band * (0.25 + 0.55 * lit) * (0.6 + 0.6 * fr) + uBand * band2 * 0.12 * (1.0 - fr);
+  float hl = smoothstep(0.55, 0.62, nv) * smoothstep(0.75, 0.66, nv); col += uRim * hl * 0.35;
   col += uRim * fr * (0.6 + 0.6 * lit);
   vec3 R = reflect(-vV, N); col += uRim * pow(max(0.0, dot(R, uSun)), 24.0) * 0.8;
   gl_FragColor = vec4(col, 1.0);
@@ -52,7 +54,7 @@ void main(){
 export function buildXylem(W) {
   const { T, U, MARKS, frameAt, mkF, dist, time, sunDir, L } = W;
   const g = new THREE.Group(); g.name = 'xylem';
-  const H = MARKS.helix, cx = H.cx, cz = H.cz, RV = 11.6, yB = -16, yT = 22.5;
+  const H = MARKS.helix, cx = H.cx, cz = H.cz, RV = 16, yB = -16, yT = 22.5;
   const top = MARKS.helixTop; const out = new THREE.Vector3(Math.cos(top.h), 0, Math.sin(top.h));   // the ray heads this way (toward the bark)
   const f = mkF(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), m4 = new THREE.Matrix4();
   // light comes from the bark side, slanting down
@@ -72,14 +74,14 @@ void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz;
 #include <fog_pars_fragment>
 uniform vec3 uSun; uniform float uTime; varying vec3 vN; varying vec3 vW; varying vec2 vUv;
 void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); float nv = abs(dot(N, V));
-  vec2 q = vec2(vUv.x * 80.0, vW.y / 0.75); q.x += step(0.5, fract(q.y * 0.5)) * 0.5;
+  vec2 q = vec2(vUv.x * 160.0, vW.y / 0.55); q.x += step(0.5, fract(q.y * 0.5)) * 0.5;
   vec2 c = fract(q) - 0.5; float d = length(c * vec2(1.0, 1.5));
   float aa = fwidth(q.y) * 1.2; float fade = 1.0 - smoothstep(0.25, 0.6, fwidth(q.y));
   float ring = smoothstep(0.30 + aa, 0.30, d) - smoothstep(0.16 + aa, 0.16, d);
   float hole = smoothstep(0.1 + aa, 0.1, d);
   float lit = max(0.0, dot(-N, uSun)) * 0.8 + 0.3;
-  vec3 col = vec3(1.0, 0.86, 0.6) * (0.06 + ring * 0.35 * fade + hole * 0.5 * fade) * lit + vec3(1.0, 0.9, 0.7) * pow(1.0 - nv, 2.0) * 0.25;
-  float a = 0.16 + ring * 0.3 * fade + pow(1.0 - nv, 2.0) * 0.4;
+  vec3 col = vec3(1.0, 0.86, 0.6) * (0.06 + ring * 0.2 * fade + hole * 0.25 * fade) * lit + vec3(1.0, 0.9, 0.7) * pow(1.0 - nv, 2.0) * 0.25;
+  float a = 0.12 + ring * 0.16 * fade + pow(1.0 - nv, 2.0) * 0.35;
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -87,19 +89,19 @@ void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); fl
 }`, transparent: true, depthWrite: false, side: THREE.BackSide, fog: true
   });
   memMat.uniforms.uSun = sunDir; memMat.uniforms.uTime = time;
-  const mem = new THREE.Mesh(new THREE.CylinderGeometry(RV, RV, yT - yB, 72, 1, true), memMat);
+  const mem = new THREE.Mesh(new THREE.CylinderGeometry(RV, RV, yT - yB, 96, 1, true), memMat);
   mem.position.set(cx, (yT + yB) / 2, cz); mem.renderOrder = 2; g.add(mem);
 
   // --- double helix of wall thickening (wet, glossy cellulose/lignin)
   const ribMat = translucent(new THREE.MeshPhysicalMaterial({ color: 0xe9d2a0, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.3, map: T.cell.map }), { color: 0xffc070, base: 0.05, rim: 0.45, back: 0.6, sunDir, key: 'rib' });
   const ribs = [];
-  for (let k = 0; k < 2; k++) {
-    const pts = [], pitch = 3.6, turns = (yT - yB) / pitch;
+  for (let k = 0; k < 1; k++) {
+    const pts = [], pitch = 3.3, turns = (yT - yB) / pitch;
     for (let i = 0; i <= turns * 40; i++) { const a = i / 40 * Math.PI * 2 + k * Math.PI; pts.push(new THREE.Vector3(cx + Math.cos(a) * (RV - 0.3), yB + i / 40 * pitch, cz + Math.sin(a) * (RV - 0.3))); }
-    ribs.push(taperTube(pts, () => 0.34, 7, { step: 0.9, vScale: 2 }));
+    ribs.push(taperTube(pts, () => 0.3, 8, { step: 0.9, vScale: 2 }));
   }
   // rim at the top of this vessel element (a perforation plate rim)
-  const rimG = new THREE.TorusGeometry(RV - 0.4, 0.6, 10, 72); rimG.rotateX(Math.PI / 2); rimG.translate(cx, yT, cz);
+  const rimG = new THREE.TorusGeometry(RV - 0.4, 0.6, 10, 96); rimG.rotateX(Math.PI / 2); rimG.translate(cx, yT, cz);
   const rimG2 = rimG.clone(); rimG2.translate(0, yB - yT, 0);
   g.add(new THREE.Mesh(merge([...ribs, rimG, rimG2]), ribMat));
 
@@ -110,7 +112,7 @@ void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); fl
   const rayLine = (x, z) => { const dx = x - top.x, dz = z - top.z; const t = dx * out.x + dz * out.z; const px = dx - out.x * t, pz = dz - out.z * t; return t > -6 ? Math.hypot(px, pz) : 1e9; };
   for (let ring = 1; ring <= 3; ring++) for (let i = 0; i < ring * 6; i++) {
     const side = Math.floor(i / ring), t = (i % ring) / ring; const a0 = side * Math.PI / 3, a1 = (side + 1) * Math.PI / 3;
-    const D = 24.6 * ring; let x = Math.cos(a0) * D * (1 - t) + Math.cos(a1) * D * t, z = Math.sin(a0) * D * (1 - t) + Math.sin(a1) * D * t;
+    const D = 31 * ring; let x = Math.cos(a0) * D * (1 - t) + Math.cos(a1) * D * t, z = Math.sin(a0) * D * (1 - t) + Math.sin(a1) * D * t;
     x += cx + rr(-1.5, 1.5); z += cz + rr(-1.5, 1.5);
     if (rayLine(x, z) < 15) continue;
     const r = rr(8, 12), h = rr(55, 75), y0 = yB - rr(5, 25);
@@ -157,7 +159,7 @@ void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); fl
   for (let i = 0; i < 26; i++) {
     const a = i / 26 * Math.PI * 2 + rnd() * 0.2, d = (i % 2 ? rr(5, 8) : rr(10, 15)); const r = rr(1.6, 3.2);
     const c = a3.clone().addScaledVector(axis, blen / 2 + rr(-5, 5)).addScaledVector(sideA, Math.cos(a) * d).addScaledVector(upA, Math.sin(a) * d);
-    bp.setMatrixAt(bk, m4.compose(c, bq, s.set(r, blen + 60, r))); col.setRGB(rnd() < 0.5 ? 1 : 0, 1, 1); bp.setColorAt(bk, col); bk++;
+    bp.setMatrixAt(bk, m4.compose(c, bq, s.set(r, blen * 0.95, r))); col.setRGB(rnd() < 0.5 ? 1 : 0, 1, 1); bp.setColorAt(bk, col); bk++;
   }
   bp.count = bk; bg.add(bp);
   const bbub = particles({ count: 220, size: 0.14, color: 0xe0ffe8, span: 16, speed: 0.6, kind: 0, time, opacity: 0.7,
@@ -165,7 +167,7 @@ void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); fl
   bg.add(bbub);
 
   return {
-    parts: [{ group: g, range: [U.rootCore - 0.01, U.stop2 - 0.02] }, { group: bg, range: [U.stop2 - 0.01, U.palA + 0.03] }],
+    parts: [{ group: g, range: [U.rootCore - 0.01, U.stop2 - 0.02] }, { group: bg, range: [U.branchIn - 0.01, U.palA + 0.03] }],
     sun: [[2, sun], [3, sun]]
   };
 }
