@@ -55,7 +55,7 @@ export class Crowd {
       if (this.sun) { const a = Math.atan2(-this.sun.x, -this.sun.z); this.sunQ = new THREE.Quaternion().setFromAxisAngle(UP, a); const h = Math.hypot(this.sun.x, this.sun.z); this.sunLen = Math.min(2.2, 0.3 / Math.max(0.15, this.sun.y / h)); }
     }
     this.carry = carry.map(c => { const m = new THREE.InstancedMesh(c.geo, c.mat, c.max || 80); m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (c.colors) for (let i = 0; i < (c.max || 80); i++) m.setColorAt(i, c.colors[i % c.colors.length]); this.group.add(m); return { mesh: m, off: c.off }; });
-    this.cnt = new Int32Array(this.carry.length);
+    this.cnt = new Int32Array(this.carry.length); this.nL = new Int32Array(3);
   }
   walker(track, s, speed, o = {}) {
     this.items.push({ track, s, v: speed, v0: speed, carry: o.carry ?? -1, scale: o.scale || 1, gait: Math.abs(speed) * 26, ph: Math.random() * 6.28, ant: 2.2 + Math.random() * 1.6, mode: 0,
@@ -80,12 +80,12 @@ export class Crowd {
     if (!best) return;
     const dur = 1.6 + Math.random() * 1.6, g = best.m.elements, dx = g[12] - e[12], dz = g[14] - e[14];
     const side = dx * (it.f.z) - dz * (it.f.x);                         // lateral offset of the partner (right-hand positive)
-    for (const a of [it, best]) { a.pause = dur; a.mode = 1; a.next = 8 + Math.random() * 14; }
+    it.pause = best.pause = dur; it.mode = best.mode = 1; it.next = 8 + Math.random() * 14; best.next = 8 + Math.random() * 14;
     it.latT = THREE.MathUtils.clamp(-side * 0.4, -0.7, 0.7); best.latT = THREE.MathUtils.clamp(-side * 0.4, -0.7, 0.7);
   }
-  update(dt, cam) {
+  update(dt, cam, camF) {
     this.t += dt; const L0 = this.lods[0], L1 = this.lods[1], L2 = this.lods[2];
-    const n = [0, 0, 0], cnt = this.cnt; cnt.fill(0); let ns = 0;
+    const n = this.nL, cnt = this.cnt; n.fill(0); cnt.fill(0); let ns = 0;
     // a few ants per frame look for someone to greet
     if (this.items.length) for (let k = 0; k < 4; k++) { this.rr = (this.rr + 1) % this.items.length; const it = this.items[this.rr]; if (it.track && it.pause <= 0 && it.next <= 0 && it.carry < 0) this.meet(it); }
     for (let i = 0; i < this.items.length; i++) {
@@ -106,6 +106,7 @@ export class Crowd {
       }
       const e = it.m.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 > this.far2) continue;
+      if (camF && d2 > 9 && dx * camF.x + dy * camF.y + dz * camF.z < -1.5) continue;   // behind the viewer
       const k0 = d2 < this.d0 ? 0 : d2 < this.d1 ? 1 : 2; let k = k0;
       while (k < 3 && (!this.lods[k] || n[k] >= this.lods[k].instanceMatrix.count)) k++;
       if (k > 2) { k = k0 - 1; while (k >= 0 && (!this.lods[k] || n[k] >= this.lods[k].instanceMatrix.count)) k--; if (k < 0) continue; }
@@ -122,6 +123,6 @@ export class Crowd {
     for (let k = 0; k < 3; k++) { const m = this.lods[k]; if (!m) continue; m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aAnim.needsUpdate = true; }
     if (this.hair) { this.hair.count = n[0]; this.hair.visible = n[0] > 0; }
     if (this.shadow) { this.shadow.count = ns; this.shadow.visible = ns > 0; this.shadow.instanceMatrix.needsUpdate = true; }
-    this.carry.forEach((c, k) => { c.mesh.count = cnt[k]; c.mesh.visible = cnt[k] > 0; c.mesh.instanceMatrix.needsUpdate = true; });
+    for (let k = 0; k < this.carry.length; k++) { const c = this.carry[k]; c.mesh.count = cnt[k]; c.mesh.visible = cnt[k] > 0; c.mesh.instanceMatrix.needsUpdate = true; }
   }
 }

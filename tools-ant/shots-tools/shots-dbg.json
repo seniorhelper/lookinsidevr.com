@@ -1,0 +1,2 @@
+[{"name":"","js":"__liv.jump(6); 1","wait":3500},
+ {"name":"dbg_att","js":"(()=>{const c=__ant.camera,T=__ant.THREE; const cr=__ant.crowds.find(x=>x.zone===6); const it=cr.items[0]; const p=new T.Vector3().setFromMatrixPosition(it.m); const w=p.clone().add(new T.Vector3(1.2,0.5,0.9)); c.position.copy(c.parent.worldToLocal(w)); c.lookAt(p.x,p.y+0.2,p.z); window.__dbg=JSON.stringify({p:p.toArray(), n:cr.items.length, lods:cr.lods.map(m=>m&&[m.count,m.visible,m.parent&&m.parent.visible]), grp:cr.group.parent&&cr.group.parent.visible}); return 1})()","wait":1200}]

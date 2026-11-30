@@ -108,7 +108,7 @@ mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPo
     im.onBeforeRender = (r, s, camera) => { cam.value.setFromMatrixPosition(camera.matrixWorld); };
     return im;
   };
-  return [mk(geoNear, 1000, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1700, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
+  return [mk(geoNear, 600, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1700, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
 }
 
 // moist packed soil, triplanar: baked albedo*AO + normal; darker and wetter deeper down; smoother floor where ants walk
@@ -128,8 +128,8 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoilA, uSoilN; vec3 sBw; f
   sBw = pow(abs(Nn), vec3(4.0)); sBw /= (sBw.x + sBw.y + sBw.z); const float S = 0.55;
   vec4 ts = texture2D(uSoilA, vW.zy * S) * sBw.x + texture2D(uSoilA, vW.xz * S) * sBw.y + texture2D(uSoilA, vW.xy * S) * sBw.z;
   sWet = smoothstep(-3.5, -14.0, vW.y); sFloor = smoothstep(0.55, 0.85, Nn.y);
-  diffuseColor.rgb *= ts.rgb * mix(2.0, 1.35, sWet) * mix(1.0, 0.86, sFloor); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.96, 0.52, sWet) * mix(1.0, 0.88, sFloor);')
+  diffuseColor.rgb *= ts.rgb * mix(1.6, 1.1, sWet) * mix(1.0, 0.86, sFloor); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.96, 0.7, sWet) * mix(1.0, 0.92, sFloor);')
       .replace('#include <normal_fragment_maps>', `
 { vec3 Nn = normalize(vWN);
 #ifdef FLIP_SIDED

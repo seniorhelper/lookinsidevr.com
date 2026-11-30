@@ -84,7 +84,7 @@ export function antMaterial(o = {}) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uRim; uniform vec3 uRimCol; uniform vec3 uSunDir; uniform float uSunI; uniform float uPale; varying float vThin; float gGloss;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-gGloss = diffuseColor.a; diffuseColor.a = 1.0; diffuseColor.rgb *= 1.25;
+gGloss = diffuseColor.a; diffuseColor.a = 1.0; diffuseColor.rgb *= 1.15;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.85, 0.76) * (0.8 + 0.4 * diffuseColor.r), uPale);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(0.72, 0.28, gGloss);`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -92,7 +92,7 @@ material.clearcoat = mix(0.05, 0.9, smoothstep(0.62, 0.85, gGloss)) * (1.0 - 0.6
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 vv = normalize(vViewPosition); float fr = pow(1.0 - clamp(dot(vv, normal), 0.0, 1.0), 3.0);
   vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
-  float back = pow(max(dot(-vv, -L), 0.0), 4.0) * vThin;            // light shining through thin legs and antennae
+  float back = pow(max(dot(-vv, L), 0.0), 6.0) * vThin;            // light shining through thin legs and antennae
   totalEmissiveRadiance += uRimCol * fr * uRim * 0.25 + diffuseColor.rgb * vec3(1.0, 0.45, 0.2) * back * 1.6 * uSunI; }`);
   };
   m.customProgramCacheKey = () => 'liv-ant2';

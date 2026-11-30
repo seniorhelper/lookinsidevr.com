@@ -163,8 +163,8 @@ async function build(ctx) {
   progress(0.4);
 
   // pebbles: gravel disc + scattered outside
-  const pebMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, envMap, envMapIntensity: 0.6 });
-  const pebCols = [0xe6ddd2, 0xd6a58c, 0x9a938c, 0x5a524c, 0xa8664a, 0xc9b9a6, 0x7c6a5e].map(c => new THREE.Color(c));
+  const pebMat = new THREE.MeshStandardMaterial({ roughness: 0.78, flatShading: false, metalness: 0, envMap, envMapIntensity: 0.6 });
+  const pebCols = [0xb8afa4, 0xb08a76, 0x8a837c, 0x4a443f, 0x8e5a44, 0xa89a8a, 0x6c5c52].map(c => new THREE.Color(c));
   const pebbles = [];
   for (let i = 0; i < 640; i++) {
     const near = i < 300, a = R() * 6.283, r = near ? 3.4 + Math.pow(R(), 1.3) * 12 : 4 + Math.sqrt(R()) * 40;
@@ -172,7 +172,7 @@ async function build(ctx) {
     const sz = (near ? 0.18 : 0.1) + Math.pow(R(), 2) * (near ? 0.42 : 0.35) * (r > 26 ? 0.6 : 1);
     pebbles.push({ x, z, sz });
   }
-  { const im = new THREE.InstancedMesh(PR.pebbleGeo(1, 2), pebMat, pebbles.length);
+  { const im = new THREE.InstancedMesh(PR.pebbleGeo(0, 2), pebMat, pebbles.length);
     pebbles.forEach((p, i) => { _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(p.x, ground(p.x, p.z) + p.sz * 0.35, p.z), _q, _s.set(p.sz * (0.8 + R() * 0.5), p.sz * (0.6 + R() * 0.4), p.sz * (0.8 + R() * 0.5))); im.setMatrixAt(i, _m); im.setColorAt(i, pebCols[(R() * pebCols.length) | 0]); });
     surface.add(im); }
   { const n = 1000, im = new THREE.InstancedMesh(PR.pebbleGeo(0, 5), pebMat, n);
@@ -409,7 +409,7 @@ async function build(ctx) {
   const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 30, off: off(0, 0.19, 0.72, 0.13), colors: pebCols };
   const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 20, off: off(0, 0.02, 0.76, 0.5, Math.PI / 2) };
   const carryHusk = { geo: huskGeo, mat: huskMat, max: 30, off: off(0, 0.18, 0.7, 1.0, Math.PI / 2, 0.6) };
-  const trail = new Crowd(crowdOpts({ max: [3, 30, 120], dist: [3.0, 13], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN }));
+  const trail = new Crowd(crowdOpts({ max: [4, 16, 120], dist: [2.8, 9], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN }));
   scene.add(trail.group);
   // one closed track = the whole route, in lanes; lanes are wider on the surface than in tunnels
   const lanes = [[-1, 2.7], [1, 2.7], [-1, 1.75], [1, 1.75]].map(([lane, sw]) => { const pts = []; for (let i = 0; i < NS; i += 2) { const surfK = ss(-1.6, -0.2, PY[i]); const inCh = chambers.some(ch => ch.zone > 0 && inside(ch, PX[i], PY[i], PZ[i], 0.8)); const w = lerp(inCh ? 1.7 : 0.82, sw, surfK);
@@ -425,7 +425,7 @@ async function build(ctx) {
   const trailUpdate = trail.update.bind(trail);
   trail.update = (dt, cam) => { for (let i = 0; i < trail.items.length; i++) { const it = trail.items[i]; if (it.carryBase >= 0) it.carry = ZONE_CARRY[zoneOf(it.s)]; } trailUpdate(dt, cam); };
   // patrollers and nest workers on the disc around the mound
-  const disc = new Crowd(crowdOpts({ max: [4, 16, 24], farDist: 70, carry: [carryPeb], sun: SUN }));
+  const disc = new Crowd(crowdOpts({ max: [2, 12, 24], dist: [2.8, 9], farDist: 70, carry: [carryPeb], sun: SUN }));
   for (let k = 0; k < 5; k++) { const rr = 5.5 + k * 2.2, pts = []; for (let a = 0; a <= 64; a++) { const t = a / 64 * 6.283, w = rr + Math.sin(t * 3 + k) * 1.2, x = Math.cos(t) * w, z = Math.sin(t) * w; pts.push([x, groundBase(x, z) + 0.01, z]); }
     const tr = makeTrack(pts); for (let j = 0; j < 4; j++) disc.walker(tr, R() * tr.len, (R() < 0.5 ? 1 : -1) * (0.3 + R() * 0.3), { carry: R() < 0.4 ? 0 : -1 }); }
   surface.add(disc.group);
@@ -517,11 +517,11 @@ async function build(ctx) {
   tunnels.forEach(tn => { const a = tn.u0, b = tn.u1; cullables.push({ obj: tn.group, test: u => { let d = wrap(u) - a; if (d < -0.5) d += 1; return d * L > -95 && (d - (b - a)) * L < 95; } }); });
 
   /* ---------- per-frame ---------- */
-  const camW = new THREE.Vector3(), gp = mkF(), gFwd = new THREE.Vector3(), gTo = new THREE.Vector3(), gPos = new THREE.Vector3(), gM = new THREE.Matrix4(), gR = new THREE.Vector3(), gU = new THREE.Vector3();
+  const camW = new THREE.Vector3(), camF = new THREE.Vector3(), gp = mkF(), gFwd = new THREE.Vector3(), gTo = new THREE.Vector3(), gPos = new THREE.Vector3(), gM = new THREE.Matrix4(), gR = new THREE.Vector3(), gU = new THREE.Vector3();
   const UPY = new THREE.Vector3(0, 1, 0); let gFace = 0, gWalk = 0, lastK = -1;
   const fogC = new THREE.Color();
   function update(dt, t, u, riderVel, state) {
-    camera.getWorldPosition(camW);
+    camera.getWorldPosition(camW); camera.getWorldDirection(camF);
     sky.position.copy(rig.position);
     // surface -> underground blend, by depth (changes over many metres, never a flash)
     const k = ss(-0.3, -4.2, rig.position.y);
@@ -536,8 +536,9 @@ async function build(ctx) {
       queenMat.userData.U.uRim.value = lerp(0.6, 1.4, k);
       trail.far2 = lerp(70, 30, ss(0, 0.35, k)) ** 2;
     }
-    for (let i = 0; i < crowds.length; i++) { const c = crowds[i]; if (c.zone && !zoneGroups[c.zone].visible) continue; if (c === disc && !surface.visible) continue; c.update(dt, camW); }
-    // guide
+    for (let i = 0; i < crowds.length; i++) { const c = crowds[i]; if (c.zone && !zoneGroups[c.zone].visible) continue; if (c === disc && !surface.visible) continue; c.update(dt, camW, camF); }
+    // guide (window.__antHold freezes it for QA close-ups)
+    if (window.__antHold) return;
     const ahead = state === 'intro' ? 4.2 : 3.6;
     frameAt(u + ahead / L, gp);
     gPos.copy(gp.pos); gPos.y -= EYE;

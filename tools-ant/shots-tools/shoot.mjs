@@ -29,7 +29,7 @@ for (const s of shots) {
   await sleep(s.wait ?? 1800);
   const info = await ev('JSON.stringify(__liv.info())');
   if (s.name) { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); fs.writeFileSync(`${out}/${s.name}.jpg`, Buffer.from(r.result.data, 'base64')); }
-  results.push(s.name + ' ' + info); console.log(s.name, info);
+  const dbg = await ev('window.__dbg||""'); results.push(s.name + ' ' + info); console.log(s.name, info, dbg);
 }
 console.log('--- console ---\n' + logs.join('\n'));
 ws.close(); process.exit(0);

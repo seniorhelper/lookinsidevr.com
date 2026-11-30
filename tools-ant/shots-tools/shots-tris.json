@@ -1,0 +1,2 @@
+[{"name":"","js":"__liv.jump(0); __ant.camera.position.set(0,0,0); 1","wait":3500},
+ {"name":"","js":"(()=>{const out=[];__ant.scene.traverseVisible(o=>{if(!o.isMesh&&!o.isPoints)return;const g=o.geometry;const t=(g.index?g.index.count:g.attributes.position.count)/3;const n=o.isInstancedMesh?o.count:1;out.push([o.material&&o.material.type, (o.parent&&o.parent.type)||'', Math.round(t), n, Math.round(t*n)]);});out.sort((a,b)=>b[4]-a[4]);window.__dbg=JSON.stringify(out.slice(0,14));return 1})()","wait":300}]

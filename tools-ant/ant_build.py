@@ -127,9 +127,19 @@ def build_parts(res, queen=False):
     # ---- head (quadrate, flattened, wider than the mesosoma)
     head_keys = [(0.283, 0.262, 0.226, 0.03), (0.292, 0.29, 0.196, 0.10), (0.31, 0.308, 0.178, 0.138), (0.34, 0.317, 0.170, 0.150),
                  (0.42, 0.322, 0.166, 0.155), (0.50, 0.312, 0.174, 0.150), (0.54, 0.298, 0.184, 0.136), (0.562, 0.276, 0.198, 0.095), (0.574, 0.252, 0.210, 0.03)]
-    head = body_loft('head', head_keys, 2.7, n(230, 22, 6), n(280, 26, 6), rig=HEAD, piv=NECK, kind='head')
-    g = head.grid   # concave occiput (top view) and a face that slopes down to the clypeus
-    back = ss(0.335, 0.29, g[..., 1]); g[..., 1] += 0.03 * back * np.clip(1 - (g[..., 0] / 0.15) ** 2, 0, 1) * ss(0.2, 0.24, g[..., 2])
+    # lofted side to side (poles hidden under the compound eyes), so the face and dorsum have no pinch point
+    HW, HL, HH, HC = 0.155, 0.145, 0.078, (0.43, 0.243)
+    Ph = np.stack([np.linspace(-HW, HW, 64), np.full(64, HC[0]), np.full(64, HC[1])], 1)
+    def hsec(tt, hh):
+        x = (tt * 2 - 1); k = np.clip(1 - np.abs(x) ** 4.5, 0, 1) ** (1 / 4.5)
+        a, b = superellipse(HL * k, HH * (0.55 + 0.45 * k), hh - math.pi / 2, 2.7)
+        return a, b
+    head = Part('head', Ph, hsec, n(260, 26, 6), n(260, 24, 6), up_hint=(0, 0, 1), rig=HEAD, piv=NECK, kind='head')
+    g = head.grid
+    yy = g[..., 1]; zz = g[..., 2]
+    g[..., 2] = HC[1] + (zz - HC[1]) * (1 - 0.28 * ss(0.47, 0.575, yy))          # face slopes down to the clypeus
+    g[..., 2] -= 0.012 * ss(0.47, 0.575, yy) * (zz > HC[1])
+    back = ss(0.335, 0.29, yy); g[..., 1] += 0.03 * back * np.clip(1 - (g[..., 0] / 0.15) ** 2, 0, 1) * ss(0.2, 0.24, zz)
     parts.append(head)
     # clypeus: low plate on the front of the face, between the antennal sockets
     if res != 'l2':
@@ -274,8 +284,9 @@ def detail(p, V, N):
         warp = nz(9) * 0.9 + nz(23, off=(3, 1, 2)) * 0.3
         x, y, z = V[:, 0], V[:, 1], V[:, 2]
         # longitudinal rugae on the dorsum, arching around the eyes and the antennal fossae on the sides
-        ang = np.arctan2(z - 0.245, x * 1.0) + 0.18 * np.exp(-((y - 0.44) / 0.06) ** 2 - ((np.abs(x) - 0.14) / 0.05) ** 2)
-        rid = 0.5 + 0.5 * np.cos(ang * 62 + warp * 2.6)
+        # angle about an axis well below the head: longitudinal on the dorsum, no convergence point on the face
+        ang = np.arctan2(z + 0.02, x) + 0.05 * np.exp(-((y - 0.44) / 0.06) ** 2 - ((np.abs(x) - 0.14) / 0.05) ** 2)
+        rid = 0.5 + 0.5 * np.cos(ang * 175 + warp * 2.2)
         rid = rid ** 2.2 * ss(0.575, 0.53, y) * (0.4 + 0.6 * ss(0.28, 0.33, y))   # rugae fade out on the face / occiput poles
         fine = cell(160, (1, 0.35, 1))
         vent = ss(0.21, 0.185, z)                               # underside: much weaker sculpture
@@ -438,7 +449,7 @@ def make_hairs(parts_hi, queen=False):
                 d = d + c * 0.22 + RNG.normal(0, 0.06, 3); d /= np.linalg.norm(d)   # curve over toward the comb direction
                 cur = cur + d * L / (K - 1); pts.append(cur.copy())
             W = p.wfun(np.array(pts[:1]))[0] if p.wfun is not None else p.rig[1]
-            strands.append((np.array(pts), 0.0017 if p.kind not in ('antenna', 'tarsus') else 0.0011, (p.rig[0], W, p.rig[2]), p.piv, p.piv2))
+            strands.append((np.array(pts), 0.0017 if p.kind not in ('antenna', 'tarsus', 'leg') else 0.0011, (p.rig[0], W, p.rig[2]), p.piv, p.piv2))
     # psammophore: basket of long J-shaped hairs under the head (and the mandible bases)
     head = [p for p in parts_hi if p.kind == 'head'][0]
     for i in range(110 if not queen else 120):
