@@ -220,6 +220,98 @@ export function ribbon(pts, width, upHint, follow) {
   return g;
 }
 
+/* ---------- ground sampler: exact height of the built meshes (xz bucket grid of their triangles) ---------- */
+// sample(x, z, yMax) -> the highest surface at (x, z) that is not above yMax, or null when there is none
+export function heightSampler(geos, cell = 2) {
+  const tris = [], grid = new Map(), key = (i, j) => i * 100003 + j;
+  geos.forEach(g => { const p = g.attributes.position.array, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.length / 3;
+    for (let t = 0; t < n; t += 3) { const a = ix ? ix[t] : t, b = ix ? ix[t + 1] : t + 1, c = ix ? ix[t + 2] : t + 2, o = tris.length;
+      tris.push(p[a * 3], p[a * 3 + 1], p[a * 3 + 2], p[b * 3], p[b * 3 + 1], p[b * 3 + 2], p[c * 3], p[c * 3 + 1], p[c * 3 + 2]);
+      const x0 = Math.floor(Math.min(p[a * 3], p[b * 3], p[c * 3]) / cell), x1 = Math.floor(Math.max(p[a * 3], p[b * 3], p[c * 3]) / cell);
+      const z0 = Math.floor(Math.min(p[a * 3 + 2], p[b * 3 + 2], p[c * 3 + 2]) / cell), z1 = Math.floor(Math.max(p[a * 3 + 2], p[b * 3 + 2], p[c * 3 + 2]) / cell);
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = key(i, j); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(o); } } });
+  const T = new Float32Array(tris);
+  return (x, z, yMax = Infinity) => {
+    const l = grid.get(key(Math.floor(x / cell), Math.floor(z / cell))); if (!l) return null; let best = null;
+    for (let q = 0; q < l.length; q++) { const o = l[q];
+      const ax = T[o], az = T[o + 2], bx = T[o + 3], bz = T[o + 5], cx = T[o + 6], cz = T[o + 8];
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue;
+      const w0 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w1 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w2 = 1 - w0 - w1;
+      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+      const y = w0 * T[o + 1] + w1 * T[o + 4] + w2 * T[o + 7]; if (y <= yMax && (best === null || y > best)) best = y; }
+    return best;
+  };
+}
+// rest every rock on the ground: sample the ground under the rock's lowest vertices and sink it a little; drop rocks
+// with no ground under them or on faces too steep to hold them. Returns the kept items (y updated in place).
+export function seatRocks(geo, list, sample, o = {}) {
+  const pa = geo.attributes.position, step = Math.max(1, Math.floor(pa.count / 90)), V = [];
+  for (let i = 0; i < pa.count; i += step) V.push(new THREE.Vector3(pa.getX(i), pa.getY(i), pa.getZ(i)));
+  const Q = new THREE.Quaternion(), E = new THREE.Euler(), v = new THREE.Vector3(), embed = o.embed ?? 0.14, maxSlope = o.maxSlope ?? 0.95, out = [];
+  for (const it of list) {
+    if (it.q) Q.copy(it.q); else Q.setFromEuler(E.set(it.rx || 0, it.ry || 0, it.rz || 0));
+    const D = V.map(p => v.copy(p).multiply(new THREE.Vector3(it.sx, it.sy, it.sz)).applyQuaternion(Q).toArray());
+    let lo = 1e9, hi = -1e9; D.forEach(d => { lo = Math.min(lo, d[1]); hi = Math.max(hi, d[1]); }); const ht = hi - lo;
+    const yq = it.y + ht + (o.above ?? 2.5), ys = [], gs = [], xs = []; let miss = 0, n = 0;
+    D.forEach(d => { if (d[1] > lo + 0.3 * ht) return; n++; const g = sample(it.x + d[0], it.z + d[2], yq); if (g === null) { miss++; return; } ys.push(g - d[1]); gs.push(g); xs.push(d); });
+    if (!ys.length || miss > n * 0.25) continue;
+    let w = 0; for (let a = 0; a < xs.length; a++) for (let b = a + 1; b < xs.length; b++) w = Math.max(w, Math.hypot(xs[a][0] - xs[b][0], xs[a][2] - xs[b][2]));
+    if (Math.max(...gs) - Math.min(...gs) > maxSlope * Math.max(w, 0.05) + 0.03) continue;
+    ys.sort((a, b) => a - b); it.y = ys[Math.floor(ys.length * 0.5)] - embed * ht; out.push(it);
+  }
+  return out;
+}
+// angular basalt block: lumpy core cut by a few flat fracture planes, creased normals (flat faces, soft small bumps),
+// box-projected UVs per face so the vesicular basalt texture is not smeared
+export function basaltRockGeo(seed, detail = 2, cuts = 5, flat = 0.75) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, r = mulb(seed * 7919 + 13), P = [];
+  const planes = []; for (let k = 0; k < cuts; k++) { const n = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 1.4, r() - 0.5).normalize(); planes.push([n, 0.5 + r() * 0.3]); }
+  const sc = [1, flat * (0.85 + r() * 0.3), 0.8 + r() * 0.35];
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 1 + 0.2 * fbm3(x * 1.4 + seed, y * 1.4, z * 1.4, 3) + 0.05 * fbm3(x * 4.5 - seed, y * 4.5, z * 4.5, 2);
+    x *= k; y *= k; z *= k;
+    for (const [n, d] of planes) { const s = x * n.x + y * n.y + z * n.z; if (s > d) { x -= (s - d) * n.x; y -= (s - d) * n.y; z -= (s - d) * n.z; } }
+    p.setXYZ(i, x * sc[0], y * sc[1], z * sc[2]);
+  }
+  // creased normals: average face normals over coincident vertices only across shallow edges
+  const nV = p.count, fn = new Float32Array(nV * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < nV; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); b.sub(a); c.sub(a); b.cross(c).normalize(); for (let k = 0; k < 3; k++) fn.set([b.x, b.y, b.z], (i + k) * 3); }
+  const groups = new Map(); for (let i = 0; i < nV; i++) { const kk = Math.round(p.getX(i) * 1e4) + ',' + Math.round(p.getY(i) * 1e4) + ',' + Math.round(p.getZ(i) * 1e4); let l = groups.get(kk); if (!l) groups.set(kk, l = []); l.push(i); }
+  const nrm = new Float32Array(nV * 3), cosT = Math.cos(0.6);
+  groups.forEach(l => l.forEach(i => { let x = 0, y = 0, z = 0; l.forEach(j => { const d = fn[i * 3] * fn[j * 3] + fn[i * 3 + 1] * fn[j * 3 + 1] + fn[i * 3 + 2] * fn[j * 3 + 2]; if (d > cosT) { x += fn[j * 3]; y += fn[j * 3 + 1]; z += fn[j * 3 + 2]; } }); const ll = Math.hypot(x, y, z) || 1; nrm.set([x / ll, y / ll, z / ll], i * 3); }));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  const uv = new Float32Array(nV * 2);
+  for (let i = 0; i < nV; i += 3) { const ax = Math.abs(fn[i * 3]), ay = Math.abs(fn[i * 3 + 1]), az = Math.abs(fn[i * 3 + 2]);
+    for (let k = i; k < i + 3; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k); let u, w; if (ay >= ax && ay >= az) { u = x; w = z; } else if (ax >= az) { u = z; w = y; } else { u = x; w = y; } uv[k * 2] = u * 0.55 + seed * 0.37; uv[k * 2 + 1] = w * 0.55 + seed * 0.21; } }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return ensureRockAttrs(g);
+}
+function mulb(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- lava tongue: a convex, curved flow that hugs a surface (normal fn gives the surface normal per point) ---------- */
+// pts [x,y,z]; width(t); nrm(i) -> THREE.Vector3 surface normal; bulge: height of the crown as a fraction of the half-width.
+// uv.x = arc length, uv.y = 0..1 across (the lava shader cools the edges from uv.y)
+export function lavaTongue(pts, width, nrm, bulge = 0.35, cross = 9) {
+  const n = pts.length, pos = new Float32Array(n * cross * 3), uv = new Float32Array(n * cross * 2), T = new THREE.Vector3(), S = new THREE.Vector3();
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], N = nrm(i);
+    T.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); S.crossVectors(T, N).normalize();
+    if (i > 0) acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+    const w = typeof width === 'function' ? width(i / (n - 1)) : width;
+    for (let j = 0; j < cross; j++) {
+      const v = j / (cross - 1), o = (v - 0.5) * 2, h = bulge * w * (1 - o * o) * (0.85 + 0.15 * Math.sin(i * 0.9 + j));
+      const k = i * cross + j;
+      pos[k * 3] = pts[i][0] + S.x * o * w + N.x * h; pos[k * 3 + 1] = pts[i][1] + S.y * o * w + N.y * h; pos[k * 3 + 2] = pts[i][2] + S.z * o * w + N.z * h;
+      uv[k * 2] = acc; uv[k * 2 + 1] = v;
+    }
+  }
+  const g = new THREE.BufferGeometry(), idx = [];
+  for (let i = 0; i < n - 1; i++) for (let j = 0; j < cross - 1; j++) { const a = i * cross + j, b = a + 1, c = a + cross, d = c + 1; idx.push(a, c, b, b, c, d); }
+  g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.computeVertexNormals();
+  return g;
+}
+
 /* ---------- instanced props ---------- */
 export function boulderGeo(seed, detail = 2) {
   const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position;
