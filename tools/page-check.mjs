@@ -1,5 +1,5 @@
 // Loads site pages headless, reports console errors, and saves screenshots.
-// usage: node tools/page-check.mjs [baseUrl] [outDir] [path1 path2 ...]
+// usage: node tools/page-check.mjs [baseUrl] [outDir] [path1 path2 ...]     LIV_CDP_PORT sets the debug port (default 9890)
 import { launch, wait } from './cdp.mjs';
 import { mkdirSync } from 'node:fs';
 
@@ -9,7 +9,7 @@ const DEFAULT = ['/', '/human-body/', '/inside-a-tree/', '/inside-a-volcano/', '
   '/play/?w=body', '/play/?w=tree', '/play/?w=volcano', '/play/?w=phone', '/play/?w=ant'];
 const paths = process.argv.length > 4 ? process.argv.slice(4) : DEFAULT;
 mkdirSync(OUT, { recursive: true });
-const b = await launch(9890, { width: 1280, height: 900 });
+const b = await launch(+(process.env.LIV_CDP_PORT || 9890), { width: 1280, height: 900 });
 let bad = 0;
 for (const path of paths) {
   const p = await b.open(BASE + path);
@@ -21,6 +21,8 @@ for (const path of paths) {
   const name = path.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home';
   await p.shot(`${OUT}/${name}.png`);
   // real errors only: a missing optional v2 module (404 on js/worlds/<id>/world.js) is expected before merge and is reported separately
+  const csp = isPlay ? await p.eval('window.__csp || []') : [];   // Content-Security-Policy violations count as errors
+  csp.forEach(v => p.errors.push('[csp] ' + v));
   const errs = p.errors.filter(e => !/js\/worlds\/[a-z_]+\/world\.js/.test(e));
   const missing = p.errors.length - errs.length;
   if (errs.length) bad++;

@@ -23,7 +23,8 @@ export async function launch(port = 9870, { width = 1280, height = 800 } = {}) {
       const page = await connect(t.webSocketDebuggerUrl);
       await page.send('Runtime.enable'); await page.send('Log.enable'); await page.send('Page.enable');
       // tests are always silent: Chrome runs with --mute-audio, and pages get a no-op audio context and speech
-      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; try { window.speechSynthesis.speak = () => {}; } catch (e) {} })();` });
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; try { window.speechSynthesis.speak = () => {}; } catch (e) {}
+        window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + (e.blockedURI || 'inline'))); })();` });
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       await page.goto(url); return page;
     },
