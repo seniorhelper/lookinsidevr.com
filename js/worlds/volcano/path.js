@@ -3,8 +3,8 @@
 
 export const SEA = -84;            // sea level (m)
 export const RF = 34, RR = 64, RIM = 30;   // crater floor radius, rim radius, rim height
-export const CH = { x: 0, y: -98, z: 0, rx: 58, top: 30, bot: 18, lake: -110 };  // magma chamber
-export const SHAFT = { r: 15, y0: -78, y1: -14, ride: 9.5 };                  // conduit shaft (axis at x=z=0)
+export const CH = { x: 0, y: -98, z: 0, rx: 58, top: 30, bot: 30, lake: -110 };  // magma chamber
+export const SHAFT = { r: 19, y0: -78, y1: -14, ride: 9.5 };                  // conduit shaft (axis at x=z=0)
 export const POND = { r: 11, y: -0.6 };
 export const RC = 205, TUBE_R0 = 95, TERRACE_Y = SEA + 42;
 const SPAN = { corr: 1.3, gal: 1.25, tun: 3.1, floor: 1.5, ramp: 1.4 };
@@ -63,7 +63,7 @@ export function baseH(x, z) {
   const r = Math.hypot(x, z), a = Math.atan2(z, x);
   let y;
   if (r < RF) y = 0;
-  else if (r < RR) y = RIM * Math.pow(sstep(RF, RR, r), 0.75);
+  else if (r < RR) { y = RIM * Math.pow(sstep(RF, RR, r), 0.75); const st = 3.4, f = (y / st) % 1; y = y * 0.35 + (Math.floor(y / st) + f * f * f) * st * 0.65; }   // stepped lava layers
   else { const q = r - RR; y = RIM - 0.42 * q - 0.0006 * q * q; }
   // rim notch where river 0 spills out
   const da = Math.atan2(Math.sin(a - RIM_A - Math.PI * 0.92), Math.cos(a - RIM_A - Math.PI * 0.92));

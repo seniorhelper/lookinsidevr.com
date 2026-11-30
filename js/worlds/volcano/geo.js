@@ -30,7 +30,7 @@ export function bakeLight(geo, field, extra) {
   const p = geo.attributes.position, n = geo.attributes.normal, cnt = p.count, L = new Float32Array(cnt * 3);
   for (let i = 0; i < cnt; i++) {
     field.sample(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), L, i * 3);
-    if (extra) extra(p.getX(i), p.getY(i), p.getZ(i), L, i * 3);
+    if (extra) extra(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), L, i * 3);
   }
   geo.setAttribute('aLight', new THREE.BufferAttribute(L, 3));
 }
@@ -82,7 +82,8 @@ export function sweepCave(curve, L, s0, s1, prof, seg = 48, ds = 1.25) {
       const x0 = P.x + S.x * (lx + pr.cx) + Up.x * (ly + pr.cy), y0 = P.y + S.y * (lx + pr.cx) + Up.y * (ly + pr.cy), z0 = P.z + S.z * (lx + pr.cx) + Up.z * (ly + pr.cy);
       const nl = Math.hypot(nlx, nly) || 1, nx = (S.x * nlx + Up.x * nly) / nl, ny = (S.y * nlx + Up.y * nly) / nl, nz = (S.z * nlx + Up.z * nly) / nl;
       const isFloor = ly <= -pr.floor + 0.01;
-      const dsp = fbm3(x0 / 7.5, y0 / 7.5, z0 / 7.5, 3) * pr.amp + fbm3(x0 / 2.4, y0 / 2.4, z0 / 2.4, 2) * pr.amp * 0.28;
+      let dsp = fbm3(x0 / 7.5, y0 / 7.5, z0 / 7.5, 3) * pr.amp + fbm3(x0 / 2.4, y0 / 2.4, z0 / 2.4, 2) * pr.amp * 0.28;
+      if (pr.bench && !isFloor) { const h1 = -0.3 * pr.ry + 0.3 * fbm3(x0 / 9, 0, z0 / 9, 2), h2 = 0.25 * pr.ry; dsp -= pr.bench * (Math.exp(-(((ly - h1) / 0.35) ** 2)) + 0.6 * Math.exp(-(((ly - h2) / 0.3) ** 2))); dsp += pr.bench * 0.5 * sstep(h1, h1 - 0.6, ly) * 0; }
       let x = x0 + nx * dsp * (isFloor ? 0.3 : 1), y = y0 + ny * dsp * (isFloor ? 0.3 : 1), z = z0 + nz * dsp * (isFloor ? 0.3 : 1);
       if (pr.clampT) { const th2 = terrainH(x, z) - 0.6; if (y > th2) y = th2; }
       const k = (i * cols + j);
@@ -127,7 +128,7 @@ export function buildChamber(entryDir, nLat = 90, nLon = 180) {
       pos[k * 3] = x + CH.x; pos[k * 3 + 1] = y + CH.y; pos[k * 3 + 2] = z + CH.z;
       uv[k * 2] = j / nLon * 56; uv[k * 2 + 1] = i / nLat * 20;
       const yy = y + CH.y;
-      fx[k * 3] = 0; fx[k * 3 + 1] = 0.35 + 0.5 * sstep(CH.lake + 9, CH.lake + 1, yy); fx[k * 3 + 2] = 0.25 + 0.75 * sstep(CH.lake + 10, CH.lake + 1, yy);
+      fx[k * 3] = 0; fx[k * 3 + 1] = 0.35 + 0.5 * sstep(CH.lake + 9, CH.lake + 1, yy); fx[k * 3 + 2] = 0.02 + 0.98 * sstep(CH.lake + 9, CH.lake + 0.5, yy);
     }
   }
   // reverse winding vs sweep (lat/long grid runs the other way)
@@ -155,7 +156,7 @@ export function buildShaft(exitAng, exitY, y0 = SHAFT.y0, y1 = SHAFT.y1, seg = 8
       const k = i * cols + j;
       pos[k * 3] = c * r; pos[k * 3 + 1] = y; pos[k * 3 + 2] = s * r;
       uv[k * 2] = j / seg * 30; uv[k * 2 + 1] = y / 3.2;
-      fx[k * 3] = 0; fx[k * 3 + 1] = 0.45; fx[k * 3 + 2] = 0.35;
+      fx[k * 3] = 0; fx[k * 3 + 1] = 0.45; fx[k * 3 + 2] = 0.06;
     }
   }
   const g = new THREE.BufferGeometry(), idx = [];
@@ -227,7 +228,7 @@ export function hexColumnGeo() {
   const g = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), top = new THREE.CircleGeometry(1, 6);
   top.rotateX(-Math.PI / 2); top.translate(0, 0.5, 0);
   // bevel-ish: slightly domed top
-  const tp = top.attributes.position; for (let i = 0; i < tp.count; i++) { const r = Math.hypot(tp.getX(i), tp.getZ(i)); tp.setY(i, 0.5 + 0.06 * (1 - r)); }
+  
   const merged = mergeGeos([g, top]);
   const p = merged.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[i * 2] = Math.atan2(p.getZ(i), p.getX(i)) * 0.5 + p.getY(i) * 0.05; uv[i * 2 + 1] = p.getY(i) * 3 + p.getX(i) * 0.3; }

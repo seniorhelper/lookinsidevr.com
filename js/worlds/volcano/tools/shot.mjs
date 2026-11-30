@@ -28,11 +28,12 @@ for (let i = 0; i < 60; i++) { await sleep(1000); if (await ev('!!(window.__liv 
 await ev("document.getElementById('play-screen').click()"); await sleep(2500);
 const res = [];
 for (const w of which) {
-  const js = w.startsWith('u') ? `__liv.at(${w.slice(1)}); __liv.hideUI();` : `__liv.jump(${w}); __liv.hideUI();`;
+  const [pos, look] = w.split('@'); const [yaw, pitch] = (look || '0_0').split('_');
+  const js = (pos.startsWith('u') ? `__liv.at(${pos.slice(1)});` : `__liv.jump(${pos});`) + ` __liv.hideUI(); __volcano.look(${yaw || 0}, ${pitch || 0});`;
   await ev(js + extra); await sleep(4500);
   const info = await ev('JSON.stringify({ calls: __liv.info().calls, tris: __liv.info().triangles, fps: Math.round(__liv.fps) })');
   const shot = await send('Page.captureScreenshot', { format: 'png' });
-  const f = `${out}/stop-${w}.png`; writeFileSync(f, Buffer.from(shot.result.data, 'base64'));
+  const f = `${out}/stop-${w.replace(/[@.]/g, '_')}.png`; writeFileSync(f, Buffer.from(shot.result.data, 'base64'));
   res.push(w + ' ' + info); console.log(w, info, f);
 }
 console.log('--- console ---\n' + logs.filter(l => !/DevTools|Download the React/.test(l)).slice(0, 40).join('\n'));

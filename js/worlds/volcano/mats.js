@@ -41,8 +41,8 @@ crackM = texture2D(map, vMapUv).a;
 #ifdef USE_ROUGHNESSMAP
 patM = texture2D(roughnessMap, vRoughnessMapUv).r;
 #endif
-float crustK = smoothstep(0.0, 0.35, vFx.x * 1.25 - (1.0 - patM) * 0.55 + crackM * 0.1);
-diffuseColor.rgb = mix(diffuseColor.rgb, uCrust * (0.55 + 0.6 * patM), crustK);`)
+float crustK = smoothstep(0.05, 0.3, vFx.x * 1.1 - (1.0 - patM) * 0.9 + 0.12) * step(0.02, vFx.x);
+diffuseColor.rgb = mix(diffuseColor.rgb, uCrust * (0.3 + 1.0 * patM * patM) * (1.0 - crackM * 0.6), crustK);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - crustK));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -53,7 +53,7 @@ roughnessFactor = mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - cr
   ao = texture2D(aoMap, vAoMapUv).r;
   #endif
   totalEmissiveRadiance += diffuseColor.rgb * vLight * uLightMul * (0.25 + 0.75 * nf * nf) * (0.45 + 0.55 * ao);
-  float gk = max(crackM * crackM * min(vFx.z, 1.0), max(vFx.z - 1.0, 0.0));
+  float gk = max(crackM * crackM * smoothstep(0.12, 0.6, vFx.z), max(vFx.z - 1.0, 0.0));
   totalEmissiveRadiance += uGlow * gk * (0.8 + 0.2 * sin(uTime * 0.6 + vFx.z * 9.0)) * (1.0 - crustK);
 }`);
   };
@@ -120,12 +120,19 @@ void main() {
   vec2 p = vP * uScale;
   p += 0.03 * vec2(sin(p.y * 2.3 + uTime * 1.6), sin(p.x * 2.1 - uTime * 1.25));     // heat shimmer wobble on the surface
   vec2 q = p - uFlow * uTime;
-  float t = uTime * 0.11;
-  vec2 v = vor(q, t); float edge = v.y - v.x;
-  vec2 v2 = vor(q * 2.6 + 3.1, t * 1.3); float edge2 = v2.y - v2.x;
-  float heat = vn(q * 0.33 + vec2(uTime * 0.025, -uTime * 0.018)) * 0.7 + vn(q * 0.9 - uTime * 0.04) * 0.3;
-  heat = clamp(heat * 1.25 + uHot - 0.45 + vBulge * 0.55, 0.0, 1.0) * mix(0.5, 1.0, vEdge);
+#ifdef RIVER
+  q.x *= 0.45;                                   // plates stretched along the flow
+#endif
+  vec2 qw = q + (vec2(vn(q * 0.42 + 7.3), vn(q * 0.42 + 1.7)) - 0.5) * 1.5;        // domain warp: irregular plates
+  qw += (vec2(vn(q * 1.9 + 3.3), vn(q * 1.9 + 9.1)) - 0.5) * 0.32;                  // wiggly crack lines
+  float t = uTime * 0.1;
+  vec2 v = vor(qw, t); float edge = v.y - v.x;
+  vec2 v2 = vor(qw * 2.4 + 3.1, t * 1.3); float edge2 = v2.y - v2.x;
+  float hn = vn(q * 0.3 + vec2(uTime * 0.02, -uTime * 0.015)) * 0.65 + vn(q * 0.85 - uTime * 0.035) * 0.35;
+  float heat = (hn - 0.5) * 2.0 + uHot + vBulge * 0.6;
 #ifdef LAKE
+  float dc = length(vW.xz - uLakeC.xz) / max(uLakeR, 1.0);
+  heat += 0.45 * exp(-dc * dc * 9.0);                       // hot upwelling in the middle
   for (int i = 0; i < 3; i++) {      // popped bubble: a slowly spreading bright ring that fades
     float fi = float(i), per = 7.0 + fi * 1.9, tt = uTime / per + fi * 0.37, cyc = floor(tt), ph = fract(tt);
     vec2 c = uLakeC.xz + (lh2(vec2(cyc, fi * 7.0 + 1.0)) - 0.5) * uLakeR * 1.1;
@@ -136,15 +143,19 @@ void main() {
     heat = max(heat, k * (1.0 - smoothstep(0.0, rad * 0.8, d)));
   }
 #endif
-  float wide = 0.04 + 0.2 * heat;
+  heat = clamp(heat, 0.0, 1.0) * mix(0.45, 1.0, vEdge);
+  float wide = 0.012 + 0.12 * heat * heat + 0.035 * vn(qw * 3.0);
   float crack = 1.0 - smoothstep(0.0, wide, edge);
-  float crack2 = (1.0 - smoothstep(0.0, wide * 0.45, edge2)) * smoothstep(0.3, 0.75, heat);
-  float molten = smoothstep(0.74, 0.97, heat);
-  float g = clamp(max(crack, crack2 * 0.65) + molten, 0.0, 1.0);
-  float temp = g * (0.4 + 0.8 * heat);
-  vec3 hot = vec3(0.45, 0.025, 0.0) * smoothstep(0.0, 0.25, temp) + vec3(2.4, 0.5, 0.03) * smoothstep(0.18, 0.65, temp) + vec3(3.2, 2.0, 0.55) * smoothstep(0.7, 1.15, temp);
-  float thin = exp(-edge * 6.0) * heat;
-  vec3 crust = vec3(0.02, 0.016, 0.014) * (0.6 + 0.8 * vn(q * 5.0)) + vec3(0.32, 0.035, 0.0) * thin * 0.55;
+  float crack2 = (1.0 - smoothstep(0.0, wide * 0.45, edge2)) * smoothstep(0.45, 0.85, heat) * 0.75;
+  float molten = smoothstep(0.8, 0.99, heat);
+  float g = clamp(max(crack, crack2) + molten, 0.0, 1.0);
+  float temp = g * (0.3 + 0.9 * heat) * (0.85 + 0.3 * vn(qw * 1.7 + t));
+  vec3 hot = vec3(0.4, 0.02, 0.0) * smoothstep(0.0, 0.25, temp) + vec3(2.2, 0.42, 0.025) * smoothstep(0.2, 0.7, temp) + vec3(2.3, 1.15, 0.22) * smoothstep(0.72, 1.15, temp);
+  float thin = exp(-edge * 10.0) * heat;
+  float rope = 0.82 + 0.18 * sin(dot(qw, vec2(11.0, 4.0)) + vn(qw * 2.2) * 7.0);          // ropy wrinkles on the crust
+  vec3 crust = vec3(0.017, 0.014, 0.013) * (0.55 + 0.9 * vn(qw * 6.0)) * rope + vec3(0.36, 0.04, 0.0) * thin * 0.45;
+  vec3 V = normalize(cameraPosition - vW);
+  crust += vec3(0.05, 0.02, 0.012) * pow(1.0 - max(V.y, 0.0), 5.0);                        // faint glassy sheen at grazing angles
   vec3 col = mix(crust, hot, smoothstep(0.0, 0.3, g));
   col = mix(col * vec3(0.9, 0.35, 0.22), col, vEdge);
   gl_FragColor = vec4(col * uBright, 1.0);
@@ -157,7 +168,7 @@ export function lavaMat(o = {}) {
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uFlow: { value: new THREE.Vector2(...(o.flow || [0.04, 0.02])) }, uScale: { value: o.scale ?? 0.22 }, uHot: { value: o.hot ?? 0.5 }, uBright: { value: o.bright ?? 1 },
       uLakeC: { value: new THREE.Vector3(...(o.c || [0, 0, 0])) }, uLakeR: { value: o.r ?? 50 }, uWidth: { value: o.width ?? 4 } }]),
-    vertexShader: LAVA_VERT, fragmentShader: LAVA_FRAG, fog: true, defines: o.lake ? { LAKE: 1 } : o.column ? { COLUMN: 1 } : {}
+    vertexShader: LAVA_VERT, fragmentShader: LAVA_FRAG, fog: true, side: o.lake ? THREE.FrontSide : THREE.DoubleSide, defines: o.lake ? { LAKE: 1 } : o.column ? { COLUMN: 1 } : o.river ? { RIVER: 1 } : {}
   });
   m.uniforms.uTime = U.time;
   return m;
@@ -255,7 +266,7 @@ void main() {
   // stretch slightly along velocity
   vec3 pos = position * aG.w * alive * (1.0 - 0.4 * smoothstep(0.7, 1.0, vT));
   float sp = length(vel); vec3 vd = vel / max(sp, 0.001);
-  pos += vd * dot(pos, vd) * min(sp * 0.06, 1.2);
+  pos += vd * dot(pos, vd) * min(sp * 0.16, 2.6);
   vN = normalize(normalMatrix * normal); vK = aG.w;
   vec4 mvPosition = viewMatrix * vec4(c + pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -267,8 +278,8 @@ varying float vT; varying vec3 vN; varying float vK;
 #include <fog_pars_fragment>
 void main() {
   float cool = smoothstep(0.15, 1.0, vT);
-  vec3 col = mix(vec3(2.4, 1.05, 0.2), vec3(0.7, 0.07, 0.005), cool);
-  col *= 0.75 + 0.25 * abs(vN.z);
+  vec3 col = mix(vec3(2.0, 0.62, 0.09), vec3(0.55, 0.05, 0.0), cool);
+  col *= 0.35 + 0.65 * pow(abs(vN.z), 0.6);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
