@@ -124,7 +124,7 @@ function build(ctx) {
   const L1 = new THREE.PointLight(0xff6a20, 0, 45, 2), L2 = new THREE.PointLight(0xff7a2a, 0, 140, 2); scene.add(L1, L2);
 
   const mRock = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.55, crust: 0xb08a10, crust2: 0xb8a038, fringe: 0x6a2e0c, glow: 0xff4008, glowI: 1.4, wetR: 0.34, ns: 0.95, ash: 0.1 });
-  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x4a423b, crust2: 0x6a645c, fringe: 0x3a2c22, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1, ash: 0.1 });
+  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x2e2a27, crust2: 0x45413c, fringe: 0x3a2c22, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1, ash: 0.1 });
   const mObs = rockMat({ color: 0x08080a, normalMap: obsN, roughness: 0.06, env: 1.8, ns: 0.5, flat: true });
   const mSulf = rockMat({ color: 0xe9c41c, roughness: 0.38, env: 0.4, flat: true });
   const mOliv = rockMat({ color: 0x5c9c2c, roughness: 0.1, env: 1.3, flat: true });

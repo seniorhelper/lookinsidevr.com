@@ -179,7 +179,7 @@ void main() {
   float thin = exp(-edge * 10.0) * heat;
   float rope = 0.82 + 0.18 * sin(dot(qw, vec2(11.0, 4.0)) + vn(qw * 2.2) * 7.0);          // ropy wrinkles on the crust
   vec3 crust = vec3(0.017, 0.014, 0.013) * (0.55 + 0.9 * vn(qw * 6.0)) * rope + vec3(0.36, 0.04, 0.0) * thin * 0.45;
-  crust += vec3(0.05, 0.048, 0.056) * smoothstep(0.95, 1.0, rope) * vn(qw * 4.0) * (1.0 - heat);   // silvery glassy skin on pahoehoe rope crests
+  crust += vec3(0.02, 0.019, 0.022) * smoothstep(0.95, 1.0, rope) * vn(qw * 4.0) * (1.0 - heat);   // silvery glassy skin on pahoehoe rope crests
 #ifdef RIVER
   crust *= 0.6 + 0.8 * vn(qw * 13.0);                                                            // clinkery a'a rubble on the river crust
 #endif
