@@ -9,6 +9,9 @@ import { buildXylem } from './sets/xylem.js';
 import { buildBark } from './sets/bark.js';
 import { buildLeaf } from './sets/leaf.js';
 import { buildCanopy } from './sets/canopy.js';
+import { buildAvatar } from './avatar.js';
+
+let ENC = null;   // [u0, u1] ranges that are enclosed (filled in by build)
 
 // u -> look (fog, lights, exposure). Colours are hex, intensities physical-ish (three r160, useLegacyLights off).
 const KEYS = [
@@ -27,12 +30,12 @@ const KEYS = [
   [0.520, 0x2e4c28, 0.026, 0xeef4e0, 0x2a3020, 0.7, 0xfff8e0, 2.4, 1.0, 0.95],
   [0.700, 0x2a4626, 0.030, 0xe0f0d0, 0x22301c, 0.7, 0xfff8e0, 2.0, 1.5, 1.0],
   [0.752, 0x2c4828, 0.030, 0xe0f0d0, 0x22301c, 0.7, 0xfff2c8, 2.2, 1.0, 1.0],
-  [0.772, 0xf2eedc, 0.050, 0xffffff, 0x9aa080, 1.2, 0xfff0c8, 3.0, 0.0, 0.95],
-  [0.800, 0xd8e2dc, 0.022, 0xa8d0ff, 0x4a5a22, 0.9, 0xffe2a8, 3.4, 0.0, 0.92],
-  [0.830, 0xb8cfdc, 0.008, 0xa8d0ff, 0x4a5a22, 0.9, 0xffe2a8, 3.4, 0.0, 0.9],
-  [0.905, 0xc8d8e4, 0.009, 0xc0dcff, 0x5a6a3a, 1.0, 0xfff0d0, 3.4, 0.0, 0.92],
-  [0.935, 0xdfe5ea, 0.030, 0xe8f0ff, 0x6a7080, 1.0, 0xf0f4ff, 2.0, 0.0, 1.0],
-  [0.965, 0x8a949c, 0.055, 0xb0bcc8, 0x3a3a3a, 0.8, 0xd0dcff, 1.0, 0.0, 1.05],
+  [0.772, 0x8fb07a, 0.022, 0xd8f0c0, 0x4a5a2a, 0.8, 0xfff0c8, 2.8, 0.0, 0.9],
+  [0.800, 0x7f9fbf, 0.011, 0x8cb8f0, 0x3a4a1c, 0.6, 0xffe6b0, 3.4, 0.0, 0.82],
+  [0.830, 0x7698bc, 0.0065, 0x8cb8f0, 0x3a4a1c, 0.6, 0xffe6b0, 3.6, 0.0, 0.8],
+  [0.905, 0x86a6c8, 0.0075, 0x9cc2f4, 0x44522a, 0.65, 0xfff0d0, 3.6, 0.0, 0.8],
+  [0.935, 0xaab6c4, 0.022, 0xc8d6ea, 0x5a6070, 0.8, 0xf0f4ff, 2.2, 0.0, 0.88],
+  [0.965, 0x6a7884, 0.045, 0x9aa8b8, 0x2e3236, 0.7, 0xd0dcff, 1.0, 0.0, 1.0],
   [0.990, 0x2a2018, 0.060, 0x8a6a48, 0x1a120a, 0.5, 0xffcf8a, 0.8, 2.0, 1.15],
   [1.000, 0x1d140c, 0.050, 0x8a6a48, 0x1a120a, 0.5, 0xffcf8a, 0.8, 3.0, 1.15]
 ];
@@ -52,50 +55,65 @@ function envScene(top, mid, bot, blobs) {
 export default {
   ownsScene: true,
   // engine needs particles[0] for the optional 'my cell' view (particles: [] crashes app.js line ~250); a few fellow drops ride along
-  particles: [{ type: 'drop', count: 10, size: 0.12, color: 0x9fe0ff, opacity: 0.85, emissive: 0x1f6fb0, emissiveIntensity: 0.5, rough: 0.1 }],
+  particles: [{ type: 'drop', count: 6, size: 0.07, color: 0xd8ecf4, opacity: 0.55, emissive: 0x0a2232, emissiveIntensity: 0.15, rough: 0.08 }],
   path: () => buildPath(),
   tubeRadius: 3.2, chamberRadius: 9,
   fog: '#1d140c', fogDensity: 0.05,
   introBody: 'Trees move enormous amounts of water from their roots to their leaves without a single pump. Ride along from the dark soil, up a glass-like xylem pipe, through a leaf and out into the sunny treetops.',
+  // v3 game layer (engine adds Explore / Mission; everything below is ignored by older engines)
+  missions: [
+    { id: 'parts', title: 'Find 5 parts of the tree', kind: 'find', tag: 'part', count: 5 },
+    { id: 'life', title: 'Spot 3 living partners', kind: 'find', tag: 'life', count: 3 },
+    { id: 'quiz', title: 'Answer 4 questions', kind: 'quiz', count: 4 }
+  ],
+  badge: { title: 'Junior Tree Scientist', line: 'You rode a drop of water from the soil to the sky.' },
+  enclosed: u => !!ENC && ENC.some(r => u >= r[0] && u <= r[1]),
+  avatar(ctx) { return buildAvatar(ctx); },
   stops: [
     { title: 'Soil and root hairs',
       facts: ['Roots soak up water through millions of tiny root hairs. Each one is part of a single cell that grows out sideways.',
         'Water moves into the root by osmosis, from the wetter soil toward the drier inside of the root.',
         'Roots also take in dissolved minerals like nitrogen, phosphorus and potassium.',
         'Many trees team up with fungi underground. The fungi help gather water and nutrients in exchange for sugar from the tree.'],
-      fun: "It's dark, damp and crowded down here. My kind of party." },
+      fun: "It's dark, damp and crowded down here. My kind of party.",
+      quiz: { q: 'Which tiny parts of a root soak up most of the water?', choices: ['Root hairs', 'Bark', 'Seeds'], answer: 0, why: 'Root hairs are thin outgrowths of root skin cells. Millions of them give the root a huge surface for soaking up water.' } },
     { title: 'The xylem highway',
       facts: ['Xylem is a bundle of hollow tubes. They are made from cells that died and left open pipes behind.',
         'No pump pushes water up. It gets pulled up as water evaporates from the leaves. This is called transpiration.',
         'Water molecules cling to each other (cohesion) and to the tube walls (adhesion), so they form an unbroken chain.',
         'Some xylem tubes have spiral or ring-shaped thickenings in their walls. Like the spiral in a vacuum hose, they help keep the tube from collapsing.',
         'This pull can lift water over 100 meters (330 feet) to the tops of the tallest coast redwoods.'],
-      fun: 'Going up! No elevator, no stairs, just teamwork.' },
+      fun: 'Going up! No elevator, no stairs, just teamwork.',
+      quiz: { q: 'What pulls water up to the top of a tree?', choices: ['A pump in the roots', 'Water evaporating from the leaves', 'The wind shaking the branches'], answer: 1, why: 'As water evaporates out of the leaves, it pulls the chain of water molecules behind it all the way up from the roots.' } },
     { title: 'Rings and bark',
       facts: ['A tree grows wider each year by adding a new layer of wood just under the bark.',
         'In places with seasons, each year usually leaves one visible ring. Counting rings estimates a tree\'s age.',
         'Rays are thin ribbons of living cells that run from the middle of the trunk out toward the bark, moving water and food sideways.',
         'Phloem, a living layer just under the bark, carries sugar made in the leaves down to the roots.',
         'Bark protects the tree from insects, disease, weather and even fire. Mosses and lichens often live on it.'],
-      fun: 'Tree birthdays are written in wood. No candles, thank goodness.' },
+      fun: 'Tree birthdays are written in wood. No candles, thank goodness.',
+      quiz: { q: 'In places with seasons, what does one growth ring usually stand for?', choices: ['One day', 'One month', 'One year'], answer: 2, why: 'Each growing season adds pale spring wood and darker late-summer wood, so one ring usually means one year.' } },
     { title: 'Inside a leaf',
       facts: ['Leaf cells are packed with chloroplasts, tiny green structures where photosynthesis happens.',
         'Using energy from sunlight, they turn carbon dioxide and water into sugar and release oxygen.',
         'Chlorophyll looks green because it absorbs mostly red and blue light and reflects green light.',
         'Photosynthesis by plants, algae and tiny ocean life makes the oxygen we breathe.'],
-      fun: 'Sunlight in, sugar out. Plants have run on solar power forever.' },
+      fun: 'Sunlight in, sugar out. Plants have run on solar power forever.',
+      quiz: { q: 'Where in a leaf cell does photosynthesis happen?', choices: ['In the chloroplasts', 'In the stomata', 'In the root hairs'], answer: 0, why: 'Chloroplasts hold green chlorophyll, which captures sunlight to turn carbon dioxide and water into sugar.' } },
     { title: 'Stomata: the exit doors',
       facts: ['Stomata are tiny pores, mostly on the underside of leaves. Two guard cells open and close each one.',
         'They let carbon dioxide in and let oxygen and water vapor out.',
         'A large oak tree can release about 40,000 gallons of water into the air in a year.',
         'On hot, dry days plants close their stomata to save water.'],
-      fun: 'This is my stop. Time to evaporate. See you in the clouds!' },
+      fun: 'This is my stop. Time to evaporate. See you in the clouds!',
+      quiz: { q: 'What opens and closes a stoma?', choices: ['A tiny muscle', 'Two guard cells', 'The wind'], answer: 1, why: 'Two bean-shaped guard cells swell to open the pore and go limp to close it.' } },
     { title: 'Up into the clouds',
       facts: ['Water vapor rises, cools and condenses onto tiny specks of dust, forming cloud droplets.',
         'When droplets join together and get heavy enough, they fall as rain or snow.',
         'Earth\'s water keeps cycling. The water in your glass has been moving around the planet for billions of years.',
         'Back on the ground, water soaks into the soil and the trip starts all over again.'],
-      fun: 'Wheee! Gravity: the original water slide.' }
+      fun: 'Wheee! Gravity: the original water slide.',
+      quiz: { q: 'What do cloud droplets form on?', choices: ['Tiny specks of dust', 'Pieces of ice from space', 'Bird feathers'], answer: 0, why: 'Water vapor condenses onto tiny particles like dust, salt and smoke. Billions of these droplets make a cloud.' } }
   ],
 
   build(ctx) {
@@ -128,11 +146,15 @@ export default {
     const envWood = pm.fromScene(envScene(0xffe0a8, 0x6a4a24, 0x1a1008, [[[1, 0.3, 0], 0xffe0b0, 5, 2.2]]), 0.03).texture;
     scene.environment = envEarth;
 
-    const W = { THREE, ctx, T, time: ctx.ENV.uTime, sunDir, U, MARKS, dist, frameAt, mkF, L, NS, SP, uOfPos, scene, quality: () => ctx.quality };
+    const W = { THREE, ctx, T, time: ctx.ENV.uTime, sunDir, U, MARKS, dist, frameAt, mkF, L, NS, SP, uOfPos, scene, quality: () => ctx.quality, targets: [] };
+    // enclosed: soil and wood up to the bark crack, the branch and leaf inside up to the stoma, and the soil again at the end
+    ENC = [[0, U.stop2 - 4 / L], [U.branchIn + 4 / L, U.hazeOut - 6 / L], [0.988, 1]];
     const sets = [buildUnder(W), buildXylem(W), buildBark(W), buildLeaf(W), buildCanopy(W)];
     const cullables = [];
     const inRange = (u, a, b) => a <= b ? (u >= a && u <= b) : (u >= a || u <= b);
     sets.forEach(s => (s.parts || [s]).forEach(p => { scene.add(p.group); p.group.updateMatrixWorld(true); cullables.push({ obj: p.group, test: u => inRange(u, p.range[0], p.range[1]) }); }));
+    // things to find by looking at them (v3 engines only)
+    if (ctx.game && typeof ctx.game.target === 'function') W.targets.forEach(([o, opt]) => { try { ctx.game.target(o, opt); } catch (e) { console.warn('[tree] target', opt.label, e && e.message); } });
     const particleSets = []; scene.traverse(o => { if (o.isPoints && o.userData.scaleU) particleSets.push(o); });
     // static objects: no per-frame matrix work
     sets.forEach(s => (s.parts || [s]).forEach(p => p.group.traverse(o => { if (!o.userData.dynamic) { o.updateMatrix(); o.matrixAutoUpdate = false; } })));
@@ -143,7 +165,10 @@ export default {
     // zone light directions that depend on the route are filled in by the sets
     sets.forEach(s => s.sun && s.sun.forEach(([i, v]) => sunVecs[i].copy(v)));
     sunVecs.forEach(v => v.lengthSq() > 0 ? v.normalize() : v.set(0, 1, 0));
-    let envNow = null, lastQ = 1;
+    let envNow = null, lastQ = 1, envK = -1;
+    // env maps swap at zone borders; reflections fade out and back in around each border so the swap never pops
+    const ENV_B = [0.185, 0.4, 0.47, 0.765, 0.975], envMats = [];
+    scene.traverse(o => { const m = o.material; if (m && m.isMeshStandardMaterial && !envMats.some(e => e[0] === m)) envMats.push([m, m.envMapIntensity]); });
     const fogC = scene.fog.color;
     function look(u) {
       let k = 0; while (k < KEYS.length - 2 && u > KEYS[k + 1][0]) k++;
@@ -164,6 +189,9 @@ export default {
       sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
       const env = u < 0.185 || u > 0.975 ? envEarth : u < 0.4 ? envWood : u < 0.47 ? envSky : u < 0.765 ? envLeaf : envSky;
       if (env !== envNow) { envNow = env; scene.environment = env; }
+      let bd = 1; for (let i = 0; i < ENV_B.length; i++) { const d = Math.abs(u - ENV_B[i]); if (d < bd) bd = d; }
+      const ek = Math.round(Math.min(1, bd / 0.008) * 40) / 40;
+      if (ek !== envK) { envK = ek; const kk = ek * ek * (3 - 2 * ek); for (let i = 0; i < envMats.length; i++) envMats[i][0].envMapIntensity = envMats[i][1] * kk; }
     }
     look(0);
     // compile every material now (all sets are visible until the first cull), so no shader hitch on first sight

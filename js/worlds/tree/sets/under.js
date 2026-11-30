@@ -25,7 +25,7 @@ export function buildUnder(W) {
 
   // --- mineral grains (sand / pebbles), two detail levels, instanced
   const grainMat = new THREE.MeshPhysicalMaterial({ map: T.pebble.map, normalMap: T.pebble.normal, roughness: 0.55, clearcoat: 0.55, clearcoatRoughness: 0.25, envMapIntensity: 1.2 });
-  const big = new THREE.InstancedMesh(lumpy(smoothIco(1, 2), 0.18, 1.3, 7), grainMat, 150);
+  const big = new THREE.InstancedMesh(lumpy(smoothIco(1, 2), 0.14, 0.9, 7), grainMat, 150);
   const small = new THREE.InstancedMesh(lumpy(smoothIco(1, 1), 0.2, 1.6, 9), grainMat, 520);
   const col = new THREE.Color(); const grains = [];
   function placeGrains(mesh, n, sMin, sMax, pow) {
@@ -37,7 +37,10 @@ export function buildUnder(W) {
       if (dist(p, Math.max(0, u - 0.06), Math.min(1, u + 0.06)) < sz * 0.95 + 2.4) continue;
       e.set(rnd() * 6, rnd() * 6, rnd() * 6); q.setFromEuler(e); s.set(sz * rr(0.8, 1.25), sz * rr(0.6, 1), sz * rr(0.8, 1.2));
       mesh.setMatrixAt(k, m4.compose(p, q, s));
-      const kind = rnd(); if (kind < 0.12) col.setRGB(1.25, 1.2, 1.15); else if (kind < 0.25) col.setRGB(0.55, 0.42, 0.33); else col.setRGB(rr(0.75, 1.05), rr(0.65, 0.9), rr(0.55, 0.75));
+      // real sand is a mix of minerals: glassy quartz, pink-cream feldspar, iron-stained grains and a few dark ones
+      const kind = rnd(), v = rr(0.85, 1.1);
+      if (kind < 0.36) col.setRGB(1.05 * v, 1.02 * v, 0.96 * v); else if (kind < 0.56) col.setRGB(1.0 * v, 0.8 * v, 0.66 * v);
+      else if (kind < 0.8) col.setRGB(0.92 * v, 0.56 * v, 0.3 * v); else if (kind < 0.92) col.setRGB(0.36 * v, 0.33 * v, 0.31 * v); else col.setRGB(0.62 * v, 0.5 * v, 0.4 * v);
       mesh.setColorAt(k, col); grains.push([p.clone(), sz]); k++;
     }
     mesh.count = k; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -46,13 +49,26 @@ export function buildUnder(W) {
   g.add(big, small);
 
   // --- water films: beads of water clinging to grains (that's you and your friends)
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshPhysicalMaterial({ color: 0xcfe9ff, roughness: 0.03, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.5, envMapIntensity: 2.2, emissive: 0x0a1c2a }), 160);
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshPhysicalMaterial({ color: 0xcfe9ff, roughness: 0.03, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.5, envMapIntensity: 2.2, emissive: 0x0a1c2a }), 160);
   let dk = 0; for (let i = 0; i < grains.length && dk < 160; i += 3) {
     const [c, sz] = grains[i]; if (sz < 0.6) continue; const r = sz * rr(0.12, 0.3);
     p.set(rr(-0.5, 0.5), 1, rr(-0.5, 0.5)).normalize(); p.multiplyScalar(sz * 0.82).add(c); s.set(r * 1.3, r * 0.7, r * 1.3); q.identity();
     drops.setMatrixAt(dk++, m4.compose(p, q, s));
   }
   drops.count = dk; g.add(drops);
+  // capillary water: where two grains nearly touch, water hangs between them as a waisted bridge with curved
+  // (meniscus) surfaces - this is how most water actually sits in moist soil
+  const brG = (() => { const pr = []; for (let i = 0; i <= 6; i++) { const t = i / 6, y = t - 0.5; pr.push(new THREE.Vector2(0.38 + 0.62 * (2 * y) ** 2, y)); } return new THREE.LatheGeometry(pr, 10); })();
+  const bridges = new THREE.InstancedMesh(brG, drops.material, 140); let bk = 0; const ax = new THREE.Vector3(), yUp = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < grains.length && bk < 140; i++) for (let j = i + 1; j < grains.length && bk < 140; j++) {
+    const [ca, ra] = grains[i], [cb, rb] = grains[j]; const d = ca.distanceTo(cb), gap = d - (ra + rb) * 0.85;
+    if (gap > Math.min(ra, rb) * 0.35 || gap < -Math.min(ra, rb) * 0.2) continue;
+    const rn = Math.min(ra, rb) * 0.42; ax.subVectors(cb, ca).normalize();
+    const ea = ca.clone().addScaledVector(ax, ra * 0.7), eb = cb.clone().addScaledVector(ax, -rb * 0.7);
+    p.addVectors(ea, eb).multiplyScalar(0.5); if (dist(p) < rn + 1.6) continue;
+    q.setFromUnitVectors(yUp, ax); s.set(rn, Math.max(0.05, ea.distanceTo(eb)), rn); bridges.setMatrixAt(bk++, m4.compose(p, q, s));
+  }
+  bridges.count = bk; g.add(bridges);
 
   // --- roots: tapered, wet, crossing the cavern
   const rootMat = new THREE.MeshPhysicalMaterial({ map: T.root.map, normalMap: T.root.normal, normalScale: new THREE.Vector2(1.4, 1.4), color: 0xd8b890, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4, envMapIntensity: 1 });
@@ -76,12 +92,14 @@ export function buildUnder(W) {
   const roots = new THREE.Mesh(merge(rootGeos), rootMat); g.add(roots);
 
   // --- root hairs: single-cell hairs bristling from the roots
-  const hairs = new THREE.InstancedMesh((() => { const c = new THREE.CylinderGeometry(0.008, 0.022, 1, 5, 2, true); c.translate(0, 0.5, 0); return c; })(),
-    translucent(new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.45, emissive: 0x000000 }), { color: 0xfff2d0, base: 0.08, rim: 0.4, back: 0.5, sunDir, key: 'hair' }), 2600);
+  // root hairs: one long cell each, gently curved, pale and see-through (thick enough not to shimmer)
+  const hairs = new THREE.InstancedMesh((() => { const c = new THREE.CylinderGeometry(0.012, 0.026, 1, 4, 3, true); c.translate(0, 0.5, 0);
+      const P = c.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setX(i, P.getX(i) + 0.14 * y * y); } c.computeVertexNormals(); return c; })(),
+    translucent(new THREE.MeshStandardMaterial({ color: 0xd8cdb4, roughness: 0.5 }), { color: 0xffeccc, base: 0.03, rim: 0.3, back: 0.35, sunDir, key: 'hair' }), 3400);
   let hk = 0; const up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3();
   const addHairs = (geo, n, lenMin, lenMax) => {
     const P = geo.attributes.position, N = geo.attributes.normal;
-    for (let i = 0; i < n && hk < 2600; i++) {
+    for (let i = 0; i < n && hk < 3400; i++) {
       const j = Math.floor(rnd() * P.count); p.fromBufferAttribute(P, j); nrm.fromBufferAttribute(N, j);
       nrm.x += rr(-0.5, 0.5); nrm.y += rr(-0.5, 0.5); nrm.z += rr(-0.5, 0.5); nrm.normalize();
       const len = rr(lenMin, lenMax); const tip = p.clone().addScaledVector(nrm, len);
@@ -89,11 +107,11 @@ export function buildUnder(W) {
       q.setFromUnitVectors(up, nrm); s.set(1, len, 1); hairs.setMatrixAt(hk++, m4.compose(p, q, s));
     }
   };
-  rootGeos.slice(0, -1).forEach(rg => addHairs(rg, 200, 0.3, 1.5)); addHairs(mainOut, 420, 0.4, 1.8);
+  rootGeos.slice(0, -1).forEach(rg => addHairs(rg, 300, 0.3, 1.4)); addHairs(mainOut, 500, 0.4, 1.6);
   hairs.count = hk; g.add(hairs);
 
   // --- mycorrhizal fungus: silvery hyphae threads, nutrients pulsing along them (soft, slow glow)
-  const hyGeos = [];
+  const hyGeos = [], hyStarts = [];
   for (let h = 0; h < 110; h++) {
     const rp = rootPaths.length ? rootPaths[h % rootPaths.length] : null; let c;
     if (rp && rnd() < 0.75) { c = rp.pts[2 + Math.floor(rnd() * 5)].clone(); c.x += rr(-1, 1) * rp.rad; c.y += rr(-1, 1) * rp.rad; c.z += rr(-1, 1) * rp.rad; }
@@ -103,7 +121,7 @@ export function buildUnder(W) {
       dir.x += rr(-0.45, 0.45); dir.y += rr(-0.45, 0.45); dir.z += rr(-0.45, 0.45); dir.normalize();
       c.addScaledVector(dir, 0.8); if (dist(c) < 1.2) { dir.negate(); c.addScaledVector(dir, 1.6); } pts.push(c.clone());
     }
-    hyGeos.push(taperTube(pts, t => 0.022 * (1 - 0.4 * t), 3, { step: 0.5, vScale: 1 }));
+    hyGeos.push(taperTube(pts, t => 0.02 * (1 - 0.3 * t), 3, { step: 0.5, vScale: 1 })); if (h < 40) hyStarts.push(pts[13]);
   }
   const hyMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]),
@@ -119,7 +137,7 @@ void main(){ vAlong = uv.y; vN = normalize(normalMatrix * normal); vSeed = fract
 uniform float uTime; varying float vAlong; varying vec3 vN; varying float vSeed;
 void main(){ float l = 0.55 + 0.45 * vN.y;
   float pulse = pow(0.5 + 0.5 * sin(vAlong * 0.55 - uTime * 0.9), 10.0);
-  vec3 c = vec3(0.78, 0.82, 0.86) * l * 0.32 + vec3(0.5, 0.8, 1.0) * (0.1 + 1.3 * pulse);
+  vec3 c = vec3(0.6, 0.56, 0.48) * l * 0.18 + vec3(1.0, 0.88, 0.66) * (0.01 + 0.16 * pulse);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -128,6 +146,12 @@ void main(){ float l = 0.55 + 0.45 * vN.y;
   });
   hyMat.uniforms.uTime = time;
   g.add(new THREE.Mesh(merge(hyGeos), hyMat));
+
+  // finds near the first stop: a root covered in hairs, a fungus thread, (later) the endodermis ring
+  { frameAt(uStop, f); let best = null, bd = 1e9; for (const rp of rootPaths) { const c = rp.pts[4]; const d = c.distanceTo(f.pos); if (d < bd) { bd = d; best = rp; } }
+    if (best) { const a = new THREE.Object3D(); a.position.copy(best.pts[4]); g.add(a); W.targets.push([a, { tag: 'part', label: 'Root hairs', fact: 'Each root hair is one long skin cell of the root. Millions of them soak up water.', radius: best.rad + 1 }]); }
+    let hb = null; bd = 1e9; for (const c of hyStarts) { const d = c.distanceTo(f.pos); if (d > 2.5 && d < bd) { bd = d; hb = c; } }
+    if (hb) { const a = new THREE.Object3D(); a.position.copy(hb); g.add(a); W.targets.push([a, { tag: 'life', label: 'Fungus threads', fact: 'These fungus threads trade water and minerals with the tree. The tree pays them in sugar.', radius: 1.2 }]); } }
 
   // --- light leaking down through a crack above the cavern, with motes in the beam
   frameAt(uStop, f);
@@ -163,6 +187,7 @@ void main(){ float l = 0.55 + 0.45 * vN.y;
   frameAt(U.xylemIn - 1 / L, f);
   const endo = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.7, 10, 40), new THREE.MeshPhysicalMaterial({ color: 0xb8642a, roughness: 0.4, clearcoat: 0.8, emissive: 0x401808 }));
   endo.position.copy(f.pos); endo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), f.T); rg.add(endo);
+  W.targets.push([endo, { tag: 'part', label: 'Endodermis', fact: 'This ring of cells is a checkpoint. Water and minerals must pass through its cells to reach the xylem.', radius: 4 }]);
 
   return {
     parts: [{ group: g, range: [0.962, U.rootIn + 0.03] }, { group: rg, range: [U.stop0, U.xylemIn + 0.06] }],

@@ -60,43 +60,25 @@ export function buildXylem(W) {
   // light comes from the bark side, slanting down
   const sun = out.clone().multiplyScalar(1).add(new THREE.Vector3(0, 0.55, 0)).normalize();
 
-  // --- your vessel's wall: clear membrane with rows of bordered pits (soft, anti-aliased)
-  const memMat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uSun: { value: new THREE.Vector3() }, uTime: { value: 0 } }]),
-    vertexShader: `#include <common>
-#include <fog_pars_vertex>
-varying vec3 vN; varying vec3 vW; varying vec2 vUv;
-void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
-  vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
-}`,
-    fragmentShader: `#include <common>
-#include <fog_pars_fragment>
-uniform vec3 uSun; uniform float uTime; varying vec3 vN; varying vec3 vW; varying vec2 vUv;
-void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); float nv = abs(dot(N, V));
-  vec2 q = vec2(vUv.x * 160.0, vW.y / 0.55); q.x += step(0.5, fract(q.y * 0.5)) * 0.5;
-  vec2 c = fract(q) - 0.5; float d = length(c * vec2(1.0, 1.5));
-  float aa = fwidth(q.y) * 1.2; float fade = 1.0 - smoothstep(0.25, 0.6, fwidth(q.y));
-  float ring = smoothstep(0.30 + aa, 0.30, d) - smoothstep(0.16 + aa, 0.16, d);
-  float hole = smoothstep(0.1 + aa, 0.1, d);
-  float lit = max(0.0, dot(-N, uSun)) * 0.8 + 0.3;
-  vec3 col = vec3(1.0, 0.86, 0.6) * (0.06 + ring * 0.2 * fade + hole * 0.25 * fade) * lit + vec3(1.0, 0.9, 0.7) * pow(1.0 - nv, 2.0) * 0.25;
-  float a = 0.12 + ring * 0.16 * fade + pow(1.0 - nv, 2.0) * 0.35;
-  gl_FragColor = vec4(col, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-  #include <fog_fragment>
-}`, transparent: true, depthWrite: false, side: THREE.BackSide, fog: true
-  });
-  memMat.uniforms.uSun = sunDir; memMat.uniforms.uTime = time;
-  const mem = new THREE.Mesh(new THREE.CylinderGeometry(RV, RV, yT - yB, 96, 1, true), memMat);
-  mem.position.set(cx, (yT + yB) / 2, cz); mem.renderOrder = 2; g.add(mem);
+  // --- your vessel's wall: opaque wet cellulose crowded with bordered pits. Each pit membrane is thin, so the light
+  // from the neighbouring cells glows through it (emissive mask) - no transparent shell around the rider.
+  const pw = T.pitwall; const wMap = pw.map.clone(), wNrm = pw.normal.clone(), wEm = pw.emis.clone();
+  [wMap, wNrm, wEm].forEach(t => { t.repeat.set(15, 6); t.needsUpdate = true; });
+  const wallMat = translucent(new THREE.MeshStandardMaterial({ map: wMap, normalMap: wNrm, normalScale: new THREE.Vector2(0.7, 0.7), emissiveMap: wEm, emissive: 0xffb45a, emissiveIntensity: 0.55,
+    roughness: 0.42, side: THREE.BackSide, envMapIntensity: 0.9 }), { color: 0xffb060, base: 0.03, rim: 0.0, back: 0.3, sunDir, key: 'vwall' });
+  const memG = new THREE.CylinderGeometry(RV, RV, yT - yB, 96, 8, true);
+  // gentle bulges between the helical bands so the wall is not a perfect tube
+  { const P = memG.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x);
+    const k = 1 + 0.011 * (1 + Math.sin(a * 5 + y * 0.4)) + 0.007 * (1 + Math.sin(a * 11 - y * 0.9)); P.setX(i, x * k); P.setZ(i, z * k); } memG.computeVertexNormals(); }
+  const mem = new THREE.Mesh(memG, wallMat); mem.position.set(cx, (yT + yB) / 2, cz); g.add(mem);
+  const pitAnchor = new THREE.Object3D(); { const a = top.h + Math.PI * 0.6; pitAnchor.position.set(cx + Math.cos(a) * (RV - 0.6), 6, cz + Math.sin(a) * (RV - 0.6)); } g.add(pitAnchor);
+  W.targets.push([pitAnchor, { tag: 'part', label: 'Bordered pits', fact: 'Pits are thin spots in the wall. Water slips sideways through them into the next pipe.', radius: 3 }]);
 
   // --- double helix of wall thickening (wet, glossy cellulose/lignin)
   const ribMat = translucent(new THREE.MeshPhysicalMaterial({ color: 0xe9d2a0, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.3, map: T.cell.map }), { color: 0xffc070, base: 0.05, rim: 0.45, back: 0.6, sunDir, key: 'rib' });
   const ribs = [];
-  for (let k = 0; k < 1; k++) {
-    const pts = [], pitch = 3.3, turns = (yT - yB) / pitch;
+  for (let k = 0; k < 2; k++) {
+    const pts = [], pitch = 6.6, turns = (yT - yB) / pitch;
     for (let i = 0; i <= turns * 40; i++) { const a = i / 40 * Math.PI * 2 + k * Math.PI; pts.push(new THREE.Vector3(cx + Math.cos(a) * (RV - 0.3), yB + i / 40 * pitch, cz + Math.sin(a) * (RV - 0.3))); }
     ribs.push(taperTube(pts, () => 0.3, 8, { step: 0.9, vScale: 2 }));
   }
@@ -104,6 +86,14 @@ void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); fl
   const rimG = new THREE.TorusGeometry(RV - 0.4, 0.6, 10, 96); rimG.rotateX(Math.PI / 2); rimG.translate(cx, yT, cz);
   const rimG2 = rimG.clone(); rimG2.translate(0, yB - yT, 0);
   g.add(new THREE.Mesh(merge([...ribs, rimG, rimG2]), ribMat));
+  // bottom end wall: a ladder-like (scalariform) perforation plate - bars of wall left across the opening to the next vessel cell
+  const barG = new THREE.CylinderGeometry(0.42, 0.42, 1, 10, 1, false); barG.rotateZ(Math.PI / 2);
+  const bars = new THREE.InstancedMesh(barG, ribMat, 12); let nbar = 0; const barQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), top.h);
+  for (let i = -5; i <= 5; i++) { const x = i * 2.6, half = Math.sqrt(Math.max(0, (RV - 0.5) ** 2 - x * x)); if (half < 2) continue;
+    p.set(-Math.sin(top.h) * x + cx, yB + 0.2, Math.cos(top.h) * x + cz); bars.setMatrixAt(nbar++, m4.compose(p, barQ, s.set(half * 2, 1, 1))); }
+  bars.count = nbar; g.add(bars);
+  const plateAnchor = new THREE.Object3D(); plateAnchor.position.set(cx + out.x * (RV - 0.6), yT, cz + out.z * (RV - 0.6)); g.add(plateAnchor);
+  W.targets.push([plateAnchor, { tag: 'part', label: 'Perforation plate', fact: 'Vessel cells join end to end. Their end walls open up, so water flows on into the next cell.', radius: 3 }]);
 
   // --- neighbour vessels: hex-packed glass pipes (opaque shader fakes the liquid-filled glass look)
   const pipe = pipeMaterial(time, sunDir);
@@ -137,7 +127,7 @@ void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); fl
   const ceilUV = ceil.geometry.attributes.uv; for (let i = 0; i < ceilUV.count; i++) ceilUV.setXY(i, ceilUV.getX(i) * 24, ceilUV.getY(i) * 24);
 
   // --- rising water: micro-bubbles and glints, all inside your vessel
-  const bub = particles({ count: 520, size: 0.16, color: 0xd8f4ff, span: 44, speed: 1, kind: 1, time, opacity: 0.85,
+  const bub = particles({ count: 260, size: 0.1, color: 0xfff0d0, span: 44, speed: 0.8, kind: 1, soft: true, time, opacity: 0.6,
     place: () => { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * (RV - 1); return [cx + Math.cos(a) * r, (yB + yT) / 2, cz + Math.sin(a) * r]; } });
   g.add(bub);
   const ions = particles({ count: 300, size: 0.05, color: 0xffd890, span: 12, speed: 0.25, kind: 3, time, opacity: 0.9,
@@ -162,7 +152,7 @@ void main(){ vec3 V = normalize(cameraPosition - vW); vec3 N = normalize(vN); fl
     bp.setMatrixAt(bk, m4.compose(c, bq, s.set(r, blen * 0.95, r))); col.setRGB(rnd() < 0.5 ? 1 : 0, 1, 1); bp.setColorAt(bk, col); bk++;
   }
   bp.count = bk; bg.add(bp);
-  const bbub = particles({ count: 220, size: 0.14, color: 0xe0ffe8, span: 16, speed: 0.6, kind: 0, time, opacity: 0.7,
+  const bbub = particles({ count: 160, size: 0.1, color: 0xe8ffd8, span: 16, speed: 0.6, kind: 1, soft: true, time, opacity: 0.55,
     place: () => { const c = a3.clone().addScaledVector(axis, rnd() * blen).addScaledVector(sideA, rr(-4, 4)).addScaledVector(upA, rr(-3, 3)); return [c.x, c.y, c.z]; } });
   bg.add(bbub);
 
