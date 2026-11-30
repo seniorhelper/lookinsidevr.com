@@ -123,8 +123,8 @@ function build(ctx) {
   const hemi = new THREE.HemisphereLight(0x8094c4, 0x2a120a, 0); scene.add(hemi);
   const L1 = new THREE.PointLight(0xff6a20, 0, 45, 2), L2 = new THREE.PointLight(0xff7a2a, 0, 140, 2); scene.add(L1, L2);
 
-  const mRock = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.55, crust: 0xb08a10, crust2: 0xcfc27a, fringe: 0x6a2e0c, glow: 0xff4a0a, glowI: 3.2, wetR: 0.2, ns: 0.95, ash: 0.1 });
-  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x4a423b, crust2: 0x6a645c, fringe: 0x3a2c22, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1, ash: 0.22 });
+  const mRock = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.55, crust: 0xb08a10, crust2: 0xb8a038, fringe: 0x6a2e0c, glow: 0xff4008, glowI: 1.4, wetR: 0.34, ns: 0.95, ash: 0.1 });
+  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x4a423b, crust2: 0x6a645c, fringe: 0x3a2c22, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1, ash: 0.1 });
   const mObs = rockMat({ color: 0x08080a, normalMap: obsN, roughness: 0.06, env: 1.8, ns: 0.5, flat: true });
   const mSulf = rockMat({ color: 0xe9c41c, roughness: 0.38, env: 0.4, flat: true });
   const mOliv = rockMat({ color: 0x5c9c2c, roughness: 0.1, env: 1.3, flat: true });
@@ -149,7 +149,7 @@ function build(ctx) {
   // gallery vents
   const gallery = [];
   { const sp = [-24, -12, -2, 9, 18, 27], sg = [1, -1, 1, -1, 1, -1];
-    sp.forEach((ds, i) => { const s = S.gallery + ds, p = at(s), sd = sideAt(s); const lat = (6 + (i % 3) * 2) * sg[i]; const v = p.clone().addScaledVector(sd, lat); v.y = p.y - 3.6; gallery.push(v); emit(v.x, v.y + 0.6, v.z, 1.5, 6, [1.0, 0.7, 0.35]); emit(v.x, v.y + 1.2, v.z, 1.2, 5, [0.25, 0.4, 1.0]); emit(v.x, v.y + 5, v.z, 1.2, 9, [0.8, 0.7, 0.55]); }); }
+    sp.forEach((ds, i) => { const s = S.gallery + ds, p = at(s), sd = sideAt(s); const lat = (6 + (i % 3) * 2) * sg[i]; const v = p.clone().addScaledVector(sd, lat); v.y = p.y - 3.6; gallery.push(v); emit(v.x, v.y + 0.6, v.z, 0.8, 6, [1.0, 0.7, 0.35]); emit(v.x, v.y + 1.2, v.z, 1.2, 5, [0.25, 0.4, 1.0]); emit(v.x, v.y + 5, v.z, 2.2, 10, [0.8, 0.68, 0.5]); }); }
   // crater pond + fountain
   for (let r = 0; r < POND.r; r += 3.5) for (let a = 0; a < 6.28; a += 6.28 / Math.max(1, Math.round(r * 1.6))) emit(Math.cos(a) * r, POND.y + 0.4, Math.sin(a) * r, 2.6, 8);
   for (let y = 2; y < 18; y += 4) emit(0, y, 0, 3.5, 9);
@@ -253,7 +253,7 @@ function build(ctx) {
   const tfx = (x, y, z, o) => { const [d] = riverDist(x, z), r = Math.hypot(x, z), n = vnoise2(x / 23, z / 23);
     o[0] = (r < RF ? 0.05 : 0.35 + 0.6 * n) * sstep(1, 16, d) * (r < RF ? 1 : 1);
     o[1] = 0.03 + 0.25 * (1 - sstep(0, 8, d)); o[2] = Math.max(1 - sstep(-1, 7, d), (1 - sstep(POND.r, POND.r + 7, r)) * 0.9, 0.04 * (1 - sstep(0, RF, r))); };
-  { const tg = buildTerrain(carve, tfx); bakeLight(tg, F, (x, y, z, nx, ny, nz, Lb, o) => { const dx = -x, dy = 8 - y, dz = -z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) + 1e-3, k = 1.6 * 900 / (d2 + 900) * (0.25 + 0.75 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d)); Lb[o] += k; Lb[o + 1] += k * 0.34; Lb[o + 2] += k * 0.08; }); const m = new THREE.Mesh(tg, mTerrain); m.frustumCulled = false; gOut.add(m);
+  { const tg = buildTerrain(carve, tfx); bakeLight(tg, F, (x, y, z, nx, ny, nz, Lb, o) => { const dx = -x, dy = 8 - y, dz = -z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) + 1e-3, k = 1.1 * 900 / (d2 + 900) * (0.25 + 0.75 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d)); Lb[o] += k; Lb[o + 1] += k * 0.34; Lb[o + 2] += k * 0.08; }); const m = new THREE.Mesh(tg, mTerrain); m.frustumCulled = false; gOut.add(m);
     const mRiv = lavaMat({ scale: 0.24, flow: [0.55, 0.0], hot: 0.8, width: 10, river: true });
     RIVERS.forEach(rv => { const p3 = rv.pts.map(q => [q[0], terrainH(q[0], q[1]) + 0.3, q[1]]); const g = ribbon(p3, rv.w + 0.8, null, (x, z, y) => Math.max(terrainH(x, z) + 0.35, y - 0.5)); const mm = new THREE.Mesh(g, mRiv); mm.frustumCulled = false; gOut.add(mm); });
     const pond = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 1.5, 72, 0).rotateX(-Math.PI / 2), lavaMat({ lake: true, c: [0, POND.y, 0], r: POND.r, scale: 0.45, flow: [0.06, 0.03], hot: 0.62 }));
@@ -417,12 +417,12 @@ function build(ctx) {
     [S.shaftIn + 10, 0.0158, 0.0056, 0.0021, 0.013, 0, 0.7, 0, 2200, 3],
     [S.shaftOut - 4, 0.0140, 0.0052, 0.0021, 0.015, 0, 0.6, 0, 2200, 3],
     [S.shaftOut + 12, 0.0105, 0.0045, 0.0024, 0.026, 0, 0.3, 0, 120, 1],
-    [S.galleryIn + 4, 0.036, 0.032, 0.021, 0.028, 0.06, 0.12, 0, 420, 1],
-    [S.gallery + 30, 0.034, 0.03, 0.02, 0.028, 0.06, 0.12, 0, 420, 1],
+    [S.galleryIn + 4, 0.036, 0.032, 0.021, 0.028, 0.06, 0.12, 0, 260, 1],
+    [S.gallery + 30, 0.034, 0.03, 0.02, 0.028, 0.06, 0.12, 0, 260, 1],
     [S.vent - 22, 0.0105, 0.0042, 0.0021, 0.03, 0, 0.35, 0, 120, 1],
     [S.vent - 4, 0.0070, 0.0042, 0.0042, 0.016, 0.3, 0.5, 0.2, 90, 1],
-    [S.vent + 14, ...night, 0.0055, 1, 0.65, 0.6, 0, 0],
-    [S.tubeIn - 4, ...night, 0.005, 1, 0.5, 0.5, 0, 0],
+    [S.vent + 14, ...night, 0.0055, 0.6, 0.65, 0.6, 0, 0],
+    [S.tubeIn - 4, ...night, 0.005, 0.7, 0.5, 0.5, 0, 0],
     [S.tubeIn + 14, 0.0123, 0.0038, 0.0017, 0.028, 0.12, 0.3, 0.05, 160, 2],
     [S.tubeOut - 8, 0.0123, 0.0038, 0.0017, 0.028, 0.12, 0.3, 0.05, 160, 2],
     [S.tubeOut + 8, ...night, 0.0042, 1, 0.45, 0.45, 0, 0],
@@ -435,8 +435,8 @@ function build(ctx) {
   ].sort((a, b) => a[0] - b[0]);
   const HERO = [
     { p: new THREE.Vector3(0, CH.lake + 5, 0), c: new THREE.Color(1, 0.36, 0.1), I: 3000, a: L - 30, b: S.shaftIn + 30 },
-    { p: gallery[2].clone().add(new THREE.Vector3(0, 2.5, 0)), c: new THREE.Color(1, 0.6, 0.3), I: 850, a: S.galleryIn - 20, b: S.gallery + 40 },
-    { p: new THREE.Vector3(0, 5, 0), c: new THREE.Color(1, 0.42, 0.12), I: 1500, a: S.vent - 25, b: S.tubeIn + 20 },
+    { p: gallery[2].clone().add(new THREE.Vector3(0, 2.5, 0)), c: new THREE.Color(1, 0.6, 0.3), I: 650, a: S.galleryIn - 20, b: S.gallery + 40 },
+    { p: new THREE.Vector3(0, 5, 0), c: new THREE.Color(1, 0.42, 0.12), I: 950, a: S.vent - 25, b: S.tubeIn + 20 },
     { p: entry.clone().add(new THREE.Vector3(0, 8, 0)), c: new THREE.Color(1, 0.38, 0.1), I: 2600, a: S.tubeOut - 20, b: S.caveIn + 20 }
   ];
   const fogC = new THREE.Color(), bg = new THREE.Color(), rp = new THREE.Vector3(), rt = new THREE.Vector3(), rs = new THREE.Vector3(), camW = new THREE.Vector3();

@@ -7,32 +7,26 @@ export function buildAvatar(ctx) {
   const parts = [], lights = [];
   const col = new THREE.Color();
   // add a geometry with one flat colour (or a per-vertex colour function) to a merge list
-  const add = (list, geo, c, fn) => {
+  const add = (list, geo, c, fn, keepUv) => {
     geo = geo.index ? geo.toNonIndexed() : geo; geo.computeVertexNormals();
     const p = geo.attributes.position, cc = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) { if (fn) fn(p.getX(i), p.getY(i), p.getZ(i), col); else col.set(c); cc[i * 3] = col.r; cc[i * 3 + 1] = col.g; cc[i * 3 + 2] = col.b; }
-    geo.setAttribute('color', new THREE.BufferAttribute(cc, 3)); list.push(geo);
+    geo.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+    if (!keepUv || !geo.attributes.uv) { const uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = 0.01; uv[i * 2 + 1] = 0.99; } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+    list.push(geo);
   };
   const merge = (list) => {
-    let n = 0; list.forEach(q => { n += q.attributes.position.count; });
+    let n = 0; list.forEach(q => { n += q.attributes.position.count; }); const UV = new Float32Array(n * 2);
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3); let o = 0;
-    list.forEach(q => { P.set(q.attributes.position.array, o * 3); N.set(q.attributes.normal.array, o * 3); C.set(q.attributes.color.array, o * 3); o += q.attributes.position.count; });
-    const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); m.setAttribute('color', new THREE.BufferAttribute(C, 3)); return m;
+    list.forEach(q => { P.set(q.attributes.position.array, o * 3); N.set(q.attributes.normal.array, o * 3); C.set(q.attributes.color.array, o * 3); UV.set(q.attributes.uv.array, o * 2); o += q.attributes.position.count; });
+    const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(P, 3)); m.setAttribute('normal', new THREE.BufferAttribute(N, 3)); m.setAttribute('color', new THREE.BufferAttribute(C, 3)); m.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); return m;
   };
 
   // --- hull: an egg lying along Z, slim nose forward, blunt tail; the visor dome rises out of its top
   const prof = [], NP = 28;
   for (let i = 0; i <= NP; i++) { const a = i / NP * Math.PI; const r = Math.sin(a) * (0.62 + 0.1 * Math.cos(a)); prof.push(new THREE.Vector2(Math.max(0.001, r), -Math.cos(a) * 1.15)); }
   const hull = new THREE.LatheGeometry(prof, 40); hull.rotateX(-Math.PI / 2); hull.scale(1, 0.72, 1);
-  const tile = (x, y, z, c) => {
-    // heat-shield belly: charcoal ceramic tiles with thin seams; white hull above with faint panel lines
-    const belly = y < -0.12;
-    const ang = Math.atan2(y, x), tz = Math.abs(((z * 6.5) % 1 + 1) % 1 - 0.5), ta = Math.abs(((ang * 5.5) % 1 + 1) % 1 - 0.5);
-    const seam = (tz > 0.46 || ta > 0.46) ? 0.55 : 1;
-    if (belly) c.setRGB(0.07, 0.068, 0.066).multiplyScalar(seam * (0.9 + 0.2 * Math.sin(x * 40 + z * 31)));
-    else c.setRGB(0.82, 0.8, 0.76).multiplyScalar(Math.abs(z * 4.0 % 1) < 0.03 ? 0.7 : 1);
-  };
-  const hl = []; add(hl, hull, 0, tile);
+  const hl = []; add(hl, hull, 0xffffff, null, true);
   // gold band around the middle and gold rim around the visor opening
   add(hl, new THREE.TorusGeometry(0.625, 0.03, 8, 64).scale(1, 0.72, 1), 0xc99a3a);   // vertical ring (in the XY plane)
   add(hl, (() => { const t = new THREE.TorusGeometry(0.47, 0.04, 8, 48); t.rotateX(Math.PI / 2); t.translate(0, 0.33, -0.05); return t; })(), 0xd4a645);
@@ -49,7 +43,20 @@ export function buildAvatar(ctx) {
   // instrument sensor mast on the nose
   { const m = new THREE.CylinderGeometry(0.015, 0.02, 0.32, 6); m.rotateX(-1.2); m.translate(0.18, 0.18, -0.95); add(hl, m, 0x9a9a9a); }
   const hullG = merge(hl);
-  const hullM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15, envMapIntensity: 1.2 });
+  // hull skin painted once on a small canvas: white ceramic panels on top, charcoal heat-shield tiles on the belly
+  // (lathe u runs around the hull: u = 0 / 1 is the top, u = 0.5 the belly; v runs tail to nose)
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const c2 = cv.getContext('2d');
+  c2.fillStyle = '#d9d5cc'; c2.fillRect(0, 0, 512, 256);
+  c2.strokeStyle = 'rgba(60,55,50,0.45)'; c2.lineWidth = 2; for (let x = 0; x <= 512; x += 64) { c2.beginPath(); c2.moveTo(x, 0); c2.lineTo(x, 256); c2.stroke(); }
+  for (let y = 16; y < 256; y += 48) { c2.beginPath(); c2.moveTo(0, y); c2.lineTo(512, y); c2.stroke(); }
+  const t0 = 150, t1 = 362;
+  for (let y = 0; y < 256; y += 16) for (let x = t0; x < t1; x += 16) { const v = 18 + ((x * 7 + y * 13) % 17); c2.fillStyle = 'rgb(' + v + ',' + (v - 1) + ',' + (v - 2) + ')'; c2.fillRect(x + 1, y + 1, 14, 14); }
+  const gr = c2.createLinearGradient(t0 - 24, 0, t0, 0); gr.addColorStop(0, 'rgba(120,80,40,0)'); gr.addColorStop(1, 'rgba(120,70,30,0.8)'); c2.fillStyle = gr; c2.fillRect(t0 - 24, 0, 24, 256);
+  const gr2 = c2.createLinearGradient(t1, 0, t1 + 24, 0); gr2.addColorStop(0, 'rgba(120,70,30,0.8)'); gr2.addColorStop(1, 'rgba(120,80,40,0)'); c2.fillStyle = gr2; c2.fillRect(t1, 0, 24, 256);
+  c2.fillStyle = '#c99a3a'; c2.fillRect(40, 100, 26, 8); c2.fillRect(446, 100, 26, 8);   // small gold markings
+  c2.fillStyle = '#ffffff'; c2.fillRect(0, 0, 10, 10);   // pure white texel for the non-hull parts
+  const skin = new THREE.CanvasTexture(cv); skin.colorSpace = THREE.SRGBColorSpace; skin.anisotropy = 4; skin.wrapS = THREE.RepeatWrapping;
+  const hullM = new THREE.MeshStandardMaterial({ map: skin, vertexColors: true, roughness: 0.5, metalness: 0.1, envMapIntensity: 1.0 });
   const hullMesh = new THREE.Mesh(hullG, hullM); g.add(hullMesh);
 
   // --- visor dome: gold-tinted glass (heat-reflecting, like an astronaut visor)
@@ -67,7 +74,7 @@ export function buildAvatar(ctx) {
   const lg = [];
   { const s = new THREE.TorusGeometry(0.615, 0.012, 4, 64); s.scale(1, 0.72, 1); s.translate(0, 0, 0.12); add(lg, s, 0x40d8ff); }
   for (const sx of [-0.15, 0.15]) { const h = new THREE.CircleGeometry(0.05, 16); h.rotateY(Math.PI); h.translate(sx, -0.05, -1.03); add(lg, h, 0xfff2d0); }
-  for (const s of [-1, 1]) { const d = new THREE.CircleGeometry(0.085, 16); d.translate(s * 0.22, -0.18, 1.151); add(lg, d, 0x6ab8ff); }
+  for (const s of [-1, 1]) { const d = new THREE.CircleGeometry(0.065, 16); d.translate(s * 0.22, -0.18, 1.151); add(lg, d, 0x1e4a80); }
   const glowG = merge(lg);
   const time = { value: 0 };
   const glowM = new THREE.ShaderMaterial({

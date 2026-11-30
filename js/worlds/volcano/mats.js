@@ -41,7 +41,7 @@ crackM = texture2D(map, vMapUv).a;
 #ifdef USE_ROUGHNESSMAP
 patM = texture2D(roughnessMap, vRoughnessMapUv).r;
 #endif
-float crustK = smoothstep(0.05, 0.3, vFx.x * 1.1 - (1.0 - patM) * 0.9 + 0.12) * step(0.02, vFx.x);
+float crustK = smoothstep(0.05, 0.45, vFx.x * 1.1 - (1.0 - patM) * 0.6) * step(0.02, vFx.x);   // wide soft edge: no speckle
 vec3 crustC = uCrust * (0.3 + 1.0 * patM * patM) * (1.0 - crackM * 0.6);
 crustC = mix(crustC, uCrust2, smoothstep(0.62, 0.85, patM) * smoothstep(0.4, 0.9, vFx.x));
 diffuseColor.rgb = mix(diffuseColor.rgb, crustC, crustK);
@@ -59,7 +59,7 @@ roughnessFactor = mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - cr
   #endif
   totalEmissiveRadiance += diffuseColor.rgb * vLight * uLightMul * (0.25 + 0.75 * nf * nf) * (0.45 + 0.55 * ao);
   float gk = max(crackM * crackM * smoothstep(0.12, 0.6, vFx.z), max(vFx.z - 1.0, 0.0));
-  totalEmissiveRadiance += uGlow * gk * (0.8 + 0.2 * sin(uTime * 0.6 + vFx.z * 9.0)) * (1.0 - crustK);
+  totalEmissiveRadiance += uGlow * gk * (0.35 + 0.65 * patM) * (0.8 + 0.2 * sin(uTime * 0.6 + vFx.z * 9.0)) * (1.0 - crustK);
 }`);
   };
   m.customProgramCacheKey = () => 'volc-rock';
@@ -77,7 +77,7 @@ export function ensureRockAttrs(geo) {
 /* ---------- lava: drifting crust plates, glowing cracks, hot cores, cooling edges, slow bubbles ---------- */
 const LAVA_COMMON = `
 uniform float uTime; uniform vec2 uFlow; uniform float uScale; uniform float uHot; uniform float uBright; uniform vec3 uLakeC; uniform float uLakeR; uniform float uWidth;
-varying vec2 vP; varying float vEdge; varying float vBulge; varying vec3 vW; varying float vHotK;
+varying vec2 vP; varying float vEdge; varying float vBulge; varying vec3 vW; varying float vHotK; varying float vShade;
 vec2 lh2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
 `;
 const LAVA_VERT = LAVA_COMMON + `
@@ -85,12 +85,13 @@ const LAVA_VERT = LAVA_COMMON + `
 #include <fog_pars_vertex>
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
-  vBulge = 0.0; vHotK = 0.0;
+  vBulge = 0.0; vHotK = 0.0; vShade = 1.0;
 #ifdef TOE
   // a pahoehoe toe: crusted lobe whose front (+x in object space) is still cracking open and glowing; breathes very slowly
   vec3 pp = position * (1.0 + 0.03 * sin(uTime * 0.25 + instanceMatrix[3].x));
   wp = modelMatrix * instanceMatrix * vec4(pp, 1.0);
   vHotK = smoothstep(0.1, 0.9, position.x) * (0.55 + 0.45 * sin(uTime * 0.15 + instanceMatrix[3].z * 0.7));
+  vShade = 0.3 + 0.7 * clamp(normal.y * 0.8 + 0.3, 0.0, 1.0);
 #endif
 #ifdef LAKE
   vP = wp.xz; vEdge = clamp((uLakeR - length(wp.xz - uLakeC.xz)) / 9.0, 0.0, 1.0);
@@ -104,7 +105,7 @@ void main() {
   }
   wp.y += 0.18 * sin(wp.x * 0.11 + uTime * 0.35) * sin(wp.z * 0.09 + uTime * 0.27);
 #elif defined(TOE)
-  vP = wp.xz * 1.7 + wp.y; vEdge = 1.0;
+  vP = vec2(wp.x + wp.y * 0.8, wp.z - wp.y * 0.6) * 1.7; vEdge = 1.0;
 #else
   vP = vec2(uv.x, uv.y * uWidth); vEdge = clamp((1.0 - abs(uv.y * 2.0 - 1.0)) * 2.2, 0.0, 1.0);
 #ifdef COLUMN
@@ -188,8 +189,11 @@ void main() {
   float fresh = clamp(heat * 1.3 - 0.2, 0.0, 1.0);
   float fresV = pow(1.0 - abs(V.y), 3.0);
   crust = mix(crust + vec3(0.01, 0.01, 0.011) * vn(qw * 9.0) * (1.0 - fresh), crust, fresh);
-  crust += (vec3(0.04, 0.045, 0.06) + vec3(0.25, 0.06, 0.01) * heat) * fresV * fresh * 0.3;
-  crust += bb(0.32) * thin * 0.35;                                                         // dull red glow seeping through thin crust
+  crust += (vec3(0.04, 0.045, 0.06) + vec3(0.25, 0.06, 0.01) * heat) * fresV * fresh * 0.12;
+  crust += bb(0.32) * thin * 0.15;                                                         // dull red glow seeping through thin crust
+#ifdef TOE
+  crust *= vShade;
+#endif
   vec3 col = mix(crust, hot, smoothstep(0.0, 0.3, g));
   col = mix(col * vec3(0.9, 0.35, 0.22), col, vEdge);
 #ifdef TOE
