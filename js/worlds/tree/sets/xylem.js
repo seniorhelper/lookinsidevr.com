@@ -63,8 +63,8 @@ export function buildXylem(W) {
   // --- your vessel's wall: opaque wet cellulose crowded with bordered pits. Each pit membrane is thin, so the light
   // from the neighbouring cells glows through it (emissive mask) - no transparent shell around the rider.
   const pw = T.pitwall; const wMap = pw.map.clone(), wNrm = pw.normal.clone(), wEm = pw.emis.clone();
-  [wMap, wNrm, wEm].forEach(t => { t.repeat.set(18, 7); t.needsUpdate = true; });
-  const wallMat = translucent(new THREE.MeshStandardMaterial({ map: wMap, normalMap: wNrm, normalScale: new THREE.Vector2(0.7, 0.7), emissiveMap: wEm, emissive: 0xffb45a, emissiveIntensity: 0.75,
+  [wMap, wNrm, wEm].forEach(t => { t.repeat.set(15, 6); t.needsUpdate = true; });
+  const wallMat = translucent(new THREE.MeshStandardMaterial({ map: wMap, normalMap: wNrm, normalScale: new THREE.Vector2(0.7, 0.7), emissiveMap: wEm, emissive: 0xffb45a, emissiveIntensity: 0.55,
     roughness: 0.42, side: THREE.BackSide, envMapIntensity: 0.9 }), { color: 0xffb060, base: 0.03, rim: 0.0, back: 0.3, sunDir, key: 'vwall' });
   const memG = new THREE.CylinderGeometry(RV, RV, yT - yB, 96, 8, true);
   // gentle bulges between the helical bands so the wall is not a perfect tube

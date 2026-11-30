@@ -92,7 +92,7 @@ export function makeTextures() {
     const n = fbm(u, v, 4, 4, 3, 21), gr = voronoi(u, v, 48, 48, 23, 0.9), sp = hash(Math.floor(u * 512), Math.floor(v * 512), 9);
     const k = (0.82 + 0.22 * n) * (0.9 + 0.2 * gr.id) * (0.92 + 0.08 * sstep(0.0, 0.2, gr.f2 - gr.f1));
     let r = 0.62 * k, g = 0.6 * k, b = 0.56 * k;
-    if (gr.id > 0.9) { r *= 0.55; g *= 0.53; b *= 0.52; }            // dark mineral specks
+    if (gr.id > 0.97) { r *= 0.7; g *= 0.68; b *= 0.67; }            // dark mineral specks
     if (sp > 0.996) { r = g = b = 0.9; }                           // tiny glints, kept rare
     o[0] = r; o[1] = g; o[2] = b; o[3] = n * 0.5 + gr.id * 0.15 + sstep(0.0, 0.2, gr.f2 - gr.f1) * 0.1;
   }, 1.8);
@@ -145,7 +145,7 @@ export function makeTextures() {
     const plast = 1 - sstep(0.34, 0.46, d); const n = fbm(u, v, 6, 6, 3, 133);
     const dome = plast * Math.sqrt(Math.max(0, 1 - (d / 0.46) ** 2)); const hl = sstep(0.55, 0.95, dome) * sstep(0, 0.2, -c.cy);
     let r = 0.70 + n * 0.08, g = 0.84 + n * 0.06, b = 0.50 + n * 0.08;
-    r = mix(r, 0.16 + c.id * 0.1 + hl * 0.25, plast); g = mix(g, 0.50 + c.id * 0.14 + hl * 0.3, plast); b = mix(b, 0.10 + c.id * 0.05 + hl * 0.12, plast);
+    r = mix(r, 0.3 + c.id * 0.1 + hl * 0.25, plast); g = mix(g, 0.62 + c.id * 0.12 + hl * 0.25, plast); b = mix(b, 0.18 + c.id * 0.05 + hl * 0.12, plast);
     o[0] = r; o[1] = g; o[2] = b; o[3] = dome * 0.9 + n * 0.15;
   }, 4);
   // canopy leaf: u across blade, v base->tip; midrib, secondary veins, fine net
@@ -173,12 +173,12 @@ export function makeTextures() {
     const ap = Math.hypot(ax / 0.25, ay / 0.06);
     const fib = 0.5 + 0.5 * Math.sin((u * 64 + v * 40) * Math.PI * 2 + fbm(u, v, 8, 8, 2, 141) * 6);
     const n = fbm(u, v, 8, 8, 3, 143), wet = fbm(u, v, 4, 4, 2, 145);
-    const field = sstep(0.6, 0.68, fbm(u, v, 4, 8, 3, 147));          // pit-free strips, like real walls
+    const field = sstep(0.54, 0.62, fbm(u, v, 4, 8, 3, 147));          // pit-free strips, like real walls
     const dd = d + field * 2;
     const border = dd < 1 ? Math.sqrt(1 - dd * dd) : 0, rim = sstep(0.82, 0.97, dd) * (1 - sstep(0.97, 1.1, dd));
     const hole = (1 - sstep(0.7, 1.0, ap)) * (1 - field);
     let k = 0.82 + 0.1 * fib + 0.12 * n - rim * 0.25;
-    let r = 0.80 * k, g = 0.66 * k, b = 0.42 * k;
+    let r = 0.76 * k, g = 0.66 * k, b = 0.48 * k;
     const dk = 0.78 + 0.34 * wet; r *= dk; g *= dk * (0.96 + 0.06 * n); b *= dk * (0.9 + 0.15 * wet);
     r = mix(r, 0.55, hole); g = mix(g, 0.36, hole); b = mix(b, 0.16, hole);
     o[0] = r; o[1] = g; o[2] = b; o[3] = border * 0.55 - hole * 0.35 + fib * 0.04 + n * 0.08;

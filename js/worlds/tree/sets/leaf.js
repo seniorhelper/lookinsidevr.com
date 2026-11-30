@@ -22,7 +22,7 @@ export function buildLeaf(W) {
   #endif
   }
   #endif`); } });
-  T.chloro.map.repeat.set(2, 3); T.chloro.normal.repeat.set(2, 3);
+  T.chloro.map.repeat.set(3, 6); T.chloro.normal.repeat.set(3, 6);
   const capG = new THREE.CapsuleGeometry(1, 6.4, 3, 11);
   const pal = new THREE.InstancedMesh(capG, palMat, 560); let pk = 0; const near = [];
   const uA = U.leafIn + 2 / L, uB = U.palB + 6 / L;

@@ -137,7 +137,7 @@ void main(){ vAlong = uv.y; vN = normalize(normalMatrix * normal); vSeed = fract
 uniform float uTime; varying float vAlong; varying vec3 vN; varying float vSeed;
 void main(){ float l = 0.55 + 0.45 * vN.y;
   float pulse = pow(0.5 + 0.5 * sin(vAlong * 0.55 - uTime * 0.9), 10.0);
-  vec3 c = vec3(0.62, 0.58, 0.5) * l * 0.3 + vec3(1.0, 0.88, 0.66) * (0.02 + 0.22 * pulse);
+  vec3 c = vec3(0.6, 0.56, 0.48) * l * 0.18 + vec3(1.0, 0.88, 0.66) * (0.01 + 0.16 * pulse);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

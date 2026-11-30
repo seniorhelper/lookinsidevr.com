@@ -55,7 +55,7 @@ function envScene(top, mid, bot, blobs) {
 export default {
   ownsScene: true,
   // engine needs particles[0] for the optional 'my cell' view (particles: [] crashes app.js line ~250); a few fellow drops ride along
-  particles: [{ type: 'drop', count: 10, size: 0.12, color: 0x9fe0ff, opacity: 0.85, emissive: 0x1f6fb0, emissiveIntensity: 0.5, rough: 0.1 }],
+  particles: [{ type: 'drop', count: 6, size: 0.07, color: 0xd8ecf4, opacity: 0.55, emissive: 0x0a2232, emissiveIntensity: 0.15, rough: 0.08 }],
   path: () => buildPath(),
   tubeRadius: 3.2, chamberRadius: 9,
   fog: '#1d140c', fogDensity: 0.05,
