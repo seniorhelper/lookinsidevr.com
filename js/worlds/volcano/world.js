@@ -4,9 +4,9 @@
 // (basalt columns) -> hot mantle fissure (olivine) -> back to the chamber.
 import * as THREE from 'three';
 import { buildPath, PATH_TAG, terrainH, riverDist, RIVERS, sstep, clamp, fbm3, vnoise2, CH, SHAFT, POND, SEA, RF, RR, RC, TERRACE_Y, TUBE_A } from './path.js';
-import { rockSet, obsidianNormal, puffTex, glowTex, steamAtlas, hazeTex } from './tex.js';
+import { rockSet, obsidianNormal, puffTex, glowTex, steamAtlas, hazeTex, loadTex } from './tex.js';
 import { buildAvatar } from './avatar.js';
-import { U, rockMat, ensureRockAttrs, lavaMat, spriteMat, moteMat, fountainMat, dripMat, skyMat, starMat, seaMat, shimmerMat } from './mats.js';
+import { U, LAVA_TEX, rockMat, ensureRockAttrs, lavaMat, spriteMat, moteMat, fountainMat, dripMat, skyMat, starMat, seaMat, shimmerMat } from './mats.js';
 import { LightField, bakeLight, sweepCave, buildChamber, chamberPoint, buildShaft, buildTerrain, ribbon, boulderGeo, hexColumnGeo, crystalGeo, stalactiteGeo, instanced } from './geo.js';
 import { QUIZ, MISSIONS, BADGE, T } from './game.js';
 
@@ -86,8 +86,7 @@ export default {
 };
 
 /* ======================================================================= */
-function build(ctx) {
-  const t0 = performance.now();
+async function build(ctx) {
   const { scene, renderer, curve, L, camera } = ctx;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -111,6 +110,10 @@ function build(ctx) {
 
   /* ---------- textures, environment, lights ---------- */
   const basalt = rockSet('basalt', 512, 7), obsN = obsidianNormal(256), puff = puffTex(128), glow = glowTex(64), steamA = steamAtlas(256), hazeN = hazeTex(128);
+  const BASE = '/assets/volcano/';
+  const [crA, crN, wlA, wlN, wlO] = await Promise.all([loadTex(BASE + 'crust_a.png', false, 8), loadTex(BASE + 'crust_n.png', false, 8), loadTex(BASE + 'wall_a.png', true, 8), loadTex(BASE + 'wall_n.png', false, 8), loadTex(BASE + 'wall_o.png', false, 4)]);
+  LAVA_TEX.a = crA; LAVA_TEX.n = crN; prog(0.12);
+  const moonDir = new THREE.Vector3(0, 1, 0), NIGHT = { amb: [0.2, 0.2, 0.26], refl: [0.05, 0.06, 0.09], moonC: [0.55, 0.6, 0.75], moon: moonDir };
   const TG = [];   // find targets: [object3d, opts]
   const anchor = (grp, x, y, z, key, extra) => { const a = new THREE.Object3D(); a.position.set(x, y, z); grp.add(a); TG.push([a, Object.assign({}, T[key], extra)]); return a; };
   [basalt.map, basalt.normalMap, basalt.orm].forEach(t => t.repeat.set(1, 1));
@@ -178,7 +181,7 @@ function build(ctx) {
   const gCh = group(L - 20, S.shaftIn + 15);
   { const entryP = at(L - 6), d = new THREE.Vector3(entryP.x - CH.x, entryP.y - CH.y, entryP.z - CH.z).normalize();
     const g = buildChamber(d); bakeLight(g, F, (x, y, z, nx, ny, nz, Lb, o) => { const h = Math.max(0, y - CH.lake), k = 2.4 * Math.exp(-h / 16) * (0.3 + 0.7 * Math.max(0, -ny)); Lb[o] += k; Lb[o + 1] += k * 0.3; Lb[o + 2] += k * 0.06; }); const m = new THREE.Mesh(g, mRock); m.frustumCulled = false; gCh.add(m);
-    const lake = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 110, 110).rotateX(-Math.PI / 2), lavaMat({ lake: true, c: [0, CH.lake, 0], r: 50, scale: 0.3, flow: [0.035, 0.018], hot: 0.42 }));
+    const lake = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 110, 110).rotateX(-Math.PI / 2), lavaMat({ lake: true, c: [0, CH.lake, 0], r: 50, scale: 0.3, flow: [0.035, 0.018], hot: 0.27, key: [-22, CH.lake + 5, -11], keyC: [3.2, 1.0, 0.24], amb: [0.7, 0.24, 0.08], refl: [0.3, 0.1, 0.035] }));
     lake.position.y = CH.lake; lake.frustumCulled = false; gCh.add(lake);
     { const p = at(stopS[0]), d = Math.hypot(p.x, p.z) || 1, k = Math.max(0, d - 14) / d; anchor(gCh, p.x * k, CH.lake + 0.6, p.z * k, 'lake', { radius: 5, range: 45 });
       // spatter: a few small drops thrown out of the lake surface in soft, slow arcs (no flash: small, dim at the rim)
@@ -187,7 +190,7 @@ function build(ctx) {
       for (let i = 0; i < N; i++) { const vy = 3 + r() * 3.5, vh = 0.3 + r() * 1.2, cl = Math.floor(i / 12); aF.set([r() * 6.283, vy, r() * 0.25 + cl * 0.2, vh], i * 4); aG.set([2 * vy / 7 + 2.5 + cl * 0.7, (r() - 0.5) * 1.5, (r() - 0.5) * 1.5, 0.03 + r() * r() * 0.08], i * 4); }
       sg.setAttribute('aF', new THREE.InstancedBufferAttribute(aF, 4)); sg.setAttribute('aG', new THREE.InstancedBufferAttribute(aG, 4)); sg.instanceCount = N;
       const sm = new THREE.Mesh(sg, fountainMat(new THREE.Vector3(p.x * k, CH.lake, p.z * k))); sm.frustumCulled = false; gCh.add(sm); }
-    const mFall = lavaMat({ scale: 0.5, flow: [0.9, 0], hot: 0.72, width: 3 });
+    const mFall = lavaMat({ scale: 1.1, flow: [0.9, 0], hot: 0.6, width: 3 });
     falls.slice(0, 2).forEach(f => { const rg = ribbon(f.fp, (t) => f.w * (0.6 + 0.5 * t), null, null); const m = new THREE.Mesh(rg, mFall); m.frustumCulled = false; gCh.add(m); });
   }
   /* ---------- SET 2: conduit shaft + magma column ---------- */
@@ -197,7 +200,7 @@ function build(ctx) {
     for (let i = 0; i <= segY; i++) { const y = h0 + (h1 - h0) * i / segY; for (let j = 0; j <= segA; j++) { const a = j / segA * Math.PI * 2, r = R0 * (1 + 0.08 * Math.sin(y * 0.4 + a * 3)) * (1 + 0.25 * sstep(-16, h0, y) * 0); pos.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push(y, j / segA); } }
     for (let i = 0; i < segY; i++) for (let j = 0; j < segA; j++) { const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1; idx.push(a, c, b, b, c, d); }
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); cg.setIndex(idx);
-    const col = new THREE.Mesh(cg, lavaMat({ column: true, scale: 0.32, flow: [0.45, 0.02], hot: 0.62, width: 21.4 })); col.frustumCulled = false; gSh.add(col);
+    const col = new THREE.Mesh(cg, lavaMat({ column: true, scale: 0.55, flow: [0.45, 0.02], hot: 0.5, width: 21.4 })); col.frustumCulled = false; gSh.add(col);
   }
   prog(0.45);
   /* ---------- SET 3 corridor + fumarole gallery + rising vent tunnel (one swept cave) ---------- */
@@ -232,7 +235,7 @@ function build(ctx) {
     { const v = gallery[1], c = list[46 + 3]; anchor(gGa, c ? c.x : v.x, (c ? c.y : v.y) + 0.4, c ? c.z : v.z, 'sulfur', { radius: 1.6, range: 18 }); }
     // glowing lava crack along the vent tunnel floor
     const crack = []; for (let s = S.vent - 70; s < S.vent - 6; s += 2) { const p = at(s); crack.push([p.x, p.y - galProf(s).floor + 0.62 - 0.1, p.z]); }
-    const cm = new THREE.Mesh(ribbon(crack, 0.35), lavaMat({ scale: 1.2, flow: [0.4, 0], hot: 0.75, width: 0.7 })); cm.frustumCulled = false; gGa.add(cm);
+    const cm = new THREE.Mesh(ribbon(crack, 0.35), lavaMat({ scale: 3.2, flow: [0.4, 0], hot: 0.62, width: 0.7 })); cm.frustumCulled = false; gGa.add(cm);
     // obsidian shards in the vent tunnel
     const ob = []; sw.anchors.floor.forEach((a, i) => { if (a.s > S.vent - 60 && a.s < S.vent && (i % 2 === 0)) { const p = at(a.s); if (Math.hypot(a.x - p.x, a.z - p.z) > 1.6) ob.push({ x: a.x, y: a.y + 0.1, z: a.z, rx: rnd() * 3, ry: rnd() * 6, rz: rnd() * 3, sx: 0.2 + rnd() * 0.5, sy: 0.15 + rnd() * 0.4, sz: 0.2 + rnd() * 0.4 }); } });
     if (ob.length) { gGa.add(instanced(boulderGeo(3, 0), mObs, ob, F)); const o = ob[Math.floor(ob.length / 2)]; anchor(gGa, o.x, o.y + 0.2, o.z, 'obsidian', { radius: 1.0, range: 14 }); }
@@ -254,9 +257,9 @@ function build(ctx) {
     o[0] = (r < RF ? 0.05 : 0.35 + 0.6 * n) * sstep(1, 16, d) * (r < RF ? 1 : 1);
     o[1] = 0.03 + 0.25 * (1 - sstep(0, 8, d)); o[2] = Math.max(1 - sstep(-1, 7, d), (1 - sstep(POND.r, POND.r + 7, r)) * 0.9, 0.04 * (1 - sstep(0, RF, r))); };
   { const tg = buildTerrain(carve, tfx); bakeLight(tg, F, (x, y, z, nx, ny, nz, Lb, o) => { const dx = -x, dy = 8 - y, dz = -z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) + 1e-3, k = 1.1 * 900 / (d2 + 900) * (0.25 + 0.75 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d)); Lb[o] += k; Lb[o + 1] += k * 0.34; Lb[o + 2] += k * 0.08; }); const m = new THREE.Mesh(tg, mTerrain); m.frustumCulled = false; gOut.add(m);
-    const mRiv = lavaMat({ scale: 0.24, flow: [0.55, 0.0], hot: 0.8, width: 10, river: true });
+    const mRiv = lavaMat(Object.assign({ scale: 0.55, flow: [0.55, 0.0], hot: 0.5, width: 10, river: true }, NIGHT));
     RIVERS.forEach(rv => { const p3 = rv.pts.map(q => [q[0], terrainH(q[0], q[1]) + 0.3, q[1]]); const g = ribbon(p3, rv.w + 0.8, null, (x, z, y) => Math.max(terrainH(x, z) + 0.35, y - 0.5)); const mm = new THREE.Mesh(g, mRiv); mm.frustumCulled = false; gOut.add(mm); });
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 1.5, 72, 0).rotateX(-Math.PI / 2), lavaMat({ lake: true, c: [0, POND.y, 0], r: POND.r, scale: 0.45, flow: [0.06, 0.03], hot: 0.62 }));
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 1.5, 72, 0).rotateX(-Math.PI / 2), lavaMat(Object.assign({ lake: true, c: [0, POND.y, 0], r: POND.r, scale: 0.42, flow: [0.05, 0.025], hot: 0.36, key: [0, POND.y + 5, 0], keyC: [4, 1.4, 0.4] }, NIGHT)));
     pond.geometry = new THREE.PlaneGeometry(2 * POND.r + 3, 2 * POND.r + 3, 40, 40).rotateX(-Math.PI / 2); pond.position.y = POND.y; pond.frustumCulled = false; gOut.add(pond);
     // fountain
     const N = 520, fg = new THREE.InstancedBufferGeometry(); const ico = new THREE.IcosahedronGeometry(1, 1); fg.index = ico.index; fg.attributes.position = ico.attributes.position; fg.attributes.normal = ico.attributes.normal;
@@ -277,7 +280,7 @@ function build(ctx) {
       const tg = new THREE.IcosahedronGeometry(1, 2), tp = tg.attributes.position;
       for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), y = tp.getY(i); tp.setY(i, Math.max(y, -0.15)); tp.setX(i, x * (1 + 0.25 * Math.max(0, x))); }
       tg.computeVertexNormals();
-      const tm = new THREE.InstancedMesh(tg, lavaMat({ toe: true, scale: 1.0, flow: [0.01, 0.006], hot: 0.12, width: 1 }), toes.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+      const tm = new THREE.InstancedMesh(tg, lavaMat(Object.assign({ toe: true, scale: 1.0, flow: [0.01, 0.006], hot: 0.12, width: 1, key: [0, POND.y + 5, 0], keyC: [4, 1.4, 0.4] }, NIGHT)), toes.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
       toes.forEach((t, i) => { Q.setFromEuler(E.set(0, t.ry, t.rz)); M4.compose(new THREE.Vector3(t.x, t.y, t.z), Q, new THREE.Vector3(t.sx, t.sy, t.sz)); tm.setMatrixAt(i, M4); });
       tm.frustumCulled = false; gOut.add(tm); }
     anchor(gOut, entry.x, SEA + 3, entry.z, 'entry', { radius: 6, range: 90 });
@@ -290,9 +293,9 @@ function build(ctx) {
     // sea
     const sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), seaMat(entry)); sea.position.y = SEA; sea.frustumCulled = false; gOut.add(sea);
     // terrace river + cascade
-    const mT = lavaMat({ scale: 0.45, flow: [0.6, 0], hot: 0.85, width: 3, river: true });
+    const mT = lavaMat(Object.assign({ scale: 1.3, flow: [0.6, 0], hot: 0.52, width: 3, river: true }, NIGHT));
     const tr = new THREE.Mesh(ribbon(terraceRiver, 1.5), mT); tr.frustumCulled = false; gOut.add(tr);
-    const cs = new THREE.Mesh(ribbon(cascade, (t) => 1.6 + t * 2.4, toSea), lavaMat({ scale: 0.4, flow: [1.4, 0], hot: 0.78, width: 4 })); cs.frustumCulled = false; gOut.add(cs);
+    const cs = new THREE.Mesh(ribbon(cascade, (t) => 1.6 + t * 2.4, toSea), lavaMat(Object.assign({ scale: 1.0, flow: [1.4, 0], hot: 0.68, width: 4 }, NIGHT))); cs.frustumCulled = false; gOut.add(cs);
     // boulders + obsidian on crater floor, ramp, flank
     const rnd = mulberry(77), bl = [], obl = [];
     for (let i = 0; i < exterior.length; i += 3 * 3) {
@@ -333,7 +336,7 @@ function build(ctx) {
         if (dm < 2.2 && y < ry + 0.6) pa.setY(i, Math.min(y, ry - 0.35 - 0.5 * (1 - dm / 2.2))); }
       sw.geo.computeVertexNormals(); }
     bakeLight(sw.geo, F); const m = new THREE.Mesh(sw.geo, mRock); m.frustumCulled = false; gTu.add(m);
-    const rv = new THREE.Mesh(ribbon(tubeRiver, 1.25), lavaMat({ scale: 0.5, flow: [0.75, 0], hot: 0.85, width: 2.5, river: true })); rv.frustumCulled = false; gTu.add(rv);
+    const rv = new THREE.Mesh(ribbon(tubeRiver, 1.25), lavaMat({ scale: 1.5, flow: [0.75, 0], hot: 0.55, width: 2.5, river: true })); rv.frustumCulled = false; gTu.add(rv);
     const rnd = mulberry(21), st = [], drips = [];
     sw.anchors.ceil.forEach((a) => { if (a.s < S.tubeIn + 4 || a.s > S.tubeOut - 4 || rnd() < 0.15) return; const h = 0.35 + rnd() * rnd() * 1.6; st.push({ x: a.x, y: a.y + 0.15, z: a.z, rx: (rnd() - 0.5) * 0.2, ry: rnd() * 6, rz: (rnd() - 0.5) * 0.2, sx: 0.7 + rnd() * 0.8, sy: h, sz: 0.7 + rnd() * 0.8 }); if (rnd() < 0.3) drips.push(a.x, a.y - h + 0.1, a.z, 2.5 + rnd() * 3, rnd(), a.y - h + 4.5 - (at(a.s).y - 2.4)); });
     sw.anchors.wall.forEach((a) => { if (a.s < S.tubeIn + 4 || a.s > S.tubeOut - 4 || rnd() < 0.6) return; if (a.y > at(a.s).y + 1) { const h = 0.2 + rnd() * 0.5; st.push({ x: a.x, y: a.y, z: a.z, rx: 0, ry: rnd() * 6, rz: 0, sx: 0.5 + rnd() * 0.4, sy: h, sz: 0.5 + rnd() * 0.4 }); } });
@@ -355,7 +358,7 @@ function build(ctx) {
     const sw = sweepCave(curve, L, S.caveIn - 8, L + 8, prof, 48, 1.25);
     bakeLight(sw.geo, F); const m = new THREE.Mesh(sw.geo, mRock); m.frustumCulled = false; gMa.add(m);
     const crack = []; for (let s = S.mantle - 40; s < S.mantle + 40; s += 2) { const p = at(s); crack.push([p.x, p.y - prof(s).floor + 0.5 + 0.12, p.z]); }
-    const cm = new THREE.Mesh(ribbon(crack, (t) => 0.4 + 0.5 * Math.sin(t * Math.PI)), lavaMat({ scale: 0.9, flow: [0.25, 0], hot: 0.8, width: 1.2 })); cm.frustumCulled = false; gMa.add(cm);
+    const cm = new THREE.Mesh(ribbon(crack, (t) => 0.4 + 0.5 * Math.sin(t * Math.PI)), lavaMat({ scale: 2.2, flow: [0.25, 0], hot: 0.66, width: 1.2 })); cm.frustumCulled = false; gMa.add(cm);
     const rnd = mulberry(31), ol = [], q = new THREE.Quaternion(), n = new THREE.Vector3();
     sw.anchors.wall.concat(sw.anchors.ceil).forEach(a => { if (Math.abs(a.s - S.mantle) > 42 || rnd() < 0.35) return; n.set(-a.nx, -a.ny, -a.nz).normalize();
       for (let k = 0; k < 5; k++) { const qq = new THREE.Quaternion().setFromUnitVectors(Y, n.clone().add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.9)).normalize()); const sc = 0.04 + rnd() * rnd() * 0.12;
@@ -404,7 +407,7 @@ function build(ctx) {
   const gSky = group(S.vent - 25, S.caveIn + 20, 95);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(370, 40, 20), skyMat()); sky.renderOrder = 5; sky.frustumCulled = false; gSky.add(sky);
   sky.material.uniforms.uGlowDir.value.set(0, 0.05, 0);
-  sky.material.uniforms.uMoon.value.set(toSea.x * 0.8 + Ts.x * 0.5, 0.5, toSea.z * 0.8 + Ts.z * 0.5).normalize();
+  sky.material.uniforms.uMoon.value.set(toSea.x * 0.8 + Ts.x * 0.5, 0.5, toSea.z * 0.8 + Ts.z * 0.5).normalize(); moonDir.copy(sky.material.uniforms.uMoon.value);
   const stars = new THREE.Points(starsGeo(2200, 360), starMat()); stars.renderOrder = 6; stars.frustumCulled = false; gSky.add(stars);
   prog(0.95);
 

@@ -155,3 +155,8 @@ export function hazeTex(S = 128, seed = 29) {
   for (let i = 0; i < S * S; i++) { const v = cl((n[i] - 0.3) * 2.2) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
   return toTex(d, S, false);
 }
+
+// baked maps from assets/volcano (see tools/bake_tex.py)
+export function loadTex(url, srgb, aniso = 4) {
+  return new THREE.TextureLoader().loadAsync(url).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = aniso; return t; });
+}

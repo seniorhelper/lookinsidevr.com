@@ -5,7 +5,7 @@ import { launch, wait } from '../../../../tools/cdp.mjs';
 const [out, tag = 'x', list = '0,1,2,3,4,5,6', W = '960', H = '540'] = process.argv.slice(2);
 const b = await launch(+(process.env.LIV_CDP_PORT || 9797), { width: +W, height: +H });
 try {
-  const p = await b.open('http://localhost:8777/play/?w=volcano' + (process.env.Q || ''));
+  const p = await b.open('http://localhost:' + (process.env.PORT || 8779) + '/play/?w=volcano' + (process.env.Q || ''));
   if (!await p.until('!!window.__liv && !!window.__volcano', 90000, 500)) throw new Error('world never built');
   await p.eval("document.getElementById('play-screen') && document.getElementById('play-screen').click()"); await wait(2500);
   for (const w of list.split(',')) {
