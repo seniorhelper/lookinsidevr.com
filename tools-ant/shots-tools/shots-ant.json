@@ -1,0 +1,10 @@
+[
+ {"name":"","js":"__liv.jump(2); __ant.camera.position.set(0,0,0); 1","wait":3500},
+ {"name":"a_side","js":"(()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(r,1.25).addScaledVector(f,-0.05);w.y+=0.32;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.05,p.y+0.18,p.z+f.z*0.05);return 1})()","wait":700},
+ {"name":"a_front34","js":"(()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,1.05).addScaledVector(r,0.7);w.y+=0.38;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.25,p.y+0.2,p.z+f.z*0.25);return 1})()","wait":700},
+ {"name":"a_low","js":"(()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0.62).addScaledVector(r,0.22);w.y+=0.12;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.4,p.y+0.2,p.z+f.z*0.4);return 1})()","wait":700},
+ {"name":"vest","js":"__liv.at(0.462); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0.2,0,0,'YXZ')","wait":2000},
+ {"name":"","js":"__liv.jump(6); 1","wait":2500},
+ {"name":"queen","js":"(()=>{const c=__ant.camera,q=__ant.chambers.find(x=>x.zone===6).queenPos; c.position.set(0,0.3,0); c.lookAt(q.x,q.y+0.6,q.z); return 1})()","wait":900},
+ {"name":"queen_near","js":"(()=>{const c=__ant.camera,T=__ant.THREE,q=__ant.chambers.find(x=>x.zone===6).queenPos; const w=new T.Vector3(q.x+2.4,q.y+1.2,q.z-2.4); c.position.copy(c.parent.worldToLocal(w)); c.lookAt(q.x,q.y+0.4,q.z); return 1})()","wait":900}
+]

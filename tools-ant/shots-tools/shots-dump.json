@@ -1,0 +1,6 @@
+[
+ {"name":"","js":"__liv.at(0.462); 1","wait":1800},
+ {"name":"","js":"(()=>{const out=[];const vis=o=>{while(o){if(!o.visible)return false;o=o.parent}return true};__ant.scene.traverse(o=>{if(!(o.isMesh)||!vis(o))return;const g=o.geometry;const t=(g.index?g.index.count:g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);out.push([Math.round(t),o.material.type+(o.isInstancedMesh?' x'+o.count:''),g.attributes.position.count])});out.sort((a,b)=>b[0]-a[0]);console.log('DUMP '+JSON.stringify(out.slice(0,14)));return 1})()","wait":200},
+ {"name":"","js":"__liv.jump(5); 1","wait":1800},
+ {"name":"","js":"(()=>{const out=[];const vis=o=>{while(o){if(!o.visible)return false;o=o.parent}return true};__ant.scene.traverse(o=>{if(!(o.isMesh)||!vis(o))return;const g=o.geometry;const t=(g.index?g.index.count:g.attributes.position.count)/3*(o.isInstancedMesh?o.count:1);out.push([Math.round(t),o.material.type+(o.isInstancedMesh?' x'+o.count:''),g.attributes.position.count])});out.sort((a,b)=>b[0]-a[0]);console.log('DUMP '+JSON.stringify(out.slice(0,14)));return 1})()","wait":200}
+]

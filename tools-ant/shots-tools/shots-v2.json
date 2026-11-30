@@ -1,0 +1,11 @@
+[
+ {"name":"","js":"__liv.jump(2); __ant.camera.position.set(0,0,0); 1","wait":4000},
+ {"name":"v2_side","js":"(()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(r,1.6).addScaledVector(f,-0.05);w.y+=0.45;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.0,p.y+0.2,p.z+f.z*0.0);return 1})()","wait":900},
+ {"name":"v2_front34","js":"(()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,1.25).addScaledVector(r,0.85);w.y+=0.42;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.25,p.y+0.2,p.z+f.z*0.25);return 1})()","wait":900},
+ {"name":"v2_low","js":"(()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0.75).addScaledVector(r,0.28);w.y+=0.1;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.4,p.y+0.2,p.z+f.z*0.4);return 1})()","wait":900},
+ {"name":"v2_sand","js":"__liv.jump(1); __ant.camera.position.set(0,-0.3,0); __ant.camera.rotation.set(-0.35,0.6,0,'YXZ'); 1","wait":3500},
+ {"name":"v2_trail","js":"__liv.jump(1); __ant.camera.position.set(0,0.2,0); __ant.camera.rotation.set(-0.12,0,0,'YXZ'); 1","wait":2500},
+ {"name":"v2_tunnel","js":"__liv.at(0.57); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(-0.1,0.5,0,'YXZ')","wait":3000},
+ {"name":"","js":"__liv.jump(6); 1","wait":3500},
+ {"name":"v2_queen","js":"(()=>{const c=__ant.camera,T=__ant.THREE,q=__ant.chambers.find(x=>x.zone===6).queenPos; const w=new T.Vector3(q.x+2.6,q.y+1.1,q.z-2.6); c.position.copy(c.parent.worldToLocal(w)); c.lookAt(q.x,q.y+0.4,q.z); return 1})()","wait":1200}
+]

@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { EYE, routePoints } from './path.js';
 import { STOPS } from './stops.js';
-import { buildAntGeometry, antMaterial, instanceGeo } from './ant.js';
-import { Crowd, makeTrack } from './crowd.js';
-import { grainTextures, rng, noise3, fbm3 } from './tex.js';
+import { loadAntAssets, loadTex, antMaterial, hairMaterial, instanceGeo } from './ant.js';
+import { Crowd, makeTrack, shadowTex } from './crowd.js';
+import { rng, noise3, fbm3 } from './tex.js';
+import { buildGround, buildGrains, soilMaterial, imagePixels, sampleSoilH } from './ground.js';
 import * as PR from './props.js';
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -41,19 +42,24 @@ export default {
   stops: STOPS,
   path: routePoints, tubeRadius: 1.5, chamberRadius: 9,
   fog: '#e9d3b0', fogDensity: 0.011,
-  // engine reads particles[0] for an optional "see myself" mesh; keep one set of tiny, sparse dust specks (see NEEDS-FROM-ENGINE.md)
-  particles: [{ type: 'sphere', count: 8, size: 0.01, color: 0xfff1d6, opacity: 0.5 }],
+  particles: [],
+  exposure: 0.82,
   ownsScene: true,
   build
 };
 
 /* ============================================================================================ */
-function build(ctx) {
+async function build(ctx) {
   const T0 = performance.now();
   const { scene, rig, renderer, frameAt, mkF, wrap, arcDist, L, stops, ENV, camera } = ctx;
   const uTime = ENV.uTime, R = rng(1234), TT = [], progress = p => { TT.push(p + ':' + (performance.now() - T0).toFixed(0)); try { ctx.progress && ctx.progress(p); } catch (e) {} };
   const SUN = new THREE.Vector3(0.8, 0.34, -0.5).normalize();
-  const TM = renderer.toneMapping && renderer.toneMapping !== THREE.NoToneMapping ? 1.5 : 1;
+  const TM = ctx.toneMappingSet || (renderer.toneMapping && renderer.toneMapping !== THREE.NoToneMapping) ? 1.5 : 1;
+  // Blender-made assets (tools-ant/): ant LODs + hair + maps, tileable sand and soil sets
+  const BASE = '/assets/ant/';
+  const [A, sandA, sandN, soilA, soilN, soilPix] = await Promise.all([loadAntAssets(BASE, renderer), loadTex(BASE + 'sand_a.png', true, renderer, true), loadTex(BASE + 'sand_n.png', false, renderer, true),
+    loadTex(BASE + 'soil_a.png', true, renderer, true), loadTex(BASE + 'soil_n.png', false, renderer, true), imagePixels(BASE + 'soil_a.png')]);
+  progress(0.08);
 
   /* ---------- path samples ---------- */
   const NS = 1800, PX = new Float32Array(NS), PY = new Float32Array(NS), PZ = new Float32Array(NS), SX = new Float32Array(NS), SZ = new Float32Array(NS), TY = new Float32Array(NS);
@@ -96,10 +102,6 @@ function build(ctx) {
   sky.renderOrder = -10; sky.frustumCulled = false;
 
   /* ---------- textures ---------- */
-  const sand = grainTextures(512, { seed: 11, base: [0.74, 0.55, 0.4], count: 7500, rMin: 1.2, rMax: 5.5, normalStrength: 1.2, ao: 1.1,
-    grains: [[0.82, 0.72, 0.62], [0.78, 0.56, 0.43], [0.64, 0.46, 0.35], [0.86, 0.78, 0.7], [0.52, 0.42, 0.36], [0.74, 0.52, 0.38]] });
-  const soil = grainTextures(512, { seed: 5, base: [0.5, 0.39, 0.3], count: 9000, rMin: 0.9, rMax: 3.6, normalStrength: 2.4, lowH: 1.0, ao: 0.8, alphaH: true, hMax: 1.3,
-    grains: [[0.56, 0.45, 0.36], [0.47, 0.36, 0.28], [0.62, 0.54, 0.46], [0.42, 0.33, 0.27], [0.53, 0.41, 0.32]] });
   progress(0.25);
 
   const surface = new THREE.Group(); surface.add(sky); scene.add(surface);
@@ -147,7 +149,7 @@ function build(ctx) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform vec3 uSunDir; uniform float uSunI;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ vec3 vd = normalize(vWP - cameraPosition); float bl = pow(max(dot(vd, uSunDir), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.85, 0.45) * (0.15 + 1.4 * bl) * uSunI; }`);
+{ vec3 vd = normalize(vWP - cameraPosition); float bl = pow(max(dot(vd, uSunDir), 0.0), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.85, 0.45) * (0.06 + 0.9 * bl) * uSunI; }`);
   };
   bladeMat.customProgramCacheKey = () => 'liv-blade';
   const bladeTint = [new THREE.Color(1, 1, 1), new THREE.Color(1.08, 1.02, 0.85), new THREE.Color(0.9, 0.98, 0.9), new THREE.Color(1.15, 1.05, 0.78)];
@@ -217,14 +219,11 @@ function build(ctx) {
     c.filter = 'blur(3px)'; c.fillStyle = 'rgba(50,40,36,0.55)'; c.beginPath(); c.arc(ox, oy, HOLE * 1.35 / 200 * S, 0, 7); c.fill(); c.filter = 'none';
     var macro = new THREE.CanvasTexture(cv); macro.flipY = false; macro.colorSpace = THREE.NoColorSpace; macro.anisotropy = 4;
   }
-  const groundMat = new THREE.MeshStandardMaterial({ map: sand.map, normalMap: sand.nrm, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.93, envMap, envMapIntensity: 0.35 });
-  groundMat.onBeforeCompile = sh => {
-    sh.uniforms.uMacro = { value: macro };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMac;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvMac = ((modelMatrix * vec4(transformed, 1.0)).xz + 100.0) / 200.0;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMac; uniform sampler2D uMacro;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(uMacro, vMac).rgb * 1.6;');
-  };
-  groundMat.customProgramCacheKey = () => 'liv-ground';
+  const GI = buildGround({ THREE, groundGeo, GN: 120, GS: 200, pathDist2D, ss, HOLE, sandA, sandN, macro, envMap });
+  const groundMat = GI.mat;
   const groundMesh = new THREE.Mesh(groundGeo, groundMat); surface.add(groundMesh);
+  // real 3D sand grains around the rider (two rings, world-locked, sitting on the ground from the info texture)
+  const grains = buildGrains({ THREE, info: GI.info, envMap, R, geoNear: PR.pebbleGeo(1, 3), geoFar: PR.pebbleGeo(0, 7) }); grains.forEach(g => surface.add(g));
 
   /* ---------- dew drop with lens-like refraction, sun glint and focused caustic ---------- */
   const dewMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...THREE.UniformsLib.fog, uSun: { value: SUN }, uSunI: sunU.uSunI, uTop: skyU.uTop, uHor: skyU.uHor, uLow: skyU.uLow, uSand: { value: new THREE.Color(0xc79a74) } }, fog: true,
@@ -274,24 +273,7 @@ function build(ctx) {
   surface.add(dust(900, v => { const si = surfIdx[(R() * surfIdx.length) | 0]; v.set(PX[si] + (R() - 0.5) * 24, 0.3 + R() * R() * 9, PZ[si] + (R() - 0.5) * 24); }, 0.03, 0xfff0d0, true));
 
   /* ---------- underground: chambers (wide, flat-floored) and the tunnels between them ---------- */
-  const soilMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.BackSide, envMap, envMapIntensity: 0.12 });
-  soilMat.onBeforeCompile = sh => {   // triplanar soil: no stretched UVs on curved chamber floors; grain relief from the height in alpha
-    sh.uniforms.uSoil = { value: soil.map };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-varying vec3 vW; varying vec3 vWN;`).replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-vW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-{ vec3 bw = pow(abs(normalize(vWN)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
-  vec4 ts = texture2D(uSoil, vW.zy * 0.6) * bw.x + texture2D(uSoil, vW.xz * 0.6) * bw.y + texture2D(uSoil, vW.xy * 0.6) * bw.z;
-  diffuseColor.rgb *= ts.rgb * 1.55; soilH = ts.a; }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 pp = -vViewPosition; vec3 dpx = dFdx(pp), dpy = dFdy(pp); float hx = dFdx(soilH), hy = dFdy(soilH);
-  vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
-  normal = normalize(abs(det) * normal - 0.012 * (hx * r1 + hy * r2) * sign(det)); }`);
-  };
-  soilMat.customProgramCacheKey = () => 'liv-soil';
+  const soilMat = soilMaterial({ THREE, soilA, soilN, envMap });
   const chambers = [];
   const CH = { 3: { R: 6.2, H: 2.6, off: 0.6 }, 4: { R: 9.5, H: 3.2, off: 1.2 }, 5: { R: 9, H: 3.0, off: -1.0 }, 6: { R: 11.5, H: 4.2, off: 2.2 } };
   // vestibule under the entrance hole: a pit open to the sky
@@ -340,7 +322,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   // tunnels: lumpy elliptical tube with a flat floor, built ring by ring along the route between chambers
   const tunnels = [];
   {
-    const RX = 1.55, RT = 1.45, RB = 0.62, RAD = 22, step = Math.max(1, Math.round(0.4 / (L / NS)));
+    const RX = 1.55, RT = 1.45, RB = 0.62, RAD = 36, step = Math.max(1, Math.round(0.25 / (L / NS)));
     let cur = null;
     const flush = () => { if (cur && cur.rings.length > 2) tunnels.push(cur); cur = null; };
     for (let i = 0; i < NS; i += step) {
@@ -367,7 +349,8 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
           const ry = sa > 0 ? RT : RB; let lx = ca * RX, ly = sa * ry;
           const wx0 = cx + sx * lx + upx * ly, wy0 = cy + upy * ly, wz0 = cz + sz * lx + upz * ly;
           const nz = fbm3(wx0 * 0.6, wy0 * 0.6, wz0 * 0.6, 3), amp = sa > -0.6 ? 0.42 : 0.08;
-          const d = 1 + (nz - 0.5) * amp; lx *= d; ly *= sa > -0.6 ? d : 1;
+          const relief = (sampleSoilH(soilPix, s / 2.6, a / RAD * 3.0) - 0.45) * 0.16 + (sampleSoilH(soilPix, s / 0.9 + 0.3, a / RAD * 7.0) - 0.45) * 0.06;   // clods and crumbs
+          const d = 1 + (nz - 0.5) * amp + relief * (sa > -0.6 ? 1 : 0.25); lx *= d; ly *= sa > -0.6 ? d : 1;
           const o = (r * (RAD + 1) + a);
           pos[o * 3] = cx + sx * lx + upx * ly; pos[o * 3 + 1] = cy + upy * ly; pos[o * 3 + 2] = cz + sz * lx + upz * ly;
           uvs[o * 2] = s / 1.6; uvs[o * 2 + 1] = a / RAD * 4.2;
@@ -407,13 +390,17 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
 
   progress(0.7);
   /* ---------- ants ---------- */
-  const antHi = buildAntGeometry({ lod: 'hi', seed: 3 }), antLo = buildAntGeometry({ lod: 'lo' }), queenGeo = buildAntGeometry({ lod: 'hi', queen: true, seed: 8 });
-  { const qs = 1.25; queenGeo.scale(qs, qs, qs); ['aPivot', 'aPivot2'].forEach(k => { const a = queenGeo.attributes[k].array; for (let i = 0; i < a.length; i++) a[i] *= qs; }); }
-  const antMat = antMaterial({ envMap, uTime }); antMat.userData.U.uWalk = uTime;   // crowd legs run on the clock
-  const guideMat = antMaterial({ envMap, uTime });
-  const queenMat = antMaterial({ envMap, uTime, rimCol: 0xffc080 });
-  const pupaMat = antMaterial({ envMap, uTime, fold: 1, pale: 1, rimCol: 0xfff0d8 });
-  const antMats = [antMat, guideMat, queenMat, pupaMat];
+  // Blender-made ant: LOD0 (+ ~1100 hair strands) near the camera, LOD1, LOD2; all animated in the vertex shader
+  const mo = { envMap, uTime, sunDir: { value: SUN }, sunI: sunU.uSunI };
+  const antMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm }); antMat.userData.U.uWalk = uTime;   // crowd legs run on the clock
+  const antMatL2 = antMaterial({ ...mo, col: A.col }); antMatL2.userData.U.uWalk = uTime;
+  const hairMat = hairMaterial(mo); hairMat.userData.U.uWalk = uTime;
+  const guideMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm }), guideHair = hairMaterial(mo); guideHair.userData.U.uWalk = guideMat.userData.U.uWalk;
+  const queenMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm, vertexColors: true, rimCol: 0xffc080 });
+  const pupaMat = antMaterial({ ...mo, col: A.col, fold: 1, pale: 1, rimCol: 0xfff0d8 });
+  const antMats = [antMat, antMatL2, guideMat, queenMat, pupaMat];
+  const GEOS = { lod0: A.lod0, lod1: A.lod1, lod2: A.lod2, hair: A.hair };
+  const crowdOpts = o => Object.assign({ geos: GEOS, mat: antMat, loMat: antMatL2, hairMat }, o);
   // carried items
   const off = (x, y, z, s, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(s, s, s));
   const larvaGeo = PR.larvaGeo(), eggGeo = PR.eggGeo();
@@ -422,7 +409,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 30, off: off(0, 0.19, 0.72, 0.13), colors: pebCols };
   const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 20, off: off(0, 0.02, 0.76, 0.5, Math.PI / 2) };
   const carryHusk = { geo: huskGeo, mat: huskMat, max: 30, off: off(0, 0.18, 0.7, 1.0, Math.PI / 2, 0.6) };
-  const trail = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 10, maxLo: 100, hiDist: 7, farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk] });
+  const trail = new Crowd(crowdOpts({ max: [3, 30, 120], dist: [3.0, 13], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN }));
   scene.add(trail.group);
   // one closed track = the whole route, in lanes; lanes are wider on the surface than in tunnels
   const lanes = [[-1, 2.7], [1, 2.7], [-1, 1.75], [1, 1.75]].map(([lane, sw]) => { const pts = []; for (let i = 0; i < NS; i += 2) { const surfK = ss(-1.6, -0.2, PY[i]); const inCh = chambers.some(ch => ch.zone > 0 && inside(ch, PX[i], PY[i], PZ[i], 0.8)); const w = lerp(inCh ? 1.7 : 0.82, sw, surfK);
@@ -438,22 +425,24 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   const trailUpdate = trail.update.bind(trail);
   trail.update = (dt, cam) => { for (let i = 0; i < trail.items.length; i++) { const it = trail.items[i]; if (it.carryBase >= 0) it.carry = ZONE_CARRY[zoneOf(it.s)]; } trailUpdate(dt, cam); };
   // patrollers and nest workers on the disc around the mound
-  const disc = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 4, maxLo: 30, hiDist: 5, farDist: 70, carry: [carryPeb] });
+  const disc = new Crowd(crowdOpts({ max: [4, 16, 24], farDist: 70, carry: [carryPeb], sun: SUN }));
   for (let k = 0; k < 5; k++) { const rr = 5.5 + k * 2.2, pts = []; for (let a = 0; a <= 64; a++) { const t = a / 64 * 6.283, w = rr + Math.sin(t * 3 + k) * 1.2, x = Math.cos(t) * w, z = Math.sin(t) * w; pts.push([x, groundBase(x, z) + 0.01, z]); }
     const tr = makeTrack(pts); for (let j = 0; j < 4; j++) disc.walker(tr, R() * tr.len, (R() < 0.5 ? 1 : -1) * (0.3 + R() * 0.3), { carry: R() < 0.4 ? 0 : -1 }); }
   surface.add(disc.group);
   const crowds = [trail, disc];
 
   // the guide: Ruby walks a few metres ahead on the route and turns to face you at each stop
-  const guide = new THREE.InstancedMesh(instanceGeo(antHi, 1), guideMat, 1); guide.frustumCulled = false; scene.add(guide);
-  guide.geometry.attributes.aAnim.array.set([1, 0, 2.6]);
-  guide.scale.setScalar(1);
+  const guide = new THREE.InstancedMesh(instanceGeo(A.lod0, 1), guideMat, 1); guide.frustumCulled = false; scene.add(guide);
+  guide.geometry.attributes.aAnim.array.set([1, 0, 2.6, 0]);
+  const guideH = new THREE.InstancedMesh(instanceGeo(A.hair, 1, guide.geometry.attributes.aAnim), guideHair, 1); guideH.instanceMatrix = guide.instanceMatrix; guideH.frustumCulled = false; scene.add(guideH);
+  const guideSh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTex(), color: 0, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  guideSh.matrixAutoUpdate = true; scene.add(guideSh);
 
   progress(0.8);
   /* ---------- chamber sets ---------- */
   const chamberOf = k => chambers.find(c => c.zone === k);
   const stopP = k => { const i = idxU(stops[k].u); return { x: PX[i], y: PY[i], z: PZ[i], sx: SX[i], sz: SZ[i], tx: SZ[i], tz: -SX[i] }; };
-  function statics(k, list, o = {}) { const cr = new Crowd({ hiGeo: o.geo || antHi, loGeo: o.lo === undefined ? antLo : o.lo, mat: o.mat || antMat, maxHi: list.length, maxLo: list.length, hiDist: o.hiDist || 7, farDist: 45 });
+  function statics(k, list, o = {}) { const n = list.length; const cr = new Crowd(o.geos ? { geos: o.geos, mat: o.mat, max: [0, n, 0], farDist: 45, shadow: 0.3 } : crowdOpts({ max: [Math.min(n, 6), n, n], farDist: 45 }));
     list.forEach(a => cr.still(a.p, a.yaw, a)); zoneGroups[k].add(cr.group); crowds.push(cr); cr.zone = k; return cr; }
   const place = (ch, x, z, lift = 0) => new THREE.Vector3(x, floorAt(ch, x, z) + lift, z);
   const ptsAround = (ch, n, rMin, rMax, avoid) => { const out = []; let guard = 0; while (out.length < n && guard++ < n * 40) { const a = R() * 6.283, r = rMin + R() * (rMax - rMin), x = ch.c.x + Math.cos(a) * r, z = ch.c.z + Math.sin(a) * r; if (avoid && avoid(x, z)) continue; out.push([x, z]); } return out; };
@@ -464,7 +453,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   { const ch = chamberOf(3), sp = stopP(3), list = [];
     ptsAround(ch, 6, ch.R * 0.75, ch.R * 0.9, offPath(3, 2.2)).forEach(([x, z]) => list.push({ p: place(ch, x, z), yaw: Math.atan2(x - ch.c.x, z - ch.c.z), pitch: -0.25, gait: 6, ant: 3 }));
     const mx = sp.x + sp.sx * 2.6 + sp.tx * 2.5, mz = sp.z + sp.sz * 2.6 + sp.tz * 2.5;
-    list.push({ p: place(ch, mx, mz), yaw: Math.atan2(sp.tx, sp.tz) + Math.PI * 0.5, ant: 3.6 }, { p: place(ch, mx + sp.tx * 1.25 + sp.sx * 0.1, mz + sp.tz * 1.25 + sp.sz * 0.1), yaw: Math.atan2(sp.tx, sp.tz) + Math.PI * 1.5 + 0.9, ant: 4.1 });
+    list.push({ p: place(ch, mx, mz), yaw: Math.atan2(sp.tx, sp.tz) + Math.PI * 0.5, ant: 3.6, mode: 1 }, { p: place(ch, mx + sp.tx * 1.25 + sp.sx * 0.1, mz + sp.tz * 1.25 + sp.sz * 0.1), yaw: Math.atan2(sp.tx, sp.tz) + Math.PI * 1.5 + 0.9, ant: 4.1, mode: 1 });
     statics(3, list);
     const n = 70, im = new THREE.InstancedMesh(PR.pebbleGeo(1, 6), pebMat, n); let q = 0;
     for (let i = 0; i < n; i++) { const a = R() * 6.283, r = ch.R * (0.65 + R() * 0.3), x = ch.c.x + Math.cos(a) * r, z = ch.c.z + Math.sin(a) * r; if (pathDist2Dk(x, z, 3)[0] < 2) continue; const sz = 0.15 + R() * 0.35;
@@ -493,7 +482,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     const larvae = []; [[3.6, -3.4, 9], [-3.8, 2.8, 8], [4.6, 4.4, 6]].forEach(([la, al, n]) => { const [cx, cz] = P(la, al); for (let i = 0; i < n; i++) { const a = R() * 6.283, rr = R() * 1.5, x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr; larvae.push({ p: place(ch, x, z, 0), s: 0.55 + R() * 0.7, yaw: R() * 6.28 }); } });
     const lm = new THREE.InstancedMesh(larvaGeo, larvaMat, larvae.length); larvae.forEach((l, i) => { _q.setFromEuler(_e.set(0, l.yaw, (R() - 0.5) * 0.5)); _m.compose(l.p, _q, _s.setScalar(l.s)); lm.setMatrixAt(i, _m); }); zoneGroups[5].add(lm);
     const pupae = []; for (let i = 0; i < 12; i++) { const [x, z] = P(-4.4 + (i % 2) * 0.7, 3.8 + Math.floor(i / 2) * -0.75 - 4.4); pupae.push({ p: place(ch, x, z, 0.08), yaw: Math.atan2(sp.sx, sp.sz) + (R() - 0.5) * 0.4, roll: Math.PI / 2 * (R() < 0.5 ? 1 : -1) * 0.9, ant: 0, scale: 0.9 }); }
-    statics(5, pupae, { mat: pupaMat, geo: antLo, lo: null, hiDist: 999 });
+    statics(5, pupae, { mat: pupaMat, geos: { lod1: A.lod1 } });
     const nurses = []; [...eggPiles, P(3.6, -3.4), P(-3.8, 2.8), P(4.6, 4.4), P(-4.4, 0)].forEach(([x, z], j) => { for (let i = 0; i < 2; i++) { const a = R() * 6.283, rr = 1.6 + R() * 0.6, nx = x + Math.cos(a) * rr, nz = z + Math.sin(a) * rr; if (pathDist2Dk(nx, nz, 5)[0] < 1.4) continue; nurses.push({ p: place(ch, nx, nz), yaw: Math.atan2(x - nx, z - nz), pitch: -0.2, ant: 2.5 + R() * 2 }); } });
     statics(5, nurses); }
 
@@ -501,10 +490,10 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   let queenGlow;
   { const ch = chamberOf(6), sp = stopP(6); const qx = sp.x + sp.sx * 5.0 + sp.tx * 2.0, qz = sp.z + sp.sz * 5.0 + sp.tz * 2.0;
     const qyaw = Math.atan2(-sp.sx, -sp.sz) + 0.7;   // she faces partly toward the passing rider
-    const queen = new THREE.InstancedMesh(instanceGeo(queenGeo, 1), queenMat, 1); queen.frustumCulled = false;
-    _m.compose(place(ch, qx, qz), _q.setFromEuler(_e.set(0, qyaw, 0)), _s.setScalar(1)); queen.setMatrixAt(0, _m);
-    queen.geometry.attributes.aAnim.array.set([0, 0.5, 1.1]); zoneGroups[6].add(queen);
-    const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 1.75 + R() * 0.3 + (Math.abs(Math.cos(a - qyaw)) * 1.15), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.3, pitch: -0.22, ant: 4 + R() * 3 }); }
+    const queen = new THREE.InstancedMesh(instanceGeo(A.queen, 1), queenMat, 1); queen.frustumCulled = false;
+    _m.compose(place(ch, qx, qz), _q.setFromEuler(_e.set(0, qyaw, 0)), _s.setScalar(1.45)); queen.setMatrixAt(0, _m);
+    queen.geometry.attributes.aAnim.array.set([0, 0.5, 1.1, 0]); zoneGroups[6].add(queen);
+    const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 1.75 + R() * 0.3 + (Math.abs(Math.cos(a - qyaw)) * 1.15), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.3, pitch: -0.22, ant: 4 + R() * 3, mode: i % 3 ? 1 : 0 }); }
     statics(6, att);
     const eggs = []; const ex = qx - Math.sin(qyaw) * 4.2, ez = qz - Math.cos(qyaw) * 4.2;
     for (let i = 0; i < 120; i++) { const a = R() * 6.283, rr = Math.sqrt(R()) * 0.9, x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr; eggs.push([x, floorAt(ch, x, z) + 0.08 + (1 - rr / 0.9) * 0.3 * R(), z]); }
@@ -543,7 +532,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
       lantern.intensity = 5.5 * k * TM;
       fogC.copy(FOG_S).lerp(FOG_U, k); scene.fog.color.copy(fogC); if (scene.background && scene.background.isColor) scene.background.copy(fogC);
       scene.fog.density = lerp(0.011, 0.055, k); ENV.uFog.value.copy(fogC); ENV.uFogD.value = scene.fog.density;
-      for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(1.0, 0.1, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.35, k); }
+      for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(0.7, 0.1, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.35, k); }
       queenMat.userData.U.uRim.value = lerp(0.6, 1.4, k);
       trail.far2 = lerp(70, 30, ss(0, 0.35, k)) ** 2;
     }
@@ -559,10 +548,12 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     guideMat.userData.U.uWalk.value = gWalk;
     gR.crossVectors(UPY, gFwd).normalize(); gU.crossVectors(gFwd, gR).normalize();
     gM.makeBasis(gR, gU, gFwd); gM.setPosition(gPos); guide.setMatrixAt(0, gM); guide.instanceMatrix.needsUpdate = true;
+    if (gPos.y > -1.0) { guideSh.position.set(gPos.x - SUN.x * 0.45, gPos.y + 0.012, gPos.z - SUN.z * 0.45); guideSh.rotation.y = Math.atan2(-SUN.x, -SUN.z); guideSh.scale.set(0.85, 1, 2.6); }
+    else { guideSh.position.set(gPos.x, gPos.y + 0.012, gPos.z); guideSh.rotation.y = Math.atan2(gFwd.x, gFwd.z); guideSh.scale.set(0.95, 1, 1.75); }
   }
   progress(1);
   const ms = performance.now() - T0;
-  console.info('[ant] built in', ms.toFixed(0), 'ms; hi ant tris', antHi.index.count / 3, 'lo', antLo.index.count / 3, 'queen', queenGeo.index.count / 3);
-  window.__ant = { TT, buildMs: ms, chambers, tunnels: tunnels.length, update, guide, trail, camera, scene, renderer, THREE };
+  console.info('[ant] built in', ms.toFixed(0), 'ms; ant tris LOD0', A.lod0.index.count / 3, 'hair', A.hair.index.count / 3, 'LOD1', A.lod1.index.count / 3, 'LOD2', A.lod2.index.count / 3);
+  window.__ant = { TT, buildMs: ms, chambers, tunnels: tunnels.length, update, guide, trail, crowds, camera, scene, renderer, THREE, A };
   return { update, cullables };
 }

@@ -1,0 +1,7 @@
+[
+ {"name":"v1","js":"__liv.at(0.455); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0.2,0,0,'YXZ')","wait":1800},
+ {"name":"v2","js":"__liv.at(0.462)","wait":1800},
+ {"name":"v3","js":"__liv.at(0.47); __ant.camera.rotation.set(0,0,0,'YXZ')","wait":1800},
+ {"name":"v4","js":"__liv.at(0.995)","wait":1800},
+ {"name":"","js":"__liv.jump(0)","wait":1800},{"name":"","js":"__liv.jump(1)","wait":1500},{"name":"","js":"__liv.jump(2)","wait":1500},{"name":"","js":"__liv.jump(3)","wait":1500},{"name":"","js":"__liv.jump(4)","wait":1500},{"name":"","js":"__liv.jump(5)","wait":1500},{"name":"","js":"__liv.jump(6)","wait":1500}
+]

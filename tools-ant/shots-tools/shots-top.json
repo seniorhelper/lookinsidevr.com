@@ -1,0 +1,4 @@
+[
+ {"name":"","js":"__liv.jump(2); __ant.camera.position.set(0,0,0); 1","wait":3500},
+ {"name":"a_top","js":"(()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m);const w=p.clone();w.y+=1.5;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x,p.y,p.z+0.001);return 1})()","wait":700}
+]
