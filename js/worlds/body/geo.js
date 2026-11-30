@@ -119,7 +119,9 @@ export function rbcGeo(THREE, size, steps, segs) {
   const pts = [];
   for (let i = 0; i <= steps; i++) { const r = Math.sin(i / steps * Math.PI / 2); pts.push(new THREE.Vector2(Math.max(0.0001, r * size), hh(r) * size)); }
   for (let i = steps - 1; i >= 0; i--) { const r = Math.sin(i / steps * Math.PI / 2); pts.push(new THREE.Vector2(Math.max(0.0001, r * size), -hh(r) * size)); }
-  return new THREE.LatheGeometry(pts, segs);
+  const g = new THREE.LatheGeometry(pts, segs), nn = g.attributes.normal, row = pts.length;
+  for (let i = 0; i <= segs; i++) { const a = i * row, b = a + row - 1; nn.setXYZ(a, 0, Math.sign(nn.getY(a + 1)) || 1, 0); nn.setXYZ(b, 0, Math.sign(nn.getY(b - 1)) || -1, 0); }   // flat poles: no pinch in the dimple
+  return g;
 }
 
 /* hourglass strut (bone trabecula), unit length along +Y from 0..1, radius 1 at ends */

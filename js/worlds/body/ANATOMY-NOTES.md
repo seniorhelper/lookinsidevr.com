@@ -38,3 +38,30 @@ Research notes behind the v2 body upgrade. Each point says what it means for the
 - One fork at the abdominal aorta stands in for three levels of branches (celiac/SMA, renal, iliac).
 - The ride crosses the heart's chambers in about 100 m. Distances are set for comfort, not scale.
 - The anatomy chart's route lines follow the drawn vessels by segment fraction, not true 3D projection.
+
+## v3: what it really looks like (colour and surface)
+What changed in the v3 look, and why. Reference: endoscopic video inside beating hearts ([U. Minnesota Visible Heart Lab atlas](https://www.vhlab.umn.edu/atlas/)) and the sources above.
+- **Inside a ventricle** the wall is not a red tube. It is a pale pink-tan sponge of rounded muscle bundles (trabeculae carneae) with deep dark pits between them, all under a thin, wet, glistening skin (endocardium). Build: baked `heart` texture (woven bundles, fibre grain, dark pits, cavity map so pits do not shine), deeper ridges in the wall mesh, and about 40 free muscle bridges that lift off the wall.
+- **Papillary muscles** are thick columns that rise from the wall and end in two or three heads. **Chordae tendineae** leave the heads as white glistening cords and split into finer strands before they reach the leaflet. Build: lumpy columns with buttress roots and heads, pale fibrous caps, cords that branch.
+- **Valve leaflets** are thin, pale cream sheets of collagen. They are a little see-through in the middle and thicker and whiter along the free edge, where the chordae attach. Build: baked `leaflet` texture (alpha = thickness), a soft light on the far side of each valve so the thin part glows, a white edge band. Leaflets ease shut and open with the beat and never slam.
+- **Vessel lining** is pale, pink and wet, with long spindle-shaped endothelial cells lined up along the flow. It is not bright red: the red comes from the blood. Build: baked `lining` texture, low roughness in patches only.
+- **Capillary wall** is one layer of very thin cells: you can see the fine outline where two cells meet and the bulge of each nucleus, and the tissue outside glows through. Red cells go through one at a time and stretch where the vessel pinches in. Build: baked `cap` texture, a soft glow through thin parts, gentle pinches every few metres, cup-shaped cells that lengthen as they squeeze.
+- **Blood flow** surges with each heartbeat in arteries and the heart, and is steady in capillaries and veins. Build: the cells' speed rises and falls on the same 0.857 s clock as the heartbeat sound, in arteries and heart chambers only.
+- Honest licence: real blood is opaque, real trabeculae are far bigger than a blood cell, and the colours follow clear-fluid endoscopy, not what a red cell would "see".
+
+## v3: mission targets and quizzes (where each fact comes from)
+Every quiz asks about a fact shown at that same stop (stops.js), and every target fact is a stop fact or a line from the sections above.
+| Item | Fact used | Source |
+|---|---|---|
+| Quiz, bone marrow / target "Bone marrow" | Red cells are made in red bone marrow | stop 1 facts (v1, checked) |
+| Quiz, right heart | Chordae tendineae stop the valve flaps flipping back | "Ventricles" above (Kenhub, VH Lab) |
+| Quiz, lungs / target "Lung air sac" | Oxygen in, carbon dioxide out, through very thin walls | stop 3 facts |
+| Quiz, left heart / target "Mitral valve" | Mitral valve has two flaps, the others three | "Valves" above |
+| Targets "Tricuspid", "Pulmonary", "Aortic" valve | Three flaps or cusps each; the aorta is the largest artery | "Valves" above; stop 4 facts |
+| Quiz, brain / target "Brain neuron" | About 86 billion neurons | stop 5 facts |
+| Quiz, arm | Pulse is felt at the radial artery in the wrist | stop 6 facts |
+| Quiz, liver / target "Liver cells" | The liver can regenerate | stop 7 facts |
+| Quiz, kidney / target "Kidney filter" | About 180 litres filtered a day; about a million nephrons per kidney | stop 8 facts |
+| Quiz, capillaries / target "Fingertip capillary loop" | Single file; hairpin loops under the fingerprint ridges | stop 9 and stop 6 facts; "Capillaries" above |
+| Quiz, vein valves | Pocket valves open toward the heart | "Valves" above (PMC3578722) |
+| Target "White blood cell" | White cells are part of the immune system and help fight infection | [MedlinePlus, Blood](https://medlineplus.gov/blood.html); "Blood" above |
