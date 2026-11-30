@@ -110,33 +110,34 @@ def wall():
     dm = np.minimum(t, 1 - t) * thick                      # distance to the nearest contact (tile units)
     # dense core: columnar cooling joints (vertical, a little wavy), blocky cross joints
     cols = (14 + lr[li, 0] * 18) / np.sqrt(thick / 0.08)
-    ju = xx * cols + lr[li, 1] * 7 + (fbm(10, 2, 111) - 0.5) * 1.6 + 0.35 * np.sin(v * 40 + lr[li, 2] * 6)
+    ju = xx * cols + lr[li, 1] * 7 + (fbm(7, 3, 111) - 0.5) * 0.9
     jf = np.abs(ju - np.round(ju)); colid = np.floor(ju + 0.5)
     hj = np.abs(((t * (1 + np.floor(lr[li, 3] * 3)) + (np.sin(colid * 12.9898 + li) * 43758.5453) % 1) % 1) - 0.5)
-    joint = np.minimum(np.clip(jf / 0.1, 0, 1), np.clip((0.5 - hj) / 0.035, 0, 1))
+    hk = ((np.sin(colid * 91.7 + li * 5.3) * 43758.5453) % 1) > 0.55
+    joint = np.minimum(np.clip(jf / 0.07, 0, 1) ** 0.6, np.where(hk, np.clip((0.5 - hj) / 0.03, 0, 1), 1.0))
     colh = 0.5 + 0.5 * np.sin(colid * 78.233 + li * 3.1)   # each column stands in or out a little
     core = np.clip((t - 0.1) / 0.08, 0, 1) * np.clip((0.86 - t) / 0.08, 0, 1) * np.clip(thick / 0.05, 0.5, 1)
     # rubble (a'a clinker) at the top and base of each flow
     rub = fbm(40, 3, 121); rub2 = fbm(90, 2, 122)
     clink = np.clip(1.3 - 2.2 * np.abs(rub - 0.5) * 2, 0, 1) * 0.55 + 0.45 * rub2
-    h = (1 - core) * (0.3 + 0.28 * clink) + core * (0.62 + 0.14 * colh + 0.05 * (fbm(24, 2, 131) - 0.5)) * (0.55 + 0.45 * joint)
+    h = (1 - core) * (0.3 + 0.28 * clink) + core * (0.62 + 0.14 * colh + 0.05 * (fbm(24, 2, 131) - 0.5)) * (0.72 + 0.28 * joint)
     h += 0.12 * (fbm(5, 3, 141) - 0.5)
     h -= 0.2 * np.exp(-(dm / 0.006) ** 2)                 # recessed baked soil at every contact
     h = np.clip(h, 0, 1)
-    hb = blur(h, 1); nx, ny, _ = normal_from(hb, 14.0)
-    ao = np.clip(0.55 + (h - blur(h, 10)) * 2.2 + (h - blur(h, 3)) * 1.2, 0.12, 1)
+    hb = blur(h, 1); nx, ny, _ = normal_from(hb, 9.0)
+    ao = np.clip(0.7 + (h - blur(h, 10)) * 1.8 + (h - blur(h, 3)) * 1.0, 0.25, 1)
     # albedo (sRGB-encoded values): grey-black dense basalt, rusty clinker, brick-red baked contacts, pale ash dust on rubble
     tone = 0.75 + 0.5 * lr[li, 2]
     g = (0.17 + 0.07 * fbm(30, 3, 151)) * tone
     coreC = np.stack([g * 1.02, g * 0.98, g * 0.97], -1)
     ox = np.clip(lr[li, 0] * 1.3 - 0.45, 0, 0.7)[..., None]
-    rubC = (1 - ox) * np.stack([0.2 + 0.1 * clink, 0.17 + 0.08 * clink, 0.15 + 0.07 * clink], -1) + ox * np.stack([0.27 + 0.12 * clink, 0.15 + 0.06 * clink, 0.1 + 0.04 * clink], -1)
+    rubC = (1 - ox) * np.stack([0.2 + 0.1 * clink, 0.17 + 0.08 * clink, 0.15 + 0.07 * clink], -1) + ox * np.stack([0.23 + 0.1 * clink, 0.16 + 0.06 * clink, 0.12 + 0.04 * clink], -1)
     col = coreC * core[..., None] + rubC * (1 - core[..., None])
-    bake = np.exp(-(dm / 0.006) ** 2)[..., None] * (0.15 + 0.6 * (lr[li, 1] > 0.6))[..., None] * np.clip(fbm(6, 2, 181) * 2.4 - 0.6, 0, 1)[..., None]
-    col = col * (1 - bake) + bake * np.stack([0.33 + 0.08 * rub, 0.15 + 0.03 * rub, 0.09 + 0 * rub], -1)
+    bake = np.exp(-(dm / 0.006) ** 2)[..., None] * (0.1 + 0.4 * (lr[li, 1] > 0.6))[..., None] * np.clip(fbm(6, 2, 181) * 2.4 - 0.6, 0, 1)[..., None]
+    col = col * (1 - bake) + bake * np.stack([0.25 + 0.06 * rub, 0.18 + 0.03 * rub, 0.15 + 0 * rub], -1)
     stain = (np.clip(pnoise(9, 163) * 2 - 1.2, 0, 1) * (0.4 + 0.6 * fbm(60, 2, 164)))[..., None]
     col = col * (1 - 0.45 * stain) + 0.45 * stain * np.array([0.5, 0.46, 0.36])
-    col *= (0.55 + 0.45 * ao)[..., None] * (0.8 + 0.4 * joint * core + 0.4 * (1 - core))[..., None]
+    col *= (0.6 + 0.4 * ao)[..., None] * (0.82 + 0.18 * fbm(3, 3, 191))[..., None] / 0.9
     rough = np.clip(0.9 - 0.32 * core * joint * (0.5 + 0.5 * fbm(16, 2, 171)) + 0.08 * (1 - core), 0.4, 1)
     crack = core * (1 - joint) + (1 - core) * np.clip(1 - clink * 2.2, 0, 1) * 0.6
     save('wall_a.png', col[..., 0], col[..., 1], col[..., 2])

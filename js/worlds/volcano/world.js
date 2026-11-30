@@ -3,7 +3,7 @@
 // -> crater at night (lava fountain, ash plume, stars) -> lava tube (river, lava stalactites) -> sea-cliff ocean entry
 // (basalt columns) -> hot mantle fissure (olivine) -> back to the chamber.
 import * as THREE from 'three';
-import { buildPath, PATH_TAG, terrainH, riverDist, RIVERS, sstep, clamp, fbm3, vnoise2, CH, SHAFT, POND, SEA, RF, RR, RC, TERRACE_Y, TUBE_A } from './path.js';
+import { buildPath, PATH_TAG, terrainH, craterH, riverDist, RIVERS, sstep, clamp, fbm3, vnoise2, CH, SHAFT, POND, SEA, RF, RR, RC, TERRACE_Y, TUBE_A } from './path.js';
 import { rockSet, obsidianNormal, puffTex, glowTex, steamAtlas, hazeTex, loadTex } from './tex.js';
 import { buildAvatar } from './avatar.js';
 import { U, LAVA_TEX, rockMat, ensureRockAttrs, lavaMat, spriteMat, moteMat, fountainMat, dripMat, skyMat, starMat, seaMat, shimmerMat } from './mats.js';
@@ -126,8 +126,11 @@ async function build(ctx) {
   const hemi = new THREE.HemisphereLight(0x8094c4, 0x2a120a, 0); scene.add(hemi);
   const L1 = new THREE.PointLight(0xff6a20, 0, 45, 2), L2 = new THREE.PointLight(0xff7a2a, 0, 140, 2); scene.add(L1, L2);
 
-  const mRock = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.55, crust: 0xb08a10, crust2: 0xb8a038, fringe: 0x6a2e0c, glow: 0xff4008, glowI: 1.4, wetR: 0.34, ns: 0.95, ash: 0.1 });
-  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x2e2a27, crust2: 0x45413c, fringe: 0x3a2c22, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1, ash: 0.1 });
+  const mRock = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.55, crust: 0xb08a10, crust2: 0xb8a038, fringe: 0x6a2e0c, glow: 0xd02a04, glowI: 0.75, wetR: 0.34, ns: 0.95, ash: 0.1 });
+  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x2e2a27, crust2: 0x45413c, fringe: 0x3a2c22, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1, ash: 0.1, rMin: 0.82 });
+  // stacked lava flows (baked wall set): crater walls and the magma chamber
+  const mWall = rockMat({ map: wlA, normalMap: wlN, orm: wlO, wall: true, env: 0.35, glow: 0xff4a0a, glowI: 2.2, wetR: 0.3, ns: 1.3, ash: 0.7, rMin: 0.8 }); mWall.color.multiplyScalar(1.7);
+  const mChWall = rockMat({ map: wlA, normalMap: wlN, orm: wlO, wall: true, env: 0.5, glow: 0xff4008, glowI: 0.7, wetR: 0.3, ns: 1.3, ash: 0, rMin: 0.55 }); mChWall.color.multiplyScalar(1.6);
   const mObs = rockMat({ color: 0x08080a, normalMap: obsN, roughness: 0.06, env: 1.8, ns: 0.5, flat: true });
   const mSulf = rockMat({ color: 0xe9c41c, roughness: 0.38, env: 0.4, flat: true });
   const mOliv = rockMat({ color: 0x5c9c2c, roughness: 0.1, env: 1.3, flat: true });
@@ -156,6 +159,12 @@ async function build(ctx) {
   // crater pond + fountain
   for (let r = 0; r < POND.r; r += 3.5) for (let a = 0; a < 6.28; a += 6.28 / Math.max(1, Math.round(r * 1.6))) emit(Math.cos(a) * r, POND.y + 0.4, Math.sin(a) * r, 2.6, 8);
   for (let y = 2; y < 18; y += 4) emit(0, y, 0, 3.5, 9);
+  // wall vent: lava breaks out of the crater wall ahead of stop 3, cascades down the talus and runs across the floor into the lake
+  const wallFlow = [];
+  { const p3 = at(stopS[3]), t3 = tan(stopS[3]).setY(0).normalize(), s3 = new THREE.Vector3().crossVectors(t3, Y).normalize();
+    let a0 = Math.atan2(p3.z + t3.z * 26 - s3.z * 15, p3.x + t3.x * 26 - s3.x * 15);
+    for (let r = RF + (RR - RF) * 0.36; r > POND.r - 1; r -= 1.2) { const a = a0 + 0.05 * Math.sin(r * 0.33) + 0.0035 * (RF - r), x = Math.cos(a) * r, z = Math.sin(a) * r; wallFlow.push([x, Math.max(terrainH(x, z), POND.y) + 0.22, z]); }
+    wallFlow.forEach((q, i) => { if (i % 2 === 0) emit(q[0], q[1] + 0.4, q[2], 2.6, 6); }); }
   // exterior rivers
   RIVERS.forEach(rv => rv.pts.forEach((q, i) => { if (i % 1 === 0) emit(q[0], terrainH(q[0], q[1]) + 0.5, q[1], 2.2, 7); }));
   // tube river (beside the rider, low)
@@ -180,7 +189,7 @@ async function build(ctx) {
   /* ---------- SET 1: magma chamber ---------- */
   const gCh = group(L - 20, S.shaftIn + 15);
   { const entryP = at(L - 6), d = new THREE.Vector3(entryP.x - CH.x, entryP.y - CH.y, entryP.z - CH.z).normalize();
-    const g = buildChamber(d); bakeLight(g, F, (x, y, z, nx, ny, nz, Lb, o) => { const h = Math.max(0, y - CH.lake), k = 2.4 * Math.exp(-h / 16) * (0.3 + 0.7 * Math.max(0, -ny)); Lb[o] += k; Lb[o + 1] += k * 0.3; Lb[o + 2] += k * 0.06; }); const m = new THREE.Mesh(g, mRock); m.frustumCulled = false; gCh.add(m);
+    const g = buildChamber(d); bakeLight(g, F, (x, y, z, nx, ny, nz, Lb, o) => { const h = Math.max(0, y - CH.lake), k = 2.4 * Math.exp(-h / 16) * (0.3 + 0.7 * Math.max(0, -ny)); Lb[o] += k; Lb[o + 1] += k * 0.3; Lb[o + 2] += k * 0.06; }); const m = new THREE.Mesh(g, mChWall); m.frustumCulled = false; gCh.add(m);
     const lake = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 110, 110).rotateX(-Math.PI / 2), lavaMat({ lake: true, c: [0, CH.lake, 0], r: 50, scale: 0.3, flow: [0.035, 0.018], hot: 0.27, key: [-22, CH.lake + 5, -11], keyC: [3.2, 1.0, 0.24], amb: [0.7, 0.24, 0.08], refl: [0.3, 0.1, 0.035] }));
     lake.position.y = CH.lake; lake.frustumCulled = false; gCh.add(lake);
     { const p = at(stopS[0]), d = Math.hypot(p.x, p.z) || 1, k = Math.max(0, d - 14) / d; anchor(gCh, p.x * k, CH.lake + 0.6, p.z * k, 'lake', { radius: 5, range: 45 });
@@ -247,26 +256,42 @@ async function build(ctx) {
   for (let s = S.tubeOut - 4; s <= S.caveIn + 8; s += 2) { const p = at(s); exterior.push(p.x, p.y, p.z); }
   const ventP = at(S.vent);
   const carve = (x, y, z) => {
-    let yy = y;
-    for (let i = 0; i < exterior.length; i += 3) { const dx = x - exterior[i], dz = z - exterior[i + 2]; const d2 = dx * dx + dz * dz; if (d2 < 100) { const d = Math.sqrt(d2), lim = exterior[i + 1] - 2.3 + sstep(4.5, 10, d) * 40; if (yy > lim) yy = lim; } }
+    let yy = y, fill = -1e9; const r0 = Math.hypot(x, z);
+    for (let i = 0; i < exterior.length; i += 3) { const dx = x - exterior[i], dz = z - exterior[i + 2]; const d2 = dx * dx + dz * dz; if (d2 < 625) { const d = Math.sqrt(d2); if (d < 10) { const lim = exterior[i + 1] - 2.3 + sstep(4.5, 10, d) * 40; if (yy > lim) yy = lim; } const fl = exterior[i + 1] - 2.3 - Math.max(0, d - 2.2) * 0.85 - sstep(2.2, 5, d) * 1.1 * vnoise2(x / 1.9, z / 1.9); if (fl > fill) fill = fl; } }
+    if (r0 > RF - 6 && r0 < RR + 1 && fill > yy) yy = fill;      // a rubble ledge carries the ride up the crater wall
     const dv = Math.hypot(x - ventP.x, z - ventP.z); if (dv < 9) yy = Math.min(yy, ventP.y - 3.5 + dv * 0.35);
     const r = Math.hypot(x, z); if (r < POND.r + 1.5) yy = Math.min(yy, POND.y - 1.4 + sstep(POND.r - 3, POND.r + 1.5, r) * 1.2);
     return yy;
   };
   const tfx = (x, y, z, o) => { const [d] = riverDist(x, z), r = Math.hypot(x, z), n = vnoise2(x / 23, z / 23);
-    o[0] = (r < RF ? 0.05 : 0.35 + 0.6 * n) * sstep(1, 16, d) * (r < RF ? 1 : 1);
+    o[0] = (r < RR + 1 ? 0.04 : 0.35 + 0.6 * n) * sstep(1, 16, d);
     o[1] = 0.03 + 0.25 * (1 - sstep(0, 8, d)); o[2] = Math.max(1 - sstep(-1, 7, d), (1 - sstep(POND.r, POND.r + 7, r)) * 0.9, 0.04 * (1 - sstep(0, RF, r))); };
-  { const tg = buildTerrain(carve, tfx); bakeLight(tg, F, (x, y, z, nx, ny, nz, Lb, o) => { const dx = -x, dy = 8 - y, dz = -z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) + 1e-3, k = 1.1 * 900 / (d2 + 900) * (0.25 + 0.75 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d)); Lb[o] += k; Lb[o + 1] += k * 0.34; Lb[o + 2] += k * 0.08; }); const m = new THREE.Mesh(tg, mTerrain); m.frustumCulled = false; gOut.add(m);
+  { const radii = [], NA = 256; for (let i = 0; i < 14; i++) radii.push(0.5 + (RF - 1.5) * i / 14); for (let i = 0; i <= 85; i++) radii.push(RF - 1 + (RR + 2 - RF) * i / 85); for (let i = 1; i <= 58; i++) radii.push(RR + 1 + (330 - RR - 1) * Math.pow(i / 58, 1.6));
+    const planar = (x, y, z, r, a, o) => { o[0] = x / 8; o[1] = z / 8; };
+    const parts = buildTerrain(carve, tfx, radii, NA, [{ i0: 0, i1: 14, uv: planar }, { i0: 14, i1: 99, uv: (x, y, z, r, a, o) => { o[0] = a * 13; o[1] = (y + (r - RF) * 0.3) / 24; } }, { i0: 99, i1: radii.length - 1, uv: planar }]);
+    // incandescent bounce from the lava lake and fountain: strongest on faces that look down at the crater floor
+    const bounce = (x, y, z, nx, ny, nz, Lb, o) => { if (x * x + z * z > (RR + 3) * (RR + 3)) return; const dx = -x, dy = 5 - y, dz = -z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2) + 1e-3, k = 4.5 * 900 / (d2 + 900) * (0.05 + 0.95 * Math.max(0, (dx * nx + dy * ny + dz * nz) / d)); Lb[o] += k; Lb[o + 1] += k * 0.3; Lb[o + 2] += k * 0.06; };
+    parts.forEach((tg, i) => { bakeLight(tg, F, bounce); const m = new THREE.Mesh(tg, i === 1 ? mWall : mTerrain); m.frustumCulled = false; gOut.add(m); });
     const mRiv = lavaMat(Object.assign({ scale: 0.55, flow: [0.55, 0.0], hot: 0.5, width: 10, river: true }, NIGHT));
     RIVERS.forEach(rv => { const p3 = rv.pts.map(q => [q[0], terrainH(q[0], q[1]) + 0.3, q[1]]); const g = ribbon(p3, rv.w + 0.8, null, (x, z, y) => Math.max(terrainH(x, z) + 0.35, y - 0.5)); const mm = new THREE.Mesh(g, mRiv); mm.frustumCulled = false; gOut.add(mm); });
+    { const nF = wallFlow.findIndex(q => Math.hypot(q[0], q[2]) < RF - 2), fol = (x, z, y) => Math.max(terrainH(x, z) + 0.12, y - 0.35);
+      // steep part: an open, incandescent cascade; on the floor it crusts over and creeps to the lake
+      const fall = new THREE.Mesh(ribbon(wallFlow.slice(0, nF + 1), (t) => 0.55 + 0.5 * t, null, fol), lavaMat(Object.assign({ scale: 2.2, flow: [1.5, 0], hot: 0.98, width: 1.4 }, NIGHT))); fall.frustumCulled = false; gOut.add(fall);
+      const wf = new THREE.Mesh(ribbon(wallFlow.slice(nF), (t) => 1.05 + 0.7 * t, null, fol), lavaMat(Object.assign({ scale: 2.0, flow: [0.5, 0], hot: 0.72, width: 1.8, river: true }, NIGHT))); wf.frustumCulled = false; gOut.add(wf); }
     const pond = new THREE.Mesh(new THREE.CircleGeometry(POND.r + 1.5, 72, 0).rotateX(-Math.PI / 2), lavaMat(Object.assign({ lake: true, c: [0, POND.y, 0], r: POND.r, scale: 0.42, flow: [0.05, 0.025], hot: 0.36, key: [0, POND.y + 5, 0], keyC: [4, 1.4, 0.4] }, NIGHT)));
     pond.geometry = new THREE.PlaneGeometry(2 * POND.r + 3, 2 * POND.r + 3, 40, 40).rotateX(-Math.PI / 2); pond.position.y = POND.y; pond.frustumCulled = false; gOut.add(pond);
     // fountain
-    const N = 520, fg = new THREE.InstancedBufferGeometry(); const ico = new THREE.IcosahedronGeometry(1, 1); fg.index = ico.index; fg.attributes.position = ico.attributes.position; fg.attributes.normal = ico.attributes.normal;
+    const N = 800, fg = new THREE.InstancedBufferGeometry(); const ico = new THREE.IcosahedronGeometry(1, 0); fg.index = ico.index; fg.attributes.position = ico.attributes.position; fg.attributes.normal = ico.attributes.normal;
     const aF = new Float32Array(N * 4), aG = new Float32Array(N * 4), r = mulberry(5);
-    for (let i = 0; i < N; i++) { const vy = 8 + r() * 8 * (r() < 0.3 ? 1.35 : 1), vh = 0.4 + r() * 2.6; aF.set([r() * 6.283, vy, r(), vh], i * 4); aG.set([2 * vy / 7 + 0.2 + r() * 0.5, (r() - 0.5) * 3, (r() - 0.5) * 3, 0.04 + r() * r() * r() * 0.26], i * 4); }
+    for (let i = 0; i < N; i++) { const vy = 8 + r() * 8 * (r() < 0.3 ? 1.35 : 1), vh = 0.4 + r() * 2.6; aF.set([r() * 6.283, vy, r(), vh], i * 4); aG.set([2 * vy / 7 + 0.2 + r() * 0.5, (r() - 0.5) * 2.2, (r() - 0.5) * 2.2, 0.03 + r() * r() * r() * 0.15], i * 4); }
     fg.setAttribute('aF', new THREE.InstancedBufferAttribute(aF, 4)); fg.setAttribute('aG', new THREE.InstancedBufferAttribute(aG, 4)); fg.instanceCount = N;
     const fm = new THREE.Mesh(fg, fountainMat(new THREE.Vector3(0, POND.y, 0))); fm.frustumCulled = false; gOut.add(fm);
+    // the molten heart of the fountain: a ragged jet of open lava streaming upward (the clots fly out of it)
+    { const segA = 14, segY = 12, pos = [], uv = [], idx = [], cols = segA + 1, H = 5.5;
+      for (let i = 0; i <= segY; i++) { const t = i / segY; for (let j = 0; j <= segA; j++) { const a = j / segA * 6.2832, rad = (0.85 * Math.pow(1 - t, 1.8) + 0.06) * (1 + 0.22 * Math.sin(a * 3 + t * 6) + 0.12 * Math.sin(a * 5 - t * 9)); pos.push(Math.cos(a) * rad, POND.y - 0.2 + t * H, Math.sin(a) * rad); uv.push(t * H, j / segA); } }
+      for (let i = 0; i < segY; i++) for (let j = 0; j < segA; j++) { const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1; idx.push(a, c, b, b, c, d); }
+      const jg = new THREE.BufferGeometry(); jg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); jg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); jg.setIndex(idx);
+      const jet = new THREE.Mesh(jg, lavaMat({ jet: true, scale: 0.8, flow: [3.2, 0.1], hot: 1.6, width: 5 })); jet.frustumCulled = false; gOut.add(jet); }
     const halo = (x, y, z, sx, sy, c, o) => { const sm = new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(...c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: o, fog: true }); const sp = new THREE.Sprite(sm); sp.position.set(x, y, z); sp.scale.set(sx, sy, 1); gOut.add(sp); return sp; };
     halo(0, 6, 0, 16, 22, [1.0, 0.45, 0.12], 0.5); halo(0, 1, 0, 30, 10, [1.0, 0.3, 0.06], 0.4);
     halo(entry.x, SEA + 6, entry.z, 34, 22, [1.0, 0.35, 0.08], 0.35);
@@ -300,9 +325,24 @@ async function build(ctx) {
     const rnd = mulberry(77), bl = [], obl = [];
     for (let i = 0; i < exterior.length; i += 3 * 3) {
       for (let k = 0; k < 3; k++) { const a = rnd() * 6.28, d = 5 + rnd() * 24, x = exterior[i] + Math.cos(a) * d, z = exterior[i + 2] + Math.sin(a) * d; const [rd] = riverDist(x, z); if (rd < 2 || Math.hypot(x, z) < POND.r + 3) continue;
-        const y = carve(x, terrainH(x, z), z), sc = 0.3 + rnd() * rnd() * 2.2; (rnd() < 0.2 ? obl : bl).push({ x, y: y + sc * 0.2, z, rx: rnd() * 0.5, ry: rnd() * 6, rz: rnd() * 0.5, sx: sc * (0.8 + rnd() * 0.5), sy: sc, sz: sc * (0.8 + rnd() * 0.5) }); }
+        if (Math.abs(terrainH(x + 1.2, z) - terrainH(x - 1.2, z)) + Math.abs(terrainH(x, z + 1.2) - terrainH(x, z - 1.2)) > 2.2) continue;
+        const y = carve(x, terrainH(x, z), z), sc = 0.3 + rnd() * rnd() * 2.2; const ob = rnd() < 0.2, s2 = ob ? 0.12 + sc * 0.16 : sc; (ob ? obl : bl).push({ x, y: y + s2 * 0.2, z, rx: rnd() * 0.5, ry: rnd() * 6, rz: rnd() * 0.5, sx: s2 * (0.8 + rnd() * 0.5), sy: s2, sz: s2 * (0.8 + rnd() * 0.5) }); }
     }
     gOut.add(instanced(boulderGeo(1, 2), mTerrain, bl, F, { lift: 1 }));
+    // talus: angular rubble that has fallen from the cliffs, piled on the apron at the foot of the wall and on the benches
+    { const tl = [], tr = mulberry(123), out3 = [0, 0, 0];
+      for (let i = 0; i < 760; i++) { const a = tr() * 6.283, onBench = tr() < 0.3, r = onBench ? RF + (RR - RF) * (0.3 + tr() * 0.45) : RF - 1.5 + 7.5 * Math.pow(tr(), 1.4), x = Math.cos(a) * r, z = Math.sin(a) * r;
+        const y0 = terrainH(x, z), y = carve(x, y0, z); if (y < y0 - 0.3) continue;                              // keep the ride ledge clear
+        const sl = Math.abs(terrainH(x + 1, z) - terrainH(x - 1, z)) + Math.abs(terrainH(x, z + 1) - terrainH(x, z - 1)); if (sl > 2.6) continue;
+        const sc = 0.14 + Math.pow(tr(), 3) * 0.55; bounce(x, y + 0.5, z, -x / r, 0.2, -z / r, out3, (out3[0] = out3[1] = out3[2] = 0));
+        tl.push({ x, y: y + sc * 0.22, z, rx: tr() * 6, ry: tr() * 6, rz: tr() * 6, sx: sc * (0.7 + tr() * 0.7), sy: sc * (0.5 + tr() * 0.6), sz: sc * (0.7 + tr() * 0.7), c: new THREE.Color().setScalar(0.7 + tr() * 0.6), bl: [out3[0], out3[1], out3[2]] }); }
+      // rubble on the flanks of the ledge that carries the ride up the wall
+      for (let i = 0; i < exterior.length; i += 3) { const ex = exterior[i], ez = exterior[i + 2], er = Math.hypot(ex, ez); if (er < RF - 5 || er > RR) continue;
+        for (let k = 0; k < 5; k++) { const a = tr() * 6.283, d = 2.6 + tr() * 6.5, x = ex + Math.cos(a) * d, z = ez + Math.sin(a) * d, y = carve(x, terrainH(x, z), z), sc = 0.14 + Math.pow(tr(), 2.5) * 0.5;
+          let dm = 1e9; for (let j = 0; j < exterior.length; j += 3) { const dd = Math.hypot(x - exterior[j], z - exterior[j + 2]); if (dd < dm) dm = dd; } if (dm < 2.4) continue;
+          tl.push({ x, y: y + sc * 0.2, z, rx: tr() * 6, ry: tr() * 6, rz: tr() * 6, sx: sc * (0.7 + tr() * 0.7), sy: sc * (0.5 + tr() * 0.6), sz: sc * (0.7 + tr() * 0.7), c: new THREE.Color().setScalar(0.7 + tr() * 0.6), bl: [0, 0, 0] }); } }
+      const tgeo = boulderGeo(29, 0);
+      const tm = instanced(tgeo, mTerrain, tl, F, { lift: 0.6, lk: 0.9 }); const il = tm.geometry.attributes.aILight; tl.forEach((t, i) => { il.array[i * 3] += t.bl[0] * 0.6; il.array[i * 3 + 1] += t.bl[1] * 0.6; il.array[i * 3 + 2] += t.bl[2] * 0.6; }); gOut.add(tm); }
     gOut.add(instanced(boulderGeo(9, 0), mObs, obl, F, { lift: 1 }));
     // basalt column terrace + sea cliff + sea stacks
     const cl = [], cr = 0.86, dxh = cr * Math.sqrt(3), cRnd = mulberry(3), C0 = at((stopS[5] + S.tubeOut) / 2);
@@ -383,7 +423,8 @@ async function build(ctx) {
   steam.add({ x: at(S.gallery).x, y: at(S.gallery).y + 3, z: at(S.gallery).z, n: 18, spread: 40, rise: 0.2, life: 18, s0: 6, s1: 12, warm: [0.5, 0.45, 0.3], cool: [0.34, 0.33, 0.3], wf: 0.6, a: 0.1 });
   // crater: pond steam + the ash plume: moonlit grey on top, lit orange from the lava underneath
   steam.add({ x: 0, y: POND.y + 0.5, z: 0, n: 22, spread: 18, rise: 1.5, life: 9, s0: 2.5, s1: 10, warm: warm(2.2), cool: [0.12, 0.11, 0.11], wf: 0.8, a: 0.25 });
-  steam.add({ x: 0, y: 14, z: 0, n: 80, spread: 16, rise: 6, life: 40, s0: 12, s1: 64, warm: warm(1.7), cool: [0.1, 0.098, 0.11], wf: 0.4, a: 0.5 });
+  steam.add({ x: 0, y: 12, z: 0, n: 80, spread: 14, rise: 6, life: 40, s0: 11, s1: 64, warm: warm(2.4), cool: [0.15, 0.16, 0.19], wf: 0.55, a: 0.55 });
+  wallFlow.forEach((q, i) => { if (i % 6 === 1) steam.add({ x: q[0], y: q[1] + 0.4, z: q[2], n: 4, spread: 1.5, rise: 1.1, life: 8, s0: 1.0, s1: 5, warm: warm(1.8), cool: [0.12, 0.12, 0.14], wf: 0.7, a: 0.22 }); });
   // flank rivers: wisps
   RIVERS.forEach(rv => rv.pts.forEach((q, i) => { if (i % 7 === 3) steam.add({ x: q[0], y: terrainH(q[0], q[1]) + 0.6, z: q[1], n: 4, spread: 4, rise: 1.0, life: 9, s0: 1.5, s1: 6, warm: warm(1.0), cool: [0.1, 0.1, 0.12], wf: 0.6, a: 0.2 }); }));
   // ocean entry: lava meets water. A boiling white base and a towering laze plume, white in the moonlight, orange underneath
@@ -439,19 +480,19 @@ async function build(ctx) {
   const HERO = [
     { p: new THREE.Vector3(0, CH.lake + 5, 0), c: new THREE.Color(1, 0.36, 0.1), I: 3000, a: L - 30, b: S.shaftIn + 30 },
     { p: gallery[2].clone().add(new THREE.Vector3(0, 2.5, 0)), c: new THREE.Color(1, 0.6, 0.3), I: 650, a: S.galleryIn - 20, b: S.gallery + 40 },
-    { p: new THREE.Vector3(0, 5, 0), c: new THREE.Color(1, 0.42, 0.12), I: 950, a: S.vent - 25, b: S.tubeIn + 20 },
+    { p: new THREE.Vector3(0, 7, 0), c: new THREE.Color(1, 0.42, 0.12), I: 1300, a: S.vent - 25, b: S.tubeIn + 20 },
     { p: entry.clone().add(new THREE.Vector3(0, 8, 0)), c: new THREE.Color(1, 0.38, 0.1), I: 2600, a: S.tubeOut - 20, b: S.caveIn + 20 }
   ];
   const fogC = new THREE.Color(), bg = new THREE.Color(), rp = new THREE.Vector3(), rt = new THREE.Vector3(), rs = new THREE.Vector3(), camW = new THREE.Vector3();
   if (!(scene.background && scene.background.isColor)) scene.background = new THREE.Color();
   if (!scene.fog || !scene.fog.isFogExp2) scene.fog = new THREE.FogExp2(0x000000, 0.01);
-  const kv = new Float32Array(10);
+  const kv = new Float32Array(10); let modeFade = 1;
   function mood(s) {
     let i = 0; while (i < K.length - 2 && K[i + 1][0] <= s) i++;
     const a = K[i], b = K[i + 1], t = clamp((s - a[0]) / Math.max(0.001, b[0] - a[0]), 0, 1);
     for (let k = 1; k < 10; k++) kv[k] = a[k] + (b[k] - a[k]) * t;
     kv[9] = t < 0.5 ? a[9] : b[9];
-    if (a[9] !== b[9]) kv[8] *= Math.abs(t - 0.5) * 2;     // fade the local light out and in when it changes mode
+    modeFade = a[9] !== b[9] ? Math.abs(t - 0.5) * 2 : 1; kv[8] *= modeFade;     // fade the local light out and in when it changes mode
   }
 
   ENC = [(S.vent + 2) / L, (S.tubeIn + 2) / L, (S.tubeOut - 2) / L, (S.caveIn + 2) / L];
@@ -476,7 +517,9 @@ async function build(ctx) {
       if (mode === 3) L1.position.set(0, rp.y + 1, 0);
       else if (mode === 2) L1.position.set(rp.x + rs.x * 2.3 * sideSign, rp.y - 1.6, rp.z + rs.z * 2.3 * sideSign);
       else L1.position.set(rp.x, rp.y - 3.2, rp.z);
-      L1.intensity = mode === 0 ? 0 : kv[8] * (0.92 + 0.08 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1.0));   // slow (< 0.2 Hz), +-8 % L1.distance = mode === 3 ? 30 : 22;
+      // outdoors the local light becomes the moon: far away, cool, steady
+      if (mode === 0) { L1.position.copy(camW).addScaledVector(moonDir, 400); L1.color.setRGB(0.62, 0.72, 1.0); L1.distance = 0; L1.intensity = 160000 * 1.2 * sstep(0.3, 0.6, kv[5]) * modeFade; }
+      else { L1.color.setRGB(1, 0.42, 0.125); L1.distance = 45; L1.intensity = kv[8] * (0.92 + 0.08 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1.0)); }   // slow (< 0.2 Hz), +-8 % L1.distance = mode === 3 ? 30 : 22;
       // hero light: strongest set anchor in range, faded at the edges of its range
       let best = null, bw = 0;
       for (let i = 0; i < HERO.length; i++) { const h = HERO[i]; if (!inRange(s, h.a, h.b, 0)) continue; const w = Math.min(sstep(0, 25, wrapS(s - h.a)), sstep(0, 25, wrapS(h.b - s))); if (w > bw) { bw = w; best = h; } }

@@ -126,7 +126,7 @@ export function buildChamber(entryDir, nLat = 90, nLon = 180) {
       if (y > 0 && rho < cr + 4) { const t = clamp((cr + 4 - rho) / 4, 0, 1); const nr = Math.max(rho, cr) ; const sc = rho > 0.01 ? nr / rho : 1; x *= sc; z *= sc; if (rho < 0.01) { x = cr * Math.cos(th); z = cr * Math.sin(th); } y += t * 22; }
       const k = i * cols + j;
       pos[k * 3] = x + CH.x; pos[k * 3 + 1] = y + CH.y; pos[k * 3 + 2] = z + CH.z;
-      uv[k * 2] = j / nLon * 56; uv[k * 2 + 1] = i / nLat * 20;
+      uv[k * 2] = j / nLon * 15; uv[k * 2 + 1] = i / nLat * 6;
       const yy = y + CH.y;
       fx[k * 3] = 0; fx[k * 3 + 1] = 0.35 + 0.5 * sstep(CH.lake + 9, CH.lake + 1, yy); fx[k * 3 + 2] = 0.02 + 0.98 * sstep(CH.lake + 9, CH.lake + 0.5, yy);
     }
@@ -167,26 +167,34 @@ export function buildShaft(exitAng, exitY, y0 = SHAFT.y0, y1 = SHAFT.y1, seg = 8
   const mi = Math.floor(rows / 3) * cols + 3; return faceToward(g, mi, 0, g.attributes.position.getY(mi), 0);
 }
 
-/* ---------- outer mountain: polar grid (dense near the crater), carved under the exterior ride ---------- */
-export function buildTerrain(carve, fxFn, NR = 130, NA = 240, Rmax = 330) {
-  const rows = NR + 1, cols = NA + 1, pos = new Float32Array(rows * cols * 3), uv = new Float32Array(rows * cols * 2), fx = new Float32Array(rows * cols * 3), f3 = [0, 0, 0];
+/* ---------- outer mountain: polar grid on the given ring radii, carved under the exterior ride ---------- */
+// Normals are computed over the whole grid, then the grid is cut into parts (crater floor / wall / flank) that share
+// their boundary rows, so each part can have its own UV layout and material without a lighting seam.
+export function buildTerrain(carve, fxFn, radii, NA, parts) {
+  const rows = radii.length, cols = NA + 1, pos = new Float32Array(rows * cols * 3), fx = new Float32Array(rows * cols * 3), f3 = [0, 0, 0];
   for (let i = 0; i < rows; i++) {
-    const r = 0.5 + Rmax * Math.pow(i / NR, 1.45);
+    const r = radii[i];
     for (let j = 0; j < cols; j++) {
       const a = Math.PI * 2 * j / NA, x = Math.cos(a) * r, z = Math.sin(a) * r;
       let y = terrainH(x, z); y = carve(x, y, z);
       const k = i * cols + j; pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
-      uv[k * 2] = x / 8; uv[k * 2 + 1] = z / 8;
       fxFn(x, y, z, f3); fx[k * 3] = f3[0]; fx[k * 3 + 1] = f3[1]; fx[k * 3 + 2] = f3[2];
     }
   }
-  const g = new THREE.BufferGeometry(), idx = [];
-  for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1; idx.push(a, b, c, b, d, c); }
-  g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aFx', new THREE.BufferAttribute(fx, 3));
-  g.computeVertexNormals();
-  // make normals upward-consistent (winding check)
-  if (g.attributes.normal.getY(cols * 5 + 3) < 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
-  return g;
+  const mkIdx = (i0, i1, flip) => { const idx = []; for (let i = i0; i < i1; i++) for (let j = 0; j < cols - 1; j++) { const a = (i - i0) * cols + j, b = a + 1, c = a + cols, d = c + 1; if (flip) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } return idx; };
+  const full = new THREE.BufferGeometry(); full.setAttribute('position', new THREE.BufferAttribute(pos, 3)); full.setIndex(mkIdx(0, rows - 1, false)); full.computeVertexNormals();
+  const flip = full.attributes.normal.getY(cols * 5 + 3) < 0;
+  if (flip) { full.setIndex(mkIdx(0, rows - 1, true)); full.computeVertexNormals(); }
+  const nrm = full.attributes.normal.array;
+  for (let i = 0; i < rows; i++) { const a = (i * cols) * 3, b = (i * cols + cols - 1) * 3, x = nrm[a] + nrm[b], y = nrm[a + 1] + nrm[b + 1], z = nrm[a + 2] + nrm[b + 2], l = Math.hypot(x, y, z) || 1; nrm[a] = nrm[b] = x / l; nrm[a + 1] = nrm[b + 1] = y / l; nrm[a + 2] = nrm[b + 2] = z / l; }
+  full.dispose();
+  return parts.map(({ i0, i1, uv }) => {
+    const n = (i1 - i0 + 1) * cols, o = i0 * cols * 3, g = new THREE.BufferGeometry(), uvs = new Float32Array(n * 2), t2 = [0, 0];
+    for (let i = i0; i <= i1; i++) for (let j = 0; j < cols; j++) { const k = i * cols + j, q = (i - i0) * cols + j; uv(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2], radii[i], j / NA, t2); uvs[q * 2] = t2[0]; uvs[q * 2 + 1] = t2[1]; }
+    g.setAttribute('position', new THREE.BufferAttribute(pos.slice(o, o + n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm.slice(o, o + n * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); g.setAttribute('aFx', new THREE.BufferAttribute(fx.slice(o, o + n * 3), 3)); g.setIndex(mkIdx(i0, i1, flip));
+    return g;
+  });
 }
 
 /* ---------- ribbon (lava river / fall) along a 3D polyline ---------- */

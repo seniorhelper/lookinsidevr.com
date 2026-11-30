@@ -15,7 +15,7 @@ export function rockMat(o = {}) {
   const crust = new THREE.Color(o.crust ?? 0xd8b21a), glow = new THREE.Color(o.glow ?? 0xff5a10).multiplyScalar(o.glowI ?? 3);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.time; sh.uniforms.uLightMul = U.lightMul;
-    sh.uniforms.uCrust = { value: crust }; sh.uniforms.uCrust2 = { value: new THREE.Color(o.crust2 ?? 0x8a8478) }; sh.uniforms.uFringe = { value: new THREE.Color(o.fringe ?? 0x3a2a1c) }; sh.uniforms.uGlow = { value: glow }; sh.uniforms.uAsh = { value: o.ash ?? 0 }; sh.uniforms.uWetR = { value: o.wetR ?? 0.1 };
+    sh.uniforms.uCrust = { value: crust }; sh.uniforms.uCrust2 = { value: new THREE.Color(o.crust2 ?? 0x8a8478) }; sh.uniforms.uFringe = { value: new THREE.Color(o.fringe ?? 0x3a2a1c) }; sh.uniforms.uGlow = { value: glow }; sh.uniforms.uAsh = { value: o.ash ?? 0 }; sh.uniforms.uWetR = { value: o.wetR ?? 0.1 }; sh.uniforms.uRMin = { value: o.rMin ?? 0 };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 aLight; attribute vec3 aFx; varying vec3 vLight; varying vec3 vFx; varying vec3 vGN; varying float vUp;
@@ -31,7 +31,7 @@ vLight += aILight;
 vGN = normalize(transformedNormal); vUp = normalize((vec4(transformedNormal, 0.0) * viewMatrix).xyz).y;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uTime; uniform float uLightMul; uniform vec3 uCrust; uniform vec3 uGlow; uniform float uWetR; uniform vec3 uCrust2; uniform vec3 uFringe;
+uniform float uTime; uniform float uLightMul; uniform vec3 uCrust; uniform vec3 uGlow; uniform float uWetR; uniform float uRMin; uniform vec3 uCrust2; uniform vec3 uFringe;
 varying vec3 vLight; varying vec3 vFx; varying vec3 vGN; varying float vUp; uniform float uAsh;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 float crackM = 0.0; float patM = 0.5;
@@ -51,7 +51,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uFringe, crustK * (1.0 - crustK) * 2.4 
 float ashK = uAsh * smoothstep(0.55, 0.9, vUp) * smoothstep(0.25, 0.6, patM + 0.25 * (1.0 - crackM));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.08, 0.077) * (0.7 + 0.6 * patM), ashK);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - crustK));`)
+roughnessFactor = max(mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - crustK)), uRMin);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
   float nf = clamp(dot(normal, normalize(vGN)), 0.0, 1.0);
@@ -116,6 +116,12 @@ void main() {
   vP = vec2(uv.x, uv.y * uWidth); vEdge = clamp((1.0 - abs(uv.y * 2.0 - 1.0)) * 2.2, 0.0, 1.0);
 #ifdef COLUMN
   vEdge = 1.0;
+#endif
+#ifdef JET
+  // the fountain jet sways and pulses slowly (well under 1 Hz), widest motion at the top
+  vEdge = 1.0; float jy = uv.x * 0.13;
+  wp.xz *= 1.0 + 0.22 * jy * sin(uTime * 2.3 + uv.x * 1.4);
+  wp.x += 0.5 * jy * jy * sin(uTime * 1.1); wp.z += 0.5 * jy * jy * cos(uTime * 0.83);
 #endif
 #endif
   vW = wp.xyz;
@@ -187,6 +193,9 @@ void main() {
 #ifdef TOE
   T = max(T, vHotK * smoothstep(0.55, 0.2, d) * 1.05);
 #endif
+#ifdef JET
+  T = 0.6 + 0.55 * h * (0.55 + 0.9 * n2) + 0.12 * d;      // streaky open lava, never a flat white shape
+#endif
   vec3 hot = bb(T);
   // the skin: dark glassy basalt, wrinkles from the baked normal, lit by the vent glow, ambient, grazing reflection, moon
   vec3 N = normalize(vec3((cn.r - 0.5) * 1.5, 1.0, (cn.g - 0.5) * 1.5));
@@ -224,7 +233,7 @@ export function lavaMat(o = {}) {
       uAmb: { value: new THREE.Color(...(o.amb || [0.5, 0.16, 0.05])) }, uRefl: { value: new THREE.Color(...(o.refl || [0.1, 0.03, 0.01])) },
       uKeyPos: { value: new THREE.Vector3(...(o.key || [0, 0, 0])) }, uKeyC: { value: new THREE.Color(...(o.keyC || [0, 0, 0])) },
       uMoonDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonC: { value: new THREE.Color(...(o.moonC || [0, 0, 0])) }, uCA: { value: null }, uCN: { value: null } }]),
-    vertexShader: LAVA_VERT, fragmentShader: LAVA_FRAG, fog: true, side: o.lake ? THREE.FrontSide : THREE.DoubleSide, defines: o.lake ? { LAKE: 1 } : o.column ? { COLUMN: 1 } : o.river ? { RIVER: 1 } : o.toe ? { TOE: 1 } : {}
+    vertexShader: LAVA_VERT, fragmentShader: LAVA_FRAG, fog: true, side: o.lake ? THREE.FrontSide : THREE.DoubleSide, defines: o.lake ? { LAKE: 1 } : o.jet ? { JET: 1 } : o.column ? { COLUMN: 1 } : o.river ? { RIVER: 1 } : o.toe ? { TOE: 1 } : {}
   });
   m.uniforms.uTime = U.time; m.uniforms.uCA.value = LAVA_TEX.a; m.uniforms.uCN.value = LAVA_TEX.n;
   if (o.moon) m.uniforms.uMoonDir.value = o.moon;
@@ -332,7 +341,7 @@ void main() {
   // stretch slightly along velocity
   vec3 pos = position * aG.w * alive * (1.0 - 0.4 * smoothstep(0.7, 1.0, vT));
   float sp = length(vel); vec3 vd = vel / max(sp, 0.001);
-  pos += vd * dot(pos, vd) * min(sp * 0.16, 2.6);
+  pos += vd * dot(pos, vd) * min(sp * 0.3, 4.0);
   vN = normalize(normalMatrix * normal); vK = aG.w;
   vec4 mvPosition = viewMatrix * vec4(c + pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -345,9 +354,8 @@ varying float vT; varying vec3 vN; varying float vK;
 void main() {
   float cool = smoothstep(0.1, 1.0, vT) * (0.7 + 0.3 * vK * 4.0);
   float face = abs(vN.z);
-  float k = (1.0 - cool) * (0.55 + 0.45 * face) + 0.1 * face;
+  float k = (1.0 - cool) * (0.8 + 0.2 * face) + 0.12;
   vec3 col = vec3(2.7, 1.55, 0.45) * smoothstep(0.72, 1.0, k) + vec3(2.1, 0.5, 0.04) * smoothstep(0.42, 0.75, k) * (1.0 - smoothstep(0.75, 1.0, k)) + vec3(0.6, 0.04, 0.0) * smoothstep(0.15, 0.45, k);
-  col += vec3(0.02, 0.015, 0.014) * (1.0 - face);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
