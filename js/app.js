@@ -137,9 +137,12 @@ void main(){
     float n=fbm(p*0.3+vec3(0.0,uTime*0.03,0.0)); float c=pow(1.0-abs(2.0*n-1.0),16.0);
     alb=vec3(0.16,0.12,0.11)*(0.5+1.0*n3(p*2.0))+base*0.12; emis=uAccent*c*1.6+base*c*0.5; h=n*1.5-c*0.8;
   } else { // circuit board: solder mask, traces, slow signals sliding along them
-    vec2 g=abs(fract(vec2(st.x*0.25, st.y*12.0))-0.5); float line=1.0-smoothstep(0.0,0.05,min(g.x,g.y));
-    float sig=smoothstep(0.8,1.0,sin(st.x*0.8-uTime*2.0))*line;
-    alb=base*(0.75+0.25*n3(p*3.0)); alb=mix(alb,uAccent*0.8,line*0.7); emis=uAccent*(line*0.12+sig*0.9); h=line*0.5;
+    // calm version (v1 'flashing wall' fix): thin grid lines fade out with distance so they can't shimmer/moire,
+    // and signal pulses are long, slow and dim (well under 1 brightness change per second even at Quick speed)
+    vec2 g=abs(fract(vec2(st.x*0.25, st.y*12.0))-0.5); float far=1.0-smoothstep(6.0,22.0,d);
+    float line=(1.0-smoothstep(0.0,0.05,min(g.x,g.y)))*(0.35+0.65*far);
+    float sig=smoothstep(0.55,1.0,sin(st.x*0.25-uTime*0.5))*line*far;
+    alb=base*(0.75+0.25*n3(p*3.0)); alb=mix(alb,uAccent*0.8,line*0.5); emis=uAccent*(line*0.06+sig*0.3); h=line*0.2;
   }
   N = bump(N, p, h, 0.55);
   float nv = max(dot(N,V),0.0);

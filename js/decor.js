@@ -225,7 +225,8 @@ const GEN = {
   },
   // screen subpixels / memory cells
   grid({ R, pal, r, lane, opts }) {
-    const g = new THREE.Group(); const cols = opts.rgb ? [0xff3355, 0x33ff77, 0x3388ff] : [pal[0], pal[1]];
+    // low contrast on purpose: a fine, high-contrast checkerboard aliases into a shimmering/flashing wall as you ride past (v1 report)
+    const g = new THREE.Group(); const cols = opts.rgb ? [0xff3355, 0x33ff77, 0x3388ff] : [pal[0], new THREE.Color(pal[0]).lerp(new THREE.Color(pal[1]), 0.35).getHex()];
     const geo = new THREE.PlaneGeometry(opts.cell || 0.5, (opts.cell || 0.5) * (opts.rgb ? 2.4 : 1));
     const n = opts.n || 30; const mats = cols.map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, fog: true }));
     const meshes = mats.map(m => new THREE.InstancedMesh(geo, m, n * n * 2)); const counters = meshes.map(() => 0); const span = R * 1.5;
@@ -235,7 +236,7 @@ const GEN = {
       [-1, 1].forEach(side => { dummy.position.set(x, y, side * R * 0.55); dummy.quaternion.identity(); dummy.scale.setScalar(1); dummy.updateMatrix(); meshes[k].setMatrixAt(counters[k]++, dummy.matrix); });
     }
     meshes.forEach((m, k) => { m.count = counters[k]; m.frustumCulled = false; g.add(m); }); const c = new THREE.Color();
-    return { group: g, update: (dt, t) => mats.forEach((m, k) => m.color.copy(c.set(cols[k])).multiplyScalar(0.65 + 0.35 * Math.sin(t * 0.5 + k * 2.1))) };
+    return { group: g, update: (dt, t) => mats.forEach((m, k) => m.color.copy(c.set(cols[k])).multiplyScalar(0.8 + 0.1 * Math.sin(t * 0.3 + k * 2.1))) };
   },
   // mantle minerals, cooled rock
   crystals({ R, pal, r, lane, opts }) {
