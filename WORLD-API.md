@@ -100,3 +100,48 @@ map: { draw(ctx, w, h, sel), pos(segId, t, out), panel: [wM, hM], px: [w, h] }
 2. Zero console errors. Screenshot each set (use `window.__liv.jump(i)`), look at them, and judge honestly against the realism bar.
 3. Record `__liv.info()` (calls, triangles) at every stop.
 4. Headset testing is coordinated by the main session — do not use adb.
+
+---
+
+# v3 additions (2026-11-30) — "next level"
+
+## Measured on Quest 3 (v2 ant, full ride)
+90 FPS held (FPS=89–91/90), App 5–8.5 ms, **GPU 77–97 %**, a few stale frames during the descent. GPU is the limit, not CPU. Every world must leave headroom: target **GPU ≤ 80 %** at its heaviest stop. Cheapest GPU wins first: smaller/fewer transparent layers near the eye, cheaper fragment shaders on large surfaces, fewer overdraw-heavy sprites, mip-mapped textures, no full-screen transparent shells.
+
+## Rider feedback from the headset (fix in every world, not only ant)
+- **"Floating" on descents:** the rider must feel carried by something (ground, wall, current). Keep the eye height steady over the floor (ant: ~6 mm ant scale, i.e. the rider rides an ant's back close to the soil), bank and pitch gently with the slope, and put contact cues near the eye (floor texture passing below, particles kicked up).
+- **Sky visible from underground:** when a set is enclosed, nothing open must show through: close all geometry seams, fade fog/background to the enclosed colour before the opening leaves view, cull the sky dome when inside.
+- **Twitching / glitching objects (flash-safety bug):** no z-fighting (coplanar faces, decals: use `polygonOffset` or lift ≥ 1 mm in world scale), no LOD or mesh swaps within 30 m of the rider, no per-frame visibility toggling, no instance matrix updates that jump (animate smoothly, interpolate, never teleport an instance while in view), no shadow-acne-like noise on large surfaces, no high-frequency normal/texture detail that shimmers (use mipmaps + anisotropy, avoid sub-pixel bright speckles). Check by riding with `?fps=1` and watching for anything that pops or shimmers.
+
+## Game layer (engine provides; worlds opt in)
+At the start card the rider chooses **Explore** (default, calm, unchanged) or **Mission** (a learning game). Mission adds goals, gaze-to-find targets, a short quiz at stops, a score and a badge at the end. Progress is saved in `localStorage` (no accounts, no network).
+
+World fields:
+```js
+missions: [ { id:'eggs', title:'Find 3 egg piles', kind:'find', tag:'egg', count:3 },
+            { id:'quiz', title:'Answer 4 questions', kind:'quiz', count:4 } ],   // 2-4 per world, kid-friendly, short
+badge: { title: 'Junior Myrmecologist', line: 'You explored a whole red ant colony.' },
+stops: [ { ..., quiz: { q: 'What do ants smell with?', choices: ['Antennae','Legs','Eyes'], answer: 0, why: 'Ant antennae carry thousands of smell sensors.' } } ]
+```
+In `build`, register things the rider can find by looking at them:
+```js
+ctx.game.target(object3d, { tag:'egg', label:'Egg pile', fact:'The queen lays all the eggs in the colony.', radius:0.4 })
+```
+- Engine makes targets gaze-pickable (dwell 0.8 s). In Mission mode: soft ring + counter + fact toast. In Explore mode: the fact toast only, no score, never pauses the ride.
+- `ctx.game` exists only from v3 engine; guard with `if (ctx.game)` so older engines still run.
+- Highlights must be gentle (no flash, ≤ 2 brightness changes per second, no strobing).
+- Facts in targets and quizzes follow the same rule as stops: verified, kid-friendly, sourced in the world's FACTS/NOTES file.
+
+## See yourself (engine provides; worlds supply the model)
+Settings + HUD get a **View** button: **My eyes** (default) / **Behind me**. "Behind me" places the camera on a rigid boom 1.6 m behind and 0.5 m above the seat (scaled to the world), attached to the rig, so it moves exactly with the ride (no lag, no extra motion = comfortable). The rider then sees their avatar.
+```js
+avatar(ctx) { const g = new ctx.THREE.Group(); /* the rider: an ant, a blood cell pod, a water droplet... */ return { obj: g, update(dt, t, speed) {} }; }
+```
+Engine parents `obj` to the seat; visible only in "Behind me". If a world has no `avatar`, the engine shows its default ride pod. Keep the avatar ≤ 15k triangles, ≤ 3 draw calls, and make it the hero of the world (ant: the red ant you ride / are).
+
+## Optional world fields added in v3
+`scale` (metres per rider-eye unit, used for boom size; default 1), `enclosed(u)` → bool (engine hides UI sky effects; worlds use for their own fog).
+
+## Testing (v3)
+- **One headless Chrome at a time on this PC (6 GB RAM).** Before launching one, create the lock file `C:\Users\zachw\Sites\lookinsidevr-wt\CHROME-LOCK` containing your helper name; if it exists, wait and retry every 60 s (max 20 min, then report). Delete it when your Chrome exits. Always `--mute-audio`. Never leave Chrome or http.server running when you finish.
+- Each worktree serves its own folder on its own port (engine 8771, site 8772, ant 8773, body 8774, tree 8775, phone 8776, volcano 8777).
