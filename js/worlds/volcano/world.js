@@ -4,9 +4,11 @@
 // (basalt columns) -> hot mantle fissure (olivine) -> back to the chamber.
 import * as THREE from 'three';
 import { buildPath, PATH_TAG, terrainH, riverDist, RIVERS, sstep, clamp, fbm3, vnoise2, CH, SHAFT, POND, SEA, RF, RR, RC, TERRACE_Y, TUBE_A } from './path.js';
-import { rockSet, obsidianNormal, puffTex, glowTex } from './tex.js';
+import { rockSet, obsidianNormal, puffTex, glowTex, steamAtlas, hazeTex } from './tex.js';
+import { buildAvatar } from './avatar.js';
 import { U, rockMat, ensureRockAttrs, lavaMat, spriteMat, moteMat, fountainMat, dripMat, skyMat, starMat, seaMat, shimmerMat } from './mats.js';
 import { LightField, bakeLight, sweepCave, buildChamber, chamberPoint, buildShaft, buildTerrain, ribbon, boulderGeo, hexColumnGeo, crystalGeo, stalactiteGeo, instanced } from './geo.js';
+import { QUIZ, MISSIONS, BADGE, T } from './game.js';
 
 const STOPS = [
   { title: 'The magma chamber',
@@ -55,6 +57,7 @@ const STOPS = [
     fun: 'The pressure down here is intense. Same, honestly.' }
 ];
 
+let ENC = null;
 function volcanoMap(c, w, h) {
   c.fillStyle = '#0d1330'; c.fillRect(0, 0, w, h * 0.42);
   c.fillStyle = '#1c2a5a'; c.fillRect(0, h * 0.42, w, h * 0.58);
@@ -73,7 +76,11 @@ export default {
   // engine needs particles[0] for its 'my cell' marker (see NEEDS-FROM-ENGINE.md): 8 tiny embers drifting with the rider
   particles: [{ type: 'sphere', count: 8, size: 0.035, color: 0xffa040, emissive: 0xff5a00, emissiveIntensity: 1.2, rough: 0.6 }],
   path: buildPath, tubeRadius: 3.2, chamberRadius: 11.5,
-  stops: STOPS,
+  stops: STOPS.map((st, i) => Object.assign(st, { quiz: QUIZ[i] })),
+  missions: MISSIONS, badge: BADGE,
+  avatar(ctx) { return buildAvatar(ctx); },
+  // enclosed (caves) = everything but the open-air crater, flank and coast (filled in by build)
+  enclosed: u => !!ENC && !(u >= ENC[0] && u <= ENC[1]) && !(u >= ENC[2] && u <= ENC[3]),
   map: { draw: volcanoMap, stops: [[0.5, 0.8], [0.5, 0.62], [0.6, 0.48], [0.5, 0.27], [0.72, 0.42], [0.88, 0.58], [0.5, 0.96]], get route() { return this.stops; } },
   build
 };
@@ -103,7 +110,9 @@ function build(ctx) {
   const group = (a, b, m = 90) => { const g = new THREE.Group(); scene.add(g); cullables.push({ obj: g, test: u => inRange(u * L, a, b, m) }); return g; };
 
   /* ---------- textures, environment, lights ---------- */
-  const basalt = rockSet('basalt', 512, 7), obsN = obsidianNormal(256), puff = puffTex(128), glow = glowTex(64);
+  const basalt = rockSet('basalt', 512, 7), obsN = obsidianNormal(256), puff = puffTex(128), glow = glowTex(64), steamA = steamAtlas(256), hazeN = hazeTex(128);
+  const TG = [];   // find targets: [object3d, opts]
+  const anchor = (grp, x, y, z, key, extra) => { const a = new THREE.Object3D(); a.position.set(x, y, z); grp.add(a); TG.push([a, Object.assign({}, T[key], extra)]); return a; };
   [basalt.map, basalt.normalMap, basalt.orm].forEach(t => t.repeat.set(1, 1));
   const pmrem = ctx.pmrem || new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
@@ -111,15 +120,16 @@ function build(ctx) {
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'varying vec3 vP; void main(){ float y = normalize(vP).y; vec3 c = mix(vec3(0.9,0.22,0.05), vec3(0.012,0.008,0.006), smoothstep(-0.7, 0.0, y)); c = mix(c, vec3(0.006,0.008,0.016), smoothstep(0.2, 0.9, y)); gl_FragColor = vec4(c, 1.0); }' })));
   const envRT = pmrem.fromScene(envScene, 0.04); scene.environment = envRT.texture;
-  const hemi = new THREE.HemisphereLight(0x5a6c9c, 0x120806, 0); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(0x8094c4, 0x2a120a, 0); scene.add(hemi);
   const L1 = new THREE.PointLight(0xff6a20, 0, 45, 2), L2 = new THREE.PointLight(0xff7a2a, 0, 140, 2); scene.add(L1, L2);
 
-  const mRock = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.55, crust: 0x9a7a12, glow: 0xff4a0a, glowI: 3.2, wetR: 0.2, ns: 0.95 });
-  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x4a423b, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1 });
+  const mRock = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.55, crust: 0xb08a10, crust2: 0xcfc27a, fringe: 0x6a2e0c, glow: 0xff4a0a, glowI: 3.2, wetR: 0.2, ns: 0.95, ash: 0.1 });
+  const mTerrain = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.3, crust: 0x4a423b, crust2: 0x6a645c, fringe: 0x3a2c22, glow: 0xff4a0a, glowI: 3.0, wetR: 0.2, ns: 1.1, ash: 0.22 });
   const mObs = rockMat({ color: 0x08080a, normalMap: obsN, roughness: 0.06, env: 1.8, ns: 0.5, flat: true });
   const mSulf = rockMat({ color: 0xe9c41c, roughness: 0.38, env: 0.4, flat: true });
   const mOliv = rockMat({ color: 0x5c9c2c, roughness: 0.1, env: 1.3, flat: true });
-  const mCol = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.5, wetR: 0.15, glowI: 2.5 });
+  const mCol = rockMat({ color: 0xd8dce8, map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.9, wetR: 0.15, glowI: 2.5, ash: 0.3 });
+  mCol.color.multiplyScalar(1.6);   // the basalt albedo is very dark: lift it so moonlit column tops read at night
   const mStal = rockMat({ map: basalt.map, normalMap: basalt.normalMap, orm: basalt.orm, env: 0.9, glow: 0xff6a18, glowI: 4, wetR: 0.15, ns: 0.8 });
   prog(0.2);
 
@@ -170,6 +180,13 @@ function build(ctx) {
     const g = buildChamber(d); bakeLight(g, F, (x, y, z, nx, ny, nz, Lb, o) => { const h = Math.max(0, y - CH.lake), k = 2.4 * Math.exp(-h / 16) * (0.3 + 0.7 * Math.max(0, -ny)); Lb[o] += k; Lb[o + 1] += k * 0.3; Lb[o + 2] += k * 0.06; }); const m = new THREE.Mesh(g, mRock); m.frustumCulled = false; gCh.add(m);
     const lake = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 110, 110).rotateX(-Math.PI / 2), lavaMat({ lake: true, c: [0, CH.lake, 0], r: 50, scale: 0.3, flow: [0.035, 0.018], hot: 0.42 }));
     lake.position.y = CH.lake; lake.frustumCulled = false; gCh.add(lake);
+    { const p = at(stopS[0]), d = Math.hypot(p.x, p.z) || 1, k = Math.max(0, d - 14) / d; anchor(gCh, p.x * k, CH.lake + 0.6, p.z * k, 'lake', { radius: 5, range: 45 });
+      // spatter: a few small drops thrown out of the lake surface in soft, slow arcs (no flash: small, dim at the rim)
+      const N = 60, sg = new THREE.InstancedBufferGeometry(), ico = new THREE.IcosahedronGeometry(1, 1); sg.index = ico.index; sg.attributes.position = ico.attributes.position; sg.attributes.normal = ico.attributes.normal;
+      const aF = new Float32Array(N * 4), aG = new Float32Array(N * 4), r = mulberry(17);
+      for (let i = 0; i < N; i++) { const vy = 3 + r() * 3.5, vh = 0.3 + r() * 1.2, cl = Math.floor(i / 12); aF.set([r() * 6.283, vy, r() * 0.25 + cl * 0.2, vh], i * 4); aG.set([2 * vy / 7 + 2.5 + cl * 0.7, (r() - 0.5) * 1.5, (r() - 0.5) * 1.5, 0.03 + r() * r() * 0.08], i * 4); }
+      sg.setAttribute('aF', new THREE.InstancedBufferAttribute(aF, 4)); sg.setAttribute('aG', new THREE.InstancedBufferAttribute(aG, 4)); sg.instanceCount = N;
+      const sm = new THREE.Mesh(sg, fountainMat(new THREE.Vector3(p.x * k, CH.lake, p.z * k))); sm.frustumCulled = false; gCh.add(sm); }
     const mFall = lavaMat({ scale: 0.5, flow: [0.9, 0], hot: 0.72, width: 3 });
     falls.slice(0, 2).forEach(f => { const rg = ribbon(f.fp, (t) => f.w * (0.6 + 0.5 * t), null, null); const m = new THREE.Mesh(rg, mFall); m.frustumCulled = false; gCh.add(m); });
   }
@@ -199,12 +216,26 @@ function build(ctx) {
     const list = [], rnd = mulberry(11);
     gallery.forEach(v => { for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, r = 0.3 + rnd() * 2.6, h = 0.35 + rnd() * 1.4 * (1 - r / 3.4); list.push({ x: v.x + Math.cos(a) * r, y: v.y - 0.15, z: v.z + Math.sin(a) * r, rx: (rnd() - 0.5) * 0.9, ry: rnd() * 6, rz: (rnd() - 0.5) * 0.9, sx: 0.1 + rnd() * 0.18, sy: h, sz: 0.1 + rnd() * 0.18, c: new THREE.Color().setHSL(0.13 + rnd() * 0.03, 0.85, 0.42 + rnd() * 0.2) }); } });
     gGa.add(instanced(crystalGeo(6, 0.3), mSulf, list, F, { lk: 0.8 }));
+    // fumarole chimneys: lumpy sulfur-crusted cones with a glowing throat (one merged mesh)
+    { const pos = [], idx = [], fx = []; let base = 0; const NA = 20, NR = 7;
+      gallery.forEach((v, gi) => { const h = 0.7 + (gi % 3) * 0.25, R0 = 1.3 + (gi % 2) * 0.3;
+        for (let r = 0; r <= NR; r++) for (let a = 0; a <= NA; a++) { const t = r / NR, ang = a / NA * 6.283, n = fbm3(Math.cos(ang) * 1.5 + gi, t * 2, Math.sin(ang) * 1.5, 2);
+          const rad = t < 0.75 ? R0 * (1 - t * 0.85) * (1 + 0.18 * n) : R0 * 0.36 * (1 - (t - 0.75) * 2.2), y = t < 0.75 ? h * Math.sin(t / 0.75 * Math.PI / 2) * (1 + 0.15 * n) : h - (t - 0.75) * 1.6;
+          pos.push(v.x + Math.cos(ang) * rad, v.y - 0.25 + y, v.z + Math.sin(ang) * rad); fx.push(t < 0.75 ? 1 : 0.6, 0.1, t > 0.7 ? 0.9 + (t - 0.7) * 3 : 0); }
+        for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) { const i0 = base + r * (NA + 1) + a, i1 = i0 + 1, i2 = i0 + NA + 1, i3 = i2 + 1; idx.push(i0, i1, i2, i1, i3, i2); }
+        base += (NR + 1) * (NA + 1); });
+      const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setIndex(idx);
+      const uvs = new Float32Array(pos.length / 3 * 2); for (let i = 0; i < pos.length / 3; i++) { uvs[i * 2] = (pos[i * 3] + pos[i * 3 + 2]) * 0.25; uvs[i * 2 + 1] = pos[i * 3 + 1] * 0.25; }
+      mg.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); mg.setAttribute('aFx', new THREE.Float32BufferAttribute(fx, 3)); mg.computeVertexNormals(); bakeLight(mg, F);
+      const mm = new THREE.Mesh(mg, mRock); mm.frustumCulled = false; gGa.add(mm); }
+    [0, 2, 4].forEach(i => anchor(gGa, gallery[i].x, gallery[i].y + 0.8, gallery[i].z, 'fumarole', { radius: 1.4, range: 22 }));
+    { const v = gallery[1], c = list[46 + 3]; anchor(gGa, c ? c.x : v.x, (c ? c.y : v.y) + 0.4, c ? c.z : v.z, 'sulfur', { radius: 1.6, range: 18 }); }
     // glowing lava crack along the vent tunnel floor
     const crack = []; for (let s = S.vent - 70; s < S.vent - 6; s += 2) { const p = at(s); crack.push([p.x, p.y - galProf(s).floor + 0.62 - 0.1, p.z]); }
     const cm = new THREE.Mesh(ribbon(crack, 0.35), lavaMat({ scale: 1.2, flow: [0.4, 0], hot: 0.75, width: 0.7 })); cm.frustumCulled = false; gGa.add(cm);
     // obsidian shards in the vent tunnel
     const ob = []; sw.anchors.floor.forEach((a, i) => { if (a.s > S.vent - 60 && a.s < S.vent && (i % 2 === 0)) { const p = at(a.s); if (Math.hypot(a.x - p.x, a.z - p.z) > 1.6) ob.push({ x: a.x, y: a.y + 0.1, z: a.z, rx: rnd() * 3, ry: rnd() * 6, rz: rnd() * 3, sx: 0.2 + rnd() * 0.5, sy: 0.15 + rnd() * 0.4, sz: 0.2 + rnd() * 0.4 }); } });
-    if (ob.length) gGa.add(instanced(boulderGeo(3, 0), mObs, ob, F));
+    if (ob.length) { gGa.add(instanced(boulderGeo(3, 0), mObs, ob, F)); const o = ob[Math.floor(ob.length / 2)]; anchor(gGa, o.x, o.y + 0.2, o.z, 'obsidian', { radius: 1.0, range: 14 }); }
   }
   prog(0.55);
   /* ---------- SET 4: crater at night + outer mountain + rivers + sea ---------- */
@@ -230,12 +261,32 @@ function build(ctx) {
     // fountain
     const N = 520, fg = new THREE.InstancedBufferGeometry(); const ico = new THREE.IcosahedronGeometry(1, 1); fg.index = ico.index; fg.attributes.position = ico.attributes.position; fg.attributes.normal = ico.attributes.normal;
     const aF = new Float32Array(N * 4), aG = new Float32Array(N * 4), r = mulberry(5);
-    for (let i = 0; i < N; i++) { const vy = 8 + r() * 8 * (r() < 0.3 ? 1.35 : 1), vh = 0.4 + r() * 2.6; aF.set([r() * 6.283, vy, r(), vh], i * 4); aG.set([2 * vy / 7 + 0.2 + r() * 0.5, (r() - 0.5) * 3, (r() - 0.5) * 3, 0.06 + r() * r() * 0.22], i * 4); }
+    for (let i = 0; i < N; i++) { const vy = 8 + r() * 8 * (r() < 0.3 ? 1.35 : 1), vh = 0.4 + r() * 2.6; aF.set([r() * 6.283, vy, r(), vh], i * 4); aG.set([2 * vy / 7 + 0.2 + r() * 0.5, (r() - 0.5) * 3, (r() - 0.5) * 3, 0.04 + r() * r() * r() * 0.26], i * 4); }
     fg.setAttribute('aF', new THREE.InstancedBufferAttribute(aF, 4)); fg.setAttribute('aG', new THREE.InstancedBufferAttribute(aG, 4)); fg.instanceCount = N;
     const fm = new THREE.Mesh(fg, fountainMat(new THREE.Vector3(0, POND.y, 0))); fm.frustumCulled = false; gOut.add(fm);
     const halo = (x, y, z, sx, sy, c, o) => { const sm = new THREE.SpriteMaterial({ map: glow, color: new THREE.Color(...c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: o, fog: true }); const sp = new THREE.Sprite(sm); sp.position.set(x, y, z); sp.scale.set(sx, sy, 1); gOut.add(sp); return sp; };
     halo(0, 6, 0, 16, 22, [1.0, 0.45, 0.12], 0.5); halo(0, 1, 0, 30, 10, [1.0, 0.3, 0.06], 0.4);
     halo(entry.x, SEA + 6, entry.z, 34, 22, [1.0, 0.35, 0.08], 0.35);
+    anchor(gOut, 0, POND.y + 7, 0, 'fountain', { radius: 4, range: 60 });
+    // pahoehoe toes: crusted lobes budding out of the pond rim and the river banks, their fronts cracking open and glowing
+    { const tr = mulberry(57), toes = [], E = new THREE.Euler();
+      const put = (x, y, z, dirA, sc) => toes.push({ x, y, z, ry: -dirA + (tr() - 0.5) * 0.6, rz: (tr() - 0.5) * 0.15, sx: sc * (0.9 + tr() * 0.6), sy: sc * (0.32 + tr() * 0.15), sz: sc * (0.55 + tr() * 0.3) });
+      for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + tr() * 0.15, rr = POND.r + 0.4 + tr() * 1.4; put(Math.cos(a) * rr, POND.y + 0.02, Math.sin(a) * rr, a, 0.5 + tr() * 0.6); }
+      for (let i = 2; i < terraceRiver.length - 2; i++) { const q = terraceRiver[i], n = terraceRiver[i + 1], tx = n[0] - q[0], tz = n[2] - q[2], tl = Math.hypot(tx, tz) || 1;
+        for (const sd of [-1, 1]) { if (tr() < 0.35) continue; const off = 1.5 + tr() * 0.8, x = q[0] - tz / tl * off * sd, z = q[2] + tx / tl * off * sd; put(x, q[1] - 0.05, z, Math.atan2(z - q[2], x - q[0]), 0.4 + tr() * 0.5); } }
+      const tg = new THREE.IcosahedronGeometry(1, 2), tp = tg.attributes.position;
+      for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), y = tp.getY(i); tp.setY(i, Math.max(y, -0.15)); tp.setX(i, x * (1 + 0.25 * Math.max(0, x))); }
+      tg.computeVertexNormals();
+      const tm = new THREE.InstancedMesh(tg, lavaMat({ toe: true, scale: 1.0, flow: [0.01, 0.006], hot: 0.12, width: 1 }), toes.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+      toes.forEach((t, i) => { Q.setFromEuler(E.set(0, t.ry, t.rz)); M4.compose(new THREE.Vector3(t.x, t.y, t.z), Q, new THREE.Vector3(t.sx, t.sy, t.sz)); tm.setMatrixAt(i, M4); });
+      tm.frustumCulled = false; gOut.add(tm); }
+    anchor(gOut, entry.x, SEA + 3, entry.z, 'entry', { radius: 6, range: 90 });
+    // a'a clinker levees: jagged dark rubble piled along both banks of every lava river
+    { const rr = mulberry(41), lv = [];
+      RIVERS.forEach(rv => rv.pts.forEach((q, i) => { const nx = rv.pts[Math.min(i + 1, rv.pts.length - 1)], pv = rv.pts[Math.max(i - 1, 0)], tx = nx[0] - pv[0], tz = nx[1] - pv[1], tl = Math.hypot(tx, tz) || 1;
+        for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) { const off = rv.w + 0.9 + rr() * 2.2, al = (rr() - 0.5) * 6, x = q[0] - tz / tl * off * sd + tx / tl * al, z = q[1] + tx / tl * off * sd + tz / tl * al, sc = 0.35 + rr() * rr() * 1.1;
+          lv.push({ x, y: carve(x, terrainH(x, z), z) + sc * 0.25, z, rx: rr() * 3, ry: rr() * 6, rz: rr() * 3, sx: sc * (0.8 + rr() * 0.6), sy: sc * (0.6 + rr() * 0.5), sz: sc * (0.8 + rr() * 0.6) }); } }));
+      gOut.add(instanced(boulderGeo(13, 0), mTerrain, lv, F, { lift: 0.6, lk: 0.9 })); }
     // sea
     const sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), seaMat(entry)); sea.position.y = SEA; sea.frustumCulled = false; gOut.add(sea);
     // terrace river + cascade
@@ -270,6 +321,7 @@ function build(ctx) {
       cl.push({ x, y: (top + bot) / 2, z, ry: Math.floor(cRnd() * 6) * 1.047 + 0.52, rx: (cRnd() - 0.5) * 0.03, rz: (cRnd() - 0.5) * 0.03, sx: cr * k, sy: h, sz: cr * k, c: new THREE.Color().setScalar(0.7 + cRnd() * 0.5) });
     }
     gOut.add(instanced(hexColumnGeo(), mCol, cl, F, { lift: 0.4, lk: 0.6 }));
+    { const p = at(stopS[5]); let best = null, bd = 1e9; cl.forEach(c => { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d > 3 && d < bd && c.y + c.sy / 2 < p.y + 1) { bd = d; best = c; } }); if (best) anchor(gOut, best.x, best.y + best.sy / 2, best.z, 'columns', { radius: 1.5, range: 25 }); }
   }
   prog(0.7);
   /* ---------- SET 5: lava tube down the flank ---------- */
@@ -286,6 +338,8 @@ function build(ctx) {
     sw.anchors.ceil.forEach((a) => { if (a.s < S.tubeIn + 4 || a.s > S.tubeOut - 4 || rnd() < 0.15) return; const h = 0.35 + rnd() * rnd() * 1.6; st.push({ x: a.x, y: a.y + 0.15, z: a.z, rx: (rnd() - 0.5) * 0.2, ry: rnd() * 6, rz: (rnd() - 0.5) * 0.2, sx: 0.7 + rnd() * 0.8, sy: h, sz: 0.7 + rnd() * 0.8 }); if (rnd() < 0.3) drips.push(a.x, a.y - h + 0.1, a.z, 2.5 + rnd() * 3, rnd(), a.y - h + 4.5 - (at(a.s).y - 2.4)); });
     sw.anchors.wall.forEach((a) => { if (a.s < S.tubeIn + 4 || a.s > S.tubeOut - 4 || rnd() < 0.6) return; if (a.y > at(a.s).y + 1) { const h = 0.2 + rnd() * 0.5; st.push({ x: a.x, y: a.y, z: a.z, rx: 0, ry: rnd() * 6, rz: 0, sx: 0.5 + rnd() * 0.4, sy: h, sz: 0.5 + rnd() * 0.4 }); } });
     gTu.add(instanced(stalactiteGeo(), mStal, st, F, { lift: -0.5, lk: 0.9 }));
+    { const p = at(stopS[4] + 6); let best = null, bd = 1e9; st.forEach(c => { const d = Math.hypot(c.x - p.x, c.y - c.sy * 0.5 - p.y - 1.5, c.z - p.z); if (c.sy > 0.6 && d < bd) { bd = d; best = c; } }); if (best) anchor(gTu, best.x, best.y - best.sy * 0.5, best.z, 'stalactite', { radius: 0.9, range: 12 }); }
+    { const p = at(stopS[4]); let best = tubeRiver[0], bd = 1e9; tubeRiver.forEach(q => { const d = Math.hypot(q[0] - p.x, q[2] - p.z); if (d < bd) { bd = d; best = q; } }); anchor(gTu, best[0], best[1] + 0.3, best[2], 'river', { radius: 1.3, range: 14 }); }
     const nd = drips.length / 6, dg = new THREE.BufferGeometry(), dp = new Float32Array(nd * 3), dd = new Float32Array(nd * 3);
     for (let i = 0; i < nd; i++) { dp.set(drips.slice(i * 6, i * 6 + 3), i * 3); dd.set([drips[i * 6 + 3], drips[i * 6 + 4], Math.max(0.5, at(S.tubeIn).y * 0 + drips[i * 6 + 5])], i * 3); }
     dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('aD', new THREE.BufferAttribute(dd, 3));
@@ -306,56 +360,65 @@ function build(ctx) {
     sw.anchors.wall.concat(sw.anchors.ceil).forEach(a => { if (Math.abs(a.s - S.mantle) > 42 || rnd() < 0.35) return; n.set(-a.nx, -a.ny, -a.nz).normalize();
       for (let k = 0; k < 5; k++) { const qq = new THREE.Quaternion().setFromUnitVectors(Y, n.clone().add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.9)).normalize()); const sc = 0.04 + rnd() * rnd() * 0.12;
         ol.push({ x: a.x + (rnd() - 0.5) * 0.8, y: a.y + (rnd() - 0.5) * 0.8, z: a.z + (rnd() - 0.5) * 0.8, q: qq, sx: sc, sy: sc * (1.5 + rnd() * 2), sz: sc, c: new THREE.Color().setHSL(0.24 + rnd() * 0.05, 0.7, 0.3 + rnd() * 0.2) }); } });
-    if (ol.length) gMa.add(instanced(crystalGeo(6, 0.45), mOliv, ol, F, { lk: 0.9 }));
+    if (ol.length) { gMa.add(instanced(crystalGeo(6, 0.45), mOliv, ol, F, { lk: 0.9 })); const p = at(stopS[6]); let best = ol[0], bd = 1e9; ol.forEach(c => { const d = Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z); if (d < bd) { bd = d; best = c; } }); anchor(gMa, best.x, best.y, best.z, 'olivine', { radius: 1.0, range: 14 }); }
   }
   prog(0.88);
 
   /* ---------- effects: steam / plume / flames (one draw call each), embers, ash, sky, stars, shimmer ---------- */
-  const steam = spriteSystem(puff, false), flames = spriteSystem(puff, true);
+  const steam = spriteSystem(steamA, false, true), flames = spriteSystem(puff, true, false);
   const warm = (k) => [1.0 * k, 0.42 * k, 0.16 * k];
-  // chamber: lake steam + shore vents
-  steam.add({ x: 0, y: CH.lake + 1, z: 0, n: 70, spread: 70, rise: 0.9, life: 14, s0: 3, s1: 10, warm: warm(1.4), cool: [0.08, 0.06, 0.055], wf: 0.8, a: 0.22 });
-  for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 38; steam.add({ x: Math.cos(a) * r, y: CH.lake + 0.5, z: Math.sin(a) * r, n: 14, spread: 3, rise: 1.4, life: 10, s0: 1.5, s1: 8, warm: warm(1.8), cool: [0.1, 0.08, 0.07], wf: 0.7, a: 0.3 }); }
+  // chamber: low rolling steam off the lake (underlit orange) + shore vents
+  steam.add({ x: 0, y: CH.lake + 1, z: 0, n: 60, spread: 70, rise: 0.8, life: 16, s0: 4, s1: 13, warm: warm(1.5), cool: [0.1, 0.075, 0.065], wf: 0.85, a: 0.24 });
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 38; steam.add({ x: Math.cos(a) * r, y: CH.lake + 0.5, z: Math.sin(a) * r, n: 12, spread: 3, rise: 1.3, life: 11, s0: 1.8, s1: 9, warm: warm(1.8), cool: [0.14, 0.11, 0.1], wf: 0.7, a: 0.3 }); }
   // shaft: gas rising around the column
-  steam.add({ x: 0, y: -80, z: 0, n: 40, spread: 22, rise: 2.2, life: 18, s0: 2, s1: 6, warm: warm(1.2), cool: [0.08, 0.05, 0.04], wf: 0.6, a: 0.16 });
-  // gallery vents: jets
-  gallery.forEach((v, i) => { steam.add({ x: v.x, y: v.y + 0.2, z: v.z, n: 22, spread: 0.8, rise: 2.8, life: 4.5, s0: 0.4, s1: 3.2, warm: [0.9, 0.82, 0.62], cool: [0.32, 0.31, 0.3], wf: 0.5, a: 0.45 });
-    if (i % 2 === 0) flames.add({ x: v.x, y: v.y + 0.05, z: v.z, n: 16, spread: 0.9, rise: 0.7, life: 1.2, s0: 0.45, s1: 0.12, warm: [0.25, 0.55, 2.2], cool: [0.05, 0.12, 0.9], wf: 0.7, a: 0.6 }); });
-  steam.add({ x: at(S.gallery).x, y: at(S.gallery).y + 3, z: at(S.gallery).z, n: 26, spread: 40, rise: 0.25, life: 16, s0: 5, s1: 11, warm: [0.5, 0.45, 0.3], cool: [0.3, 0.29, 0.26], wf: 0.6, a: 0.12 });
-  // crater: pond steam + ash plume
-  steam.add({ x: 0, y: POND.y + 0.5, z: 0, n: 22, spread: 18, rise: 1.6, life: 9, s0: 2, s1: 9, warm: warm(2.2), cool: [0.06, 0.05, 0.05], wf: 0.8, a: 0.25 });
-  steam.add({ x: 0, y: 14, z: 0, n: 90, spread: 16, rise: 6, life: 40, s0: 10, s1: 60, warm: warm(1.6), cool: [0.022, 0.022, 0.028], wf: 0.4, a: 0.5 });
-  // flank rivers: wisps; ocean entry: big plume
-  RIVERS.forEach(rv => rv.pts.forEach((q, i) => { if (i % 7 === 3) steam.add({ x: q[0], y: terrainH(q[0], q[1]) + 0.6, z: q[1], n: 4, spread: 4, rise: 1.0, life: 9, s0: 1, s1: 5, warm: warm(1.0), cool: [0.04, 0.04, 0.05], wf: 0.6, a: 0.2 }); }));
-  steam.add({ x: entry.x, y: SEA + 1, z: entry.z, n: 70, spread: 14, rise: 3.2, life: 22, s0: 4, s1: 34, warm: warm(2.0), cool: [0.1, 0.1, 0.11], wf: 0.5, a: 0.4 });
+  steam.add({ x: 0, y: -80, z: 0, n: 36, spread: 22, rise: 2.0, life: 18, s0: 2.5, s1: 7, warm: warm(1.2), cool: [0.09, 0.06, 0.05], wf: 0.6, a: 0.16 });
+  // gallery fumaroles: a white jet that rolls over into a slow billow, lit warm from the throat
+  gallery.forEach((v, i) => {
+    steam.add({ x: v.x, y: v.y + 0.5, z: v.z, n: 18, spread: 0.6, rise: 2.6, life: 5, s0: 0.5, s1: 3.4, warm: [1.1, 0.85, 0.55], cool: [0.5, 0.49, 0.46], wf: 0.35, a: 0.5 });
+    steam.add({ x: v.x, y: v.y + 2.2, z: v.z, n: 7, spread: 2.0, rise: 0.7, life: 12, s0: 2.5, s1: 7, warm: [0.6, 0.55, 0.42], cool: [0.36, 0.35, 0.33], wf: 0.3, a: 0.2 });
+    if (i % 2 === 0) flames.add({ x: v.x, y: v.y + 0.6, z: v.z, n: 14, spread: 0.6, rise: 0.7, life: 1.6, s0: 0.4, s1: 0.12, warm: [0.25, 0.55, 2.2], cool: [0.05, 0.12, 0.9], wf: 0.7, a: 0.55 }); });
+  steam.add({ x: at(S.gallery).x, y: at(S.gallery).y + 3, z: at(S.gallery).z, n: 18, spread: 40, rise: 0.2, life: 18, s0: 6, s1: 12, warm: [0.5, 0.45, 0.3], cool: [0.34, 0.33, 0.3], wf: 0.6, a: 0.1 });
+  // crater: pond steam + the ash plume: moonlit grey on top, lit orange from the lava underneath
+  steam.add({ x: 0, y: POND.y + 0.5, z: 0, n: 22, spread: 18, rise: 1.5, life: 9, s0: 2.5, s1: 10, warm: warm(2.2), cool: [0.12, 0.11, 0.11], wf: 0.8, a: 0.25 });
+  steam.add({ x: 0, y: 14, z: 0, n: 80, spread: 16, rise: 6, life: 40, s0: 12, s1: 64, warm: warm(1.7), cool: [0.1, 0.098, 0.11], wf: 0.4, a: 0.5 });
+  // flank rivers: wisps
+  RIVERS.forEach(rv => rv.pts.forEach((q, i) => { if (i % 7 === 3) steam.add({ x: q[0], y: terrainH(q[0], q[1]) + 0.6, z: q[1], n: 4, spread: 4, rise: 1.0, life: 9, s0: 1.5, s1: 6, warm: warm(1.0), cool: [0.1, 0.1, 0.12], wf: 0.6, a: 0.2 }); }));
+  // ocean entry: lava meets water. A boiling white base and a towering laze plume, white in the moonlight, orange underneath
+  steam.add({ x: entry.x, y: SEA + 0.5, z: entry.z, n: 26, spread: 7, rise: 2.4, life: 6, s0: 2, s1: 9, warm: [2.0, 1.0, 0.45], cool: [0.42, 0.42, 0.44], wf: 0.55, a: 0.5 });
+  steam.add({ x: entry.x, y: SEA + 3, z: entry.z, n: 60, spread: 14, rise: 3.2, life: 24, s0: 6, s1: 38, warm: warm(2.0), cool: [0.3, 0.31, 0.34], wf: 0.35, a: 0.42 });
   // tube: river steam
-  tubeRiver.forEach((q, i) => { if (i % 6 === 2) steam.add({ x: q[0], y: q[1] + 0.3, z: q[2], n: 3, spread: 1.5, rise: 0.5, life: 6, s0: 0.6, s1: 2.6, warm: warm(1.6), cool: [0.08, 0.05, 0.04], wf: 0.7, a: 0.22 }); });
-  // mantle: heat haze
+  tubeRiver.forEach((q, i) => { if (i % 6 === 2) steam.add({ x: q[0], y: q[1] + 0.3, z: q[2], n: 3, spread: 1.5, rise: 0.5, life: 7, s0: 0.8, s1: 3, warm: warm(1.6), cool: [0.1, 0.07, 0.06], wf: 0.7, a: 0.22 }); });
+  // mantle: heat haze puffs
   for (let s = S.mantle - 30; s < S.mantle + 30; s += 12) { const p = at(s); steam.add({ x: p.x, y: p.y - 3, z: p.z, n: 5, spread: 3, rise: 0.6, life: 8, s0: 1, s1: 4, warm: warm(2.0), cool: [0.1, 0.03, 0.02], wf: 0.8, a: 0.2 }); }
   scene.add(steam.finish()); scene.add(flames.finish());
-  const embers = new THREE.Points(motesGeo(900, 0.06), moteMat({ c1: [2.6, 0.75, 0.15], c2: [3.2, 1.9, 0.6], additive: true, dir: 1, box: 34 })); embers.frustumCulled = false; scene.add(embers);
-  const ash = new THREE.Points(motesGeo(700, 0.05), moteMat({ c1: [0.18, 0.17, 0.17], c2: [0.3, 0.28, 0.27], additive: false, dir: -0.35, box: 30 })); ash.frustumCulled = false; scene.add(ash);
-  // shimmer veils over the hottest lava
-  const shim = shimmerMat(0.055);
-  [[0, CH.lake + 0.4, 0, 60, 12, 0.3], [0, CH.lake + 0.4, 0, 60, 12, 1.9], [0, POND.y + 0.4, 0, 22, 9, 0.8], [0, POND.y + 0.4, 0, 22, 9, 2.4]].forEach(([x, y, z, w, h, ry]) => { const g = new THREE.PlaneGeometry(w, h, 1, 8); g.translate(0, h / 2, 0); const m = new THREE.Mesh(g, shim); m.position.set(x, y, z); m.rotation.y = ry; (y < -50 ? gCh : gOut).add(m); });
+  const embers = new THREE.Points(motesGeo(900, 0.06), moteMat({ c1: [1.6, 0.22, 0.03], c2: [3.2, 1.9, 0.6], additive: true, dir: 0.55, box: 34, cool: true })); embers.frustumCulled = false; scene.add(embers);
+  const ash = new THREE.Points(motesGeo(800, 0.05), moteMat({ c1: [0.3, 0.3, 0.33], c2: [0.5, 0.48, 0.5], additive: false, dir: -0.3, box: 30 })); ash.frustumCulled = false; scene.add(ash);
+  // heat haze: a few faint veils drifting up over the hottest lava (big, few, faded near the eye)
+  const haze = (grp, x, y, z, w, h, ry, k, rep) => { const g = new THREE.PlaneGeometry(w, h, 6, 4); g.translate(0, h / 2, 0); const m = new THREE.Mesh(g, shimmerMat(k, hazeN, rep)); m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 7; grp.add(m); return m; };
+  haze(gCh, 0, CH.lake + 0.3, 0, 70, 14, 0.3, 0.07, [4, 1]); haze(gCh, 0, CH.lake + 0.3, 0, 70, 14, 1.9, 0.07, [4, 1]);
+  haze(gOut, 0, POND.y + 0.3, 0, 24, 10, 0.8, 0.09, [2, 1]); haze(gOut, 0, POND.y + 0.3, 0, 24, 10, 2.4, 0.09, [2, 1]);
+  { const q = cascade[8]; haze(gOut, q[0], q[1] - 4, q[2], 14, 18, Math.atan2(toSea.x, toSea.z) + Math.PI / 2, 0.08, [1.5, 1.5]); }
+  { const s4 = stopS[4] + 8, p = at(s4), tg = tan(s4), sd = sideAt(s4); haze(gTu, p.x + sd.x * 2.3 * sideSign, p.y - 2.3, p.z + sd.z * 2.3 * sideSign, 16, 3, Math.atan2(tg.x, tg.z) - Math.PI / 2, 0.08, [3, 0.6]); }
+  { const p = at(S.mantle), tg = tan(S.mantle); haze(gMa, p.x, p.y - 3.4, p.z, 30, 4.5, Math.atan2(tg.x, tg.z) - Math.PI / 2, 0.1, [4, 0.7]); }
   // night sky + stars (follow the rider, drawn after opaque walls)
   const gSky = group(S.vent - 25, S.caveIn + 20, 95);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(370, 40, 20), skyMat()); sky.renderOrder = 5; sky.frustumCulled = false; gSky.add(sky);
   sky.material.uniforms.uGlowDir.value.set(0, 0.05, 0);
+  sky.material.uniforms.uMoon.value.set(toSea.x * 0.8 + Ts.x * 0.5, 0.5, toSea.z * 0.8 + Ts.z * 0.5).normalize();
   const stars = new THREE.Points(starsGeo(2200, 360), starMat()); stars.renderOrder = 6; stars.frustumCulled = false; gSky.add(stars);
   prog(0.95);
 
   /* ---------- mood keyframes along the ride (fog, lights, motes) ---------- */
   // [s, fog r,g,b (linear), density, hemi, embers, ash, localLightI, mode, heroI]
-  const night = [0.012, 0.013, 0.021];
+  const night = [0.026, 0.03, 0.046];
   const K = [
     [0, 0.0192, 0.0070, 0.0028, 0.0095, 0, 0.55, 0, 0, 0],
     [S.shaftIn - 10, 0.0175, 0.0063, 0.0024, 0.011, 0, 0.6, 0, 0, 0],
     [S.shaftIn + 10, 0.0158, 0.0056, 0.0021, 0.013, 0, 0.7, 0, 2200, 3],
     [S.shaftOut - 4, 0.0140, 0.0052, 0.0021, 0.015, 0, 0.6, 0, 2200, 3],
     [S.shaftOut + 12, 0.0105, 0.0045, 0.0024, 0.026, 0, 0.3, 0, 120, 1],
-    [S.galleryIn + 4, 0.03, 0.027, 0.018, 0.03, 0, 0.12, 0, 150, 1],
-    [S.gallery + 30, 0.028, 0.025, 0.017, 0.03, 0, 0.12, 0, 150, 1],
+    [S.galleryIn + 4, 0.036, 0.032, 0.021, 0.028, 0.06, 0.12, 0, 420, 1],
+    [S.gallery + 30, 0.034, 0.03, 0.02, 0.028, 0.06, 0.12, 0, 420, 1],
     [S.vent - 22, 0.0105, 0.0042, 0.0021, 0.03, 0, 0.35, 0, 120, 1],
     [S.vent - 4, 0.0070, 0.0042, 0.0042, 0.016, 0.3, 0.5, 0.2, 90, 1],
     [S.vent + 14, ...night, 0.0055, 1, 0.65, 0.6, 0, 0],
@@ -372,7 +435,7 @@ function build(ctx) {
   ].sort((a, b) => a[0] - b[0]);
   const HERO = [
     { p: new THREE.Vector3(0, CH.lake + 5, 0), c: new THREE.Color(1, 0.36, 0.1), I: 3000, a: L - 30, b: S.shaftIn + 30 },
-    { p: gallery[2].clone().add(new THREE.Vector3(0, 0.8, 0)), c: new THREE.Color(1, 0.55, 0.25), I: 600, a: S.galleryIn - 20, b: S.gallery + 40 },
+    { p: gallery[2].clone().add(new THREE.Vector3(0, 2.5, 0)), c: new THREE.Color(1, 0.6, 0.3), I: 850, a: S.galleryIn - 20, b: S.gallery + 40 },
     { p: new THREE.Vector3(0, 5, 0), c: new THREE.Color(1, 0.42, 0.12), I: 1500, a: S.vent - 25, b: S.tubeIn + 20 },
     { p: entry.clone().add(new THREE.Vector3(0, 8, 0)), c: new THREE.Color(1, 0.38, 0.1), I: 2600, a: S.tubeOut - 20, b: S.caveIn + 20 }
   ];
@@ -388,8 +451,8 @@ function build(ctx) {
     if (a[9] !== b[9]) kv[8] *= Math.abs(t - 0.5) * 2;     // fade the local light out and in when it changes mode
   }
 
-  const fr = ctx.mkF ? ctx.mkF() : null;
-  console.log('[volcano] built in', Math.round(performance.now() - t0), 'ms; emitters', F.count, 'tags', JSON.stringify(Object.fromEntries(Object.entries(S).map(([k, v]) => [k, Math.round(v)]))));
+  ENC = [(S.vent + 2) / L, (S.tubeIn + 2) / L, (S.tubeOut - 2) / L, (S.caveIn + 2) / L];
+  if (ctx.game && typeof ctx.game.target === 'function') TG.forEach(([o, opt]) => { try { ctx.game.target(o, opt); } catch (e) { /* older engine: skip this target */ } });
   prog(1);
   window.__volcano = { S, L, stopS, dbg: { tubeRiver, sideSign, stop4: at(stopS[4]).toArray(), side4: sideAt(stopS[4]).toArray() }, look(yaw, pitch = 0) { camera.rotation.set(pitch, yaw, 0, 'YXZ'); } };
 
@@ -399,7 +462,7 @@ function build(ctx) {
       U.time.value = t;
       const s = u * L; mood(s);
       bg.setRGB(kv[1], kv[2], kv[3]); scene.background.copy(bg); scene.fog.color.copy(bg); scene.fog.density = kv[4];
-      hemi.intensity = kv[5] * 3.4;
+      hemi.intensity = kv[5] * 5.5;
       embers.material.uniforms.uDensity.value = kv[6]; ash.material.uniforms.uDensity.value = kv[7];
       camera.getWorldPosition(camW);
       embers.material.uniforms.uCam.value.copy(camW); ash.material.uniforms.uCam.value.copy(camW);
@@ -410,7 +473,7 @@ function build(ctx) {
       if (mode === 3) L1.position.set(0, rp.y + 1, 0);
       else if (mode === 2) L1.position.set(rp.x + rs.x * 2.3 * sideSign, rp.y - 1.6, rp.z + rs.z * 2.3 * sideSign);
       else L1.position.set(rp.x, rp.y - 3.2, rp.z);
-      L1.intensity = mode === 0 ? 0 : kv[8]; L1.distance = mode === 3 ? 30 : 22;
+      L1.intensity = mode === 0 ? 0 : kv[8] * (0.92 + 0.08 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1.0));   // slow (< 0.2 Hz), +-8 % L1.distance = mode === 3 ? 30 : 22;
       // hero light: strongest set anchor in range, faded at the edges of its range
       let best = null, bw = 0;
       for (let i = 0; i < HERO.length; i++) { const h = HERO[i]; if (!inRange(s, h.a, h.b, 0)) continue; const w = Math.min(sstep(0, 25, wrapS(s - h.a)), sstep(0, 25, wrapS(h.b - s))); if (w > bw) { bw = w; best = h; } }
@@ -422,17 +485,17 @@ function build(ctx) {
 
 /* ---------- small helpers ---------- */
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function spriteSystem(tex, additive) {
+function spriteSystem(tex, additive, atlas) {
   const items = [], r = mulberry(additive ? 9 : 4);
   return {
     add(e) { for (let i = 0; i < e.n; i++) items.push([e.x, e.y, e.z, r(), e.life * (0.75 + 0.5 * r()), e.rise * (0.8 + 0.4 * r()), e.spread, e.s0, e.s1, e.wf, e.a, ...e.warm, ...e.cool]); },
     finish() {
-      const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.attributes.position = q.attributes.position;
+      const g = new THREE.InstancedBufferGeometry(), q = new THREE.CircleGeometry(0.5, 8); g.index = q.index; g.attributes.position = q.attributes.position;   // octagon: trims the empty corners
       const n = items.length, o = new Float32Array(n * 3), p = new Float32Array(n * 4), s = new Float32Array(n * 4), w = new Float32Array(n * 3), c = new Float32Array(n * 3);
       items.forEach((it, i) => { o.set(it.slice(0, 3), i * 3); p.set([it[3], it[4], it[5], it[6]], i * 4); s.set([it[7], it[8], it[9], it[10]], i * 4); w.set(it.slice(11, 14), i * 3); c.set(it.slice(14, 17), i * 3); });
       g.setAttribute('aOrigin', new THREE.InstancedBufferAttribute(o, 3)); g.setAttribute('aP', new THREE.InstancedBufferAttribute(p, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4));
       g.setAttribute('aWarm', new THREE.InstancedBufferAttribute(w, 3)); g.setAttribute('aCool', new THREE.InstancedBufferAttribute(c, 3)); g.instanceCount = n;
-      const m = new THREE.Mesh(g, spriteMat(tex, additive)); m.frustumCulled = false; m.renderOrder = 8; return m;
+      const m = new THREE.Mesh(g, spriteMat(tex, additive, atlas)); m.frustumCulled = false; m.renderOrder = 8; return m;
     }
   };
 }

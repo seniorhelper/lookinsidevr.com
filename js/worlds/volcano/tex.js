@@ -126,3 +126,32 @@ export function glowTex(S = 64) {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const r = Math.hypot(x / S - 0.5, y / S - 0.5) * 2, a = cl(1 - r) ** 2.2; const i = (y * S + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a * 255; }
   const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
+
+/* Billowing steam: 2x2 atlas of different cauliflower puffs (R = lit detail, A = alpha), soft to zero at every cell edge */
+export function steamAtlas(S = 256, seed = 13) {
+  const H = S / 2, d = new Uint8Array(S * S * 4), r = rng(seed);
+  const n1 = fbmField(H, 4, 4, seed + 1), n2 = fbmField(H, 8, 3, seed + 2);
+  for (let cell = 0; cell < 4; cell++) {
+    const lobes = []; const nl = 5 + Math.floor(r() * 4);
+    for (let k = 0; k < nl; k++) { const a = r() * 6.283, rr = (k === 0 ? 0 : 0.12 + r() * 0.16); lobes.push([0.5 + Math.cos(a) * rr, 0.5 + Math.sin(a) * rr * 0.8 - 0.03, 0.17 + r() * 0.12]); }
+    const ox = (cell % 2) * H, oy = Math.floor(cell / 2) * H, sh = Math.floor(r() * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < H; x++) {
+      const u = x / H, v = y / H, i = ((y + sh) % H) * H + ((x + sh * 3) % H);
+      let a = 0, lit = 0;
+      for (const [cx, cy, rad] of lobes) { const dd = Math.hypot(u - cx, v - cy) / rad; const k = cl(1 - dd * dd); a = Math.max(a, k); lit = Math.max(lit, k * cl(0.5 + (v - cy) / rad * 0.9)); }
+      const edge = cl((0.5 - Math.hypot(u - 0.5, v - 0.5)) * 9);              // nothing reaches the cell border (no atlas bleed)
+      const n = n1[i] * 0.65 + n2[i] * 0.35;
+      const al = cl(a * 1.25 * (0.55 + n * 0.9) - 0.12) * edge;
+      const o = ((oy + y) * S + ox + x) * 4;
+      d[o] = cl(0.35 + lit * 0.5 + (n - 0.5) * 0.6) * 255; d[o + 1] = d[o]; d[o + 2] = d[o]; d[o + 3] = al ** 1.3 * 255;
+    }
+  }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
+/* Tileable soft noise for haze veils (R only used) */
+export function hazeTex(S = 128, seed = 29) {
+  const n = fbmField(S, 4, 3, seed), d = new Uint8Array(S * S * 4);
+  for (let i = 0; i < S * S; i++) { const v = cl((n[i] - 0.3) * 2.2) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  return toTex(d, S, false);
+}
