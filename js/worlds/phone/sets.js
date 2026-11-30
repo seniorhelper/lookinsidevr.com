@@ -15,7 +15,7 @@ function strataMat(T) {
   float sy = (vWP.y + 200.0) / 2.4; float f = fract(sy); float li = floor(sy);
   float al = (vWP.x + vWP.z) ; float cu = step(f, 0.13);
   float via = step(fract(al / 7.0 + li * 0.37), 0.075) * step(0.5, fract(li * 0.5 + 0.25));
-  float fib = smoothstep(0.42, 0.30, length(vec2(fract(al * 1.3) - 0.5, (f - 0.56) * 2.4)));
+  float fib = smoothstep(0.36, 0.22, length(vec2(fract(al * 3.2) - 0.5, (fract(f * 3.0) - 0.5) * 1.6)));
   float isCu = max(cu, via);
   vec3 resin = mix(vec3(0.030, 0.028, 0.012), vec3(0.075, 0.072, 0.045), fib * step(0.2, f) * step(f, 0.92));
   diffuseColor.rgb = mix(resin, vec3(0.80, 0.42, 0.22), isCu);
@@ -96,7 +96,7 @@ export function buildSets(ctx, E, B) {
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const xx = dx0 + (dx1 - dx0) * i / n, zz = dz0 + (dz1 - dz0) * j / n; gb.v(xx, y, zz, 0, 1, 0, [1, 1, 1], (xx - dx0) / TS, (zz - dz0) / TS, [1, 1]); }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i; gb.quad(a, a + n + 1, a + n + 2, a + 1); }
     const g = gb.build(); g.deleteAttribute('aMR'); g.deleteAttribute('color');
-    const dieMat = new T.MeshPhysicalMaterial({ color: 0xc4cbe0, map: streets, metalness: 1, roughness: 0.14, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessRange: [240, 820], iridescenceThicknessMap: thick,
+    const dieMat = new T.MeshPhysicalMaterial({ color: 0xe0e6f4, map: streets, metalness: 1, roughness: 0.14, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessRange: [240, 820], iridescenceThicknessMap: thick,
       emissive: 0x39d6ff, emissiveMap: emis, emissiveIntensity: 1.0, envMapIntensity: 1.4 });
     dieMat.onBeforeCompile = sh => { wpPatch(sh); sh.uniforms.uTime = E.uTime; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float w = 0.5 + 0.5 * sin(dot(vWP.xz, vec2(0.21, 0.13)) - uTime * 1.3); totalEmissiveRadiance *= 0.12 + 0.88 * w * w * w; }'); };
@@ -116,7 +116,7 @@ export function buildSets(ctx, E, B) {
     }
     const keep = blocks.filter(b => { const d = clearAt(b[0], b[1]); return d > Math.max(b[2], b[3]) * 0.72 + 1.2 || b[4] < 0.5; });
     const bg = new T.BoxGeometry(1, 1, 1); bg.translate(0, 0.5, 0);
-    const blkMat = new T.MeshPhysicalMaterial({ color: 0xaab2c8, map: streets, metalness: 1, roughness: 0.2, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [300, 900], iridescenceThicknessMap: thick, envMapIntensity: 1.3 });
+    const blkMat = new T.MeshPhysicalMaterial({ color: 0xd6dcec, map: streets, metalness: 1, roughness: 0.2, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessRange: [300, 900], iridescenceThicknessMap: thick, envMapIntensity: 1.3 });
     const im = new T.InstancedMesh(bg, blkMat, keep.length); const m4 = new T.Matrix4();
     keep.forEach((b, i) => { m4.makeScale(b[2], b[4], b[3]); m4.setPosition(b[0], y, b[1]); im.setMatrixAt(i, m4); }); add(im, 'dieBlocks', 'hall');
     out.dieMat = dieMat; out.blkMat = blkMat;
@@ -161,9 +161,9 @@ export function buildSets(ctx, E, B) {
     // machined screw bosses and a rib along the inner face
     for (const bx of [-120, -64, 40, 86, 160, 236]) { const cy = new T.CylinderGeometry(2.2, 2.4, 9, 20); cy.translate(bx, y0 + 4.5, fz - 1.6); addGeo(gb, cy, null, [1, 1, 1], [1, 1]); }
     rbox(gb, { c: [(FRAME.x0 + FRAME.x1) / 2, 6.5, fz - 0.5], s: [FRAME.x1 - FRAME.x0, 1.2, 1.2], r: 0.3, col: [1, 1, 1], mr: [1, 1] });
-    for (let i = 0; i < gb.vc; i++) { gb.uv[i * 2] = gb.p[i * 3] / 9 + gb.p[i * 3 + 2] / 9; gb.uv[i * 2 + 1] = gb.p[i * 3 + 1] / 90; }
+    for (let i = 0; i < gb.vc; i++) { gb.uv[i * 2] = gb.p[i * 3] / 14 + gb.p[i * 3 + 2] / 14; gb.uv[i * 2 + 1] = gb.p[i * 3 + 1] / 6; }
     const br = ctex(brushedCanvas(64, 1024, 120, 90, 21), { srgb: false });
-    const fm = new T.MeshStandardMaterial({ color: 0xc8ccd3, metalness: 1, roughness: 0.55, roughnessMap: br, envMapIntensity: 1.2 });
+    const fm = new T.MeshStandardMaterial({ color: 0xb4b9c1, metalness: 1, roughness: 0.5, roughnessMap: br, envMapIntensity: 1.0 });
     const g = gb.build(); g.deleteAttribute('color'); add(new T.Mesh(g, fm), 'frame', 'frame');
     // antenna split filled with white polymer
     rbox(misc, { c: [ANT.x, (y0 + y1) / 2, fz + t / 2], s: [gap + 0.1, y1 - y0 - 0.05, t - 0.05], r: 0.3, col: lin('#dcdcd6'), mr: [0, 0.35] });
@@ -227,8 +227,8 @@ export function buildSets(ctx, E, B) {
         float aa = px * 1.2 + 0.02;
         float G = 1.0 - smoothstep(-aa, aa, gd), RB = 1.0 - smoothstep(-aa, aa, dd);
         vec3 sub = vec3(1.0, 0.07, 0.04) * img.r * RB * (1.0 - cp) * 2.6 + vec3(0.06, 0.25, 1.0) * img.b * RB * cp * 2.4 + vec3(0.12, 1.0, 0.2) * img.g * G * 2.2;
-        vec3 avg = img * vec3(0.55, 0.5, 0.5);
-        vec3 col = mix(sub, avg, smoothstep(0.18, 0.6, px)) + vec3(0.006, 0.007, 0.01);
+        vec3 avg = img * vec3(0.62, 0.55, 0.6) * 0.85;
+        vec3 col = mix(sub, avg, smoothstep(0.3, 0.85, px)) + vec3(0.006, 0.007, 0.01);
         float fo = 1.0 - exp(-uFogD * uFogD * vD * vD); col = mix(col, uFogC, fo);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -250,12 +250,12 @@ export function buildSets(ctx, E, B) {
       if (s < Math.PI * r) { const f = Math.PI / 2 + s / r; return [-a + r * Math.cos(f), r * Math.sin(f), Math.cos(f), Math.sin(f)]; } s -= Math.PI * r;
       return [-a + s, -r, 0, -1]; };
     const gb = new GB();
-    const COAT = [lin('#2b2c2f'), lin('#1b1b1d')], FOIL = [lin('#c87440'), lin('#c9ccd0')], SEP = lin('#d9e0e2');
+    const COAT = [lin('#55585e'), lin('#3c3d42')], FOIL = [lin('#c87440'), lin('#c9ccd0')], SEP = lin('#d9e0e2');
     for (let sheet = 0; sheet < 2; sheet++) {
       const off = sheet * p / 2, NSm = BATT.turns * 160 + 1; const prof = [];
       for (let i = 0; i < NSm; i++) { const th = i / (NSm - 1) * BATT.turns; const r = BATT.r0 + p * th + off; const s = st(r, th % 1 === 0 && i > 0 ? 0.99999 : th % 1); prof.push(s); }
       // inner + outer faces extruded along z
-      for (const side of [-1, 1]) { const base = gb.vc; const col = COAT[sheet], mr = [0, sheet ? 0.85 : 0.55];
+      for (const side of [-1, 1]) { const base = gb.vc; const col = COAT[sheet], mr = sheet ? [0.25, 0.62] : [0.45, 0.38];
         for (const pz of prof) { const x = Bx + pz[0] + pz[2] * side * t / 2, y = cy + pz[1] + pz[3] * side * t / 2;
           gb.v(x, y, zf, pz[2] * side, pz[3] * side, 0, col, 0, 0, mr); gb.v(x, y, zb, pz[2] * side, pz[3] * side, 0, col, 0, 0, mr); }
         for (let i = 0; i < prof.length - 1; i++) { const q = base + i * 2; if (side > 0) gb.quad(q, q + 1, q + 3, q + 2); else gb.quad(q, q + 2, q + 3, q + 1); } }
@@ -266,7 +266,8 @@ export function buildSets(ctx, E, B) {
         for (let i = 0; i < prof.length - 1; i++) { const q = base + i * 2; if (nz > 0) gb.quad(q, q + 1, q + 3, q + 2); else gb.quad(q, q + 2, q + 3, q + 1); } }
     }
     const bm = vmat({ env: 0.9, patch: sh => { wpPatch(sh); sh.uniforms.uTime = E.uTime; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float w = 0.5 + 0.5 * sin(vWP.z * 0.11 + vWP.y * 0.05 - uTime * 0.9); totalEmissiveRadiance += vec3(0.10, 0.55, 0.62) * (0.10 + 0.32 * w) * (1.0 - vMR.x) * step(0.5, vMR.y); }'); } });
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float w = 0.5 + 0.5 * sin(vWP.z * 0.11 + vWP.y * 0.05 - uTime * 0.9); totalEmissiveRadiance += vec3(0.05, 0.40, 0.48) * (0.035 + 0.16 * w * w) * step(vMR.x, 0.6) * step(0.3, vMR.y); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 g = vWP.xz * 9.0 + vWP.y * 4.0; vec2 i = floor(g), f = fract(g); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5), d = fract(sin(dot(i + vec2(1.0), vec2(12.9898, 78.233))) * 43758.5); float h = mix(mix(a, b, f.x), mix(c, d, f.x), f.y); diffuseColor.rgb *= 0.8 + 0.45 * h * step(0.3, vMR.y); }'); } });
     add(new T.Mesh(gb.build(), bm), 'roll', 'batt');
     // pouch floor (aluminium laminate)
     const fg = new GB(); rbox(fg, { c: [Bx, -0.2, (zf + zb) / 2 + 4], s: [2 * (a + ri.rMax) + 20, 0.4, zf - zb + 40], r: 0.1, col: lin('#9aa0a8'), mr: [1, 0.42] }); out.pouch = fg;

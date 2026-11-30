@@ -125,9 +125,10 @@ export function buildBoard(ctx, E) {
   function filletGeo() {   // concave solder meniscus: x 0..1 outward, y 0..1 up, z -0.5..0.5
     const gb = new GB(), S = 6, prof = [];
     for (let k = 0; k <= S; k++) { const t = k / S; const x = t, y = Math.pow(1 - t, 2.2); const dx = 1, dy = -2.2 * Math.pow(1 - t, 1.2); const l = Math.hypot(dx, dy); prof.push([x, y, -dy / l, dx / l]); }
-    const base = gb.vc; for (const z of [-0.5, 0.5]) for (const p of prof) gb.v(p[0], p[1], z, p[2], p[3], 0, C_TIN, 0, 0, [1, 0.12]);
-    const n = prof.length; for (let k = 0; k < n - 1; k++) gb.quad(base + k, base + n + k, base + n + k + 1, base + k + 1);
-    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]); for (const p of prof) gb.v(p[0], p[1], z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]);
+    const ZS = [-0.5, -0.38, -0.2, 0, 0.2, 0.38, 0.5], n = prof.length; const base = gb.vc;
+    for (const z of ZS) { const tp = 1 - Math.pow(Math.abs(z) * 2, 3) * 0.75; for (const p of prof) gb.v(p[0] * tp, p[1] * (0.35 + 0.65 * tp), z, p[2], p[3], z * 0.6, C_TIN, 0, 0, [1, 0.12]); }
+    for (let zi = 0; zi < ZS.length - 1; zi++) for (let k = 0; k < n - 1; k++) { const a = base + zi * n + k; gb.quad(a, a + n, a + n + 1, a + 1); }
+    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]); for (const p of prof) gb.v(p[0] * 0.25, p[1] * 0.5125, z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]);
       for (let k = 0; k < n - 1; k++) { if (s > 0) gb.i.push(b, b + 1 + k + 1, b + 1 + k); else gb.i.push(b, b + 1 + k, b + 1 + k + 1); } }
     return gb.build();
   }
@@ -149,11 +150,11 @@ export function buildBoard(ctx, E) {
   { const near = parts.filter(p => p.near); const g = filletGeo(); const n = near.length * 2; const [tint, lit] = instTint(n, () => [1, 1, 1, 1]);
     g.setAttribute('aTint', new T.InstancedBufferAttribute(tint, 3)); g.setAttribute('aLit', new T.InstancedBufferAttribute(lit, 1));
     const im = new T.InstancedMesh(g, partMat, n); let k = 0;
-    for (const p of near) { const Lh = p.ty.L / 2, W = p.ty.L * p.ty.w, H = p.ty.L * p.ty.h, hc = H * (p.ty.t === 2 ? 0.3 : 0.55), ext = Math.min(0.9, p.ty.L * 0.16 + 0.12);
+    for (const p of near) { const Lh = p.ty.L / 2, W = p.ty.L * p.ty.w, H = p.ty.L * p.ty.h, hc = Math.min(1.3, H * (p.ty.t === 2 ? 0.28 : 0.42)), ext = Math.max(0.12, Math.min(0.85, hc * 0.85));
       for (const sgn of [1, -1]) { const ang = (p.rot ? Math.PI / 2 : 0) + (sgn < 0 ? Math.PI : 0); q.setFromAxisAngle(UP, -ang + (p.rot ? Math.PI : 0));
         const dx = p.rot ? 0 : sgn * Lh, dz = p.rot ? -sgn * Lh : 0;
         // local +x of the fillet must point away from the part
-        const ox = p.rot ? 0 : sgn, oz = p.rot ? -sgn : 0; q.setFromAxisAngle(UP, Math.atan2(-oz, ox)); sc.set(ext, hc, W * 1.02); ps.set(p.x + dx, 0.04, p.z + dz); m4.compose(ps, q, sc); im.setMatrixAt(k++, m4);
+        const ox = p.rot ? 0 : sgn, oz = p.rot ? -sgn : 0; q.setFromAxisAngle(UP, Math.atan2(-oz, ox)); sc.set(ext, hc, W * 0.98); ps.set(p.x + dx, 0.04, p.z + dz); m4.compose(ps, q, sc); im.setMatrixAt(k++, m4);
         if (sgn > 0 && R() < 0.5) out.glints.push([p.x + dx + ox * ext * 0.25, hc * 0.5 + 0.05, p.z + dz + oz * ext * 0.25, ox * 0.7, 0.7, oz * 0.7]); } }
     add(im, 'fillets'); }
   const padMat = vmat({ inst: false, patch: sh => boardPatch(sh) });
@@ -181,13 +182,17 @@ export function buildBoard(ctx, E) {
 
   /* ---------- traces: copper under the mask, routed at 45 degrees ---------- */
   const traces = [];
+  const TG = new Uint8Array(Math.ceil(BW) * Math.ceil(BD)); const tgw = Math.ceil(BW);
+  const segCells = (a, c, rad) => { const out = []; const l = Math.hypot(c[0] - a[0], c[1] - a[1]); const n = Math.ceil(l / 0.8); for (let i = 0; i <= n; i++) { const x = a[0] + (c[0] - a[0]) * i / n, z = a[1] + (c[1] - a[1]) * i / n; for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) { const cx = Math.floor(x - BOARD.x0) + dx, cz = Math.floor(z - BOARD.z0) + dz; if (cx < 0 || cz < 0 || cx >= tgw || cz >= Math.ceil(BD)) return null; out.push(cz * tgw + cx); } } return out; };
   const dirs = [[1, 0], [0.7071, 0.7071], [0, 1], [-0.7071, 0.7071], [-1, 0], [-0.7071, -0.7071], [0, -1], [0.7071, -0.7071]];
-  for (let b = 0; b < 230; b++) {
-    let x, z; if (R() < 0.75) { const i = Math.floor(R() * NS); if (PY[i] > 12 || PY[i] < 0) { b--; continue; } x = PX[i] + (R() - 0.5) * 90; z = PZ[i] + (R() - 0.5) * 90; } else { x = BOARD.x0 + R() * BW; z = BOARD.z0 + R() * BD; }
+  for (let b = 0; b < 900 && traces.length < 520; b++) {
+    let x, z; if (R() < 0.75) { const i = Math.floor(R() * NS); if (PY[i] > 12 || PY[i] < 0) continue; x = PX[i] + (R() - 0.5) * 90; z = PZ[i] + (R() - 0.5) * 90; } else { x = BOARD.x0 + R() * BW; z = BOARD.z0 + R() * BD; }
     let d = Math.floor(R() * 4) * 2 + (R() < 0.25 ? 1 : 0); const pts = [[x, z]]; const segs = 2 + Math.floor(R() * 5);
     for (let s = 0; s < segs; s++) { const len = 5 + R() * 30; x += dirs[d][0] * len; z += dirs[d][1] * len; pts.push([x, z]); d = (d + (R() < 0.5 ? 1 : 7)) % 8; }
-    const nb = R() < 0.55 ? 1 + Math.floor(R() * 7) : 1; const w = 0.22 + R() * (nb > 1 ? 0.18 : 0.5); const sp = w + 0.35 + R() * 0.3;
+    const nb = R() < 0.55 ? 1 + Math.floor(R() * 7) : 1; const w = 0.14 + R() * (nb > 1 ? 0.12 : 0.3); const sp = w + 0.28 + R() * 0.25;
     const pulse = R() < 0.45 ? 1 : 0; const ph = R();
+    const rad = Math.ceil((nb * sp) / 2) + 1; let cells = []; let okB = true; for (let s = 0; s < pts.length - 1 && okB; s++) { const c = segCells(pts[s], pts[s + 1], rad); if (!c || c.some(q => TG[q])) okB = false; else cells = cells.concat(c); }
+    if (!okB) continue; cells.forEach(q => TG[q] = 1);
     for (let k = 0; k < nb; k++) traces.push({ pts: offsetLine(pts, (k - (nb - 1) / 2) * sp), w, pulse: pulse && (k % 2 === 0) ? 1 : 0, ph: ph + k * 0.07 });
   }
   function offsetLine(pts, off) {
@@ -205,16 +210,16 @@ export function buildBoard(ctx, E) {
   // trace mesh (raised 3.5 cm, bevelled sides)
   { const gb = new GB(), sA = []; const C = [1, 1, 1], MR = [0, 0.5]; const viaList = [];
     for (const tr of traces) {
-      const P = tr.pts, hw = tr.w / 2, h = 0.035; let s = 0;
+      const P = tr.pts, hw = tr.w / 2, h = 0.022; let s = 0;
       for (let i = 0; i < P.length; i++) {
         const a = P[Math.max(0, i - 1)], b = P[i], c = P[Math.min(P.length - 1, i + 1)];
         let tx_ = c[0] - a[0], tz_ = c[1] - a[1]; const l = Math.hypot(tx_, tz_) || 1; tx_ /= l; tz_ /= l; const nx = -tz_, nz = tx_;
         if (i > 0) s += Math.hypot(b[0] - a[0], b[1] - a[1]);
         const base = gb.vc;
-        gb.v(b[0] + nx * (hw + 0.05), 0.003, b[1] + nz * (hw + 0.05), nx * 0.6, 0.8, nz * 0.6, C, 0, 0, MR);
-        gb.v(b[0] + nx * hw, h, b[1] + nz * hw, nx * 0.25, 0.97, nz * 0.25, C, 0, 0, MR);
-        gb.v(b[0] - nx * hw, h, b[1] - nz * hw, -nx * 0.25, 0.97, -nz * 0.25, C, 0, 0, MR);
-        gb.v(b[0] - nx * (hw + 0.05), 0.003, b[1] - nz * (hw + 0.05), -nx * 0.6, 0.8, -nz * 0.6, C, 0, 0, MR);
+        gb.v(b[0] + nx * (hw + 0.05), 0.003, b[1] + nz * (hw + 0.05), nx * 0.35, 0.94, nz * 0.35, C, 0, 0, MR);
+        gb.v(b[0] + nx * hw, h, b[1] + nz * hw, nx * 0.08, 0.997, nz * 0.08, C, 0, 0, MR);
+        gb.v(b[0] - nx * hw, h, b[1] - nz * hw, -nx * 0.08, 0.997, -nz * 0.08, C, 0, 0, MR);
+        gb.v(b[0] - nx * (hw + 0.05), 0.003, b[1] - nz * (hw + 0.05), -nx * 0.35, 0.94, -nz * 0.35, C, 0, 0, MR);
         for (let k = 0; k < 4; k++) sA.push(s + tr.ph * 40, tr.pulse);
         if (i > 0) { const p0 = base - 4; for (let k = 0; k < 3; k++) gb.quad(p0 + k, base + k, base + k + 1, p0 + k + 1); }
       }
@@ -222,11 +227,11 @@ export function buildBoard(ctx, E) {
     }
     // small round pads where traces end
     const g = gb.build({ aS: { a: sA, n: 2 } });
-    const traceMat = vmat({ clearcoat: 1, ccr: 0.12, env: 0.9, patch: sh => {
+    const traceMat = vmat({ clearcoat: 0.8, ccr: 0.1, env: 0.55, patch: sh => {
       sh.uniforms.uPulseCol = { value: new T.Color(0x5fe8ff) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aS; varying vec2 vS;').replace('#include <color_vertex>', '#include <color_vertex>\nvS = aS;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; uniform vec3 uPulseCol;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.030, 0.105, 0.040), vec3(0.075, 0.150, 0.045), bt_.b) * (0.85 + 0.3 * bt_.a);')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.034, 0.120, 0.046), vec3(0.075, 0.150, 0.045), bt_.b) * (0.85 + 0.3 * bt_.a);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { float ph = fract((vS.x - uTime * 2.4) / 34.0); float d = (ph - 0.5) * 34.0; float pl = exp(-d * d / 6.0) * vS.y; totalEmissiveRadiance += uPulseCol * pl * 0.9; }`);
       boardPatch(sh);
@@ -342,7 +347,7 @@ export function buildBoard(ctx, E) {
     const gr = hx.createRadialGradient(64, 64, 10, 64, 64, 30); gr.addColorStop(0, '#060606'); gr.addColorStop(0.62, '#0c0c0c'); gr.addColorStop(0.72, '#8d9298'); gr.addColorStop(0.86, '#e2e6ea'); gr.addColorStop(1, '#c8ccd2');
     hx.fillStyle = gr; hx.beginPath(); hx.arc(64, 64, 30, 0, 7); hx.fill();
     const holes = ctex(hc); const brushed = ctex(brushedCanvas(512, 512, 120, 70, 9), { srgb: false, repeat: [1, 1] });
-    const mat = new T.MeshStandardMaterial({ map: holes, color: 0xeef0f3, metalness: 1, roughness: 0.62, roughnessMap: brushed, envMapIntensity: 1.1 });
+    const mat = new T.MeshStandardMaterial({ map: holes, color: 0xa7adb5, metalness: 1, roughness: 0.42, roughnessMap: brushed, envMapIntensity: 1.0 });
     out.canMat = mat; add(new T.Mesh(gb.build(), mat), 'cans'); out.cans = cans; }
 
   /* ---------- board base: deep green solder mask, clearcoat, glass weave, baked sun shadows + AO ---------- */
@@ -373,7 +378,7 @@ export function buildBoard(ctx, E) {
     const bt = new T.DataTexture(data, TW, TH, T.RGBAFormat); bt.generateMipmaps = true; bt.minFilter = T.LinearMipmapLinearFilter; bt.magFilter = T.LinearFilter; bt.anisotropy = 8; bt.needsUpdate = true;
     BOARD_U.uBoardTex.value = bt; BOARD_U.uBoardRect.value.set(BOARD.x0, BOARD.z0, 1 / BW, 1 / BD);
   }
-  { const weave = ctex(weaveCanvas(256), { srgb: false }); const wcol = ctex(weaveCanvas(256)); weave.anisotropy = 8;
+  { const weave = ctex(weaveCanvas(256, 175), { srgb: false }); const wcol = ctex(weaveCanvas(256, 222)); weave.anisotropy = 8;
     const gb = new GB(); const C = [1, 1, 1], MR = [0, 1];
     const rect = (x0, z0, x1, z1) => { const n = 6; const base = gb.vc; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * j / n; gb.v(x, 0, z, 0, 1, 0, C, x / 1.5, z / 1.5, MR); }
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i; gb.quad(a, a + n + 1, a + n + 2, a + 1); } };
@@ -381,7 +386,7 @@ export function buildBoard(ctx, E) {
     const holes = [PKG.hole, PMIC.hole];
     const xs = [BOARD.x0, BOARD.x1, ...holes.flatMap(h => [h[0], h[1]])].sort((a, b) => a - b), zs = [BOARD.z0, BOARD.z1, ...holes.flatMap(h => [h[2], h[3]])].sort((a, b) => a - b);
     for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2; if (holes.some(h => cx > h[0] && cx < h[1] && cz > h[2] && cz < h[3])) continue; if (xs[i + 1] - xs[i] < 0.01 || zs[j + 1] - zs[j] < 0.01) continue; rect(xs[i], zs[j], xs[i + 1], zs[j + 1]); }
-    const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: wcol, roughness: 0.72, roughnessMap: weave, bumpMap: weave, bumpScale: 0.6, clearcoat: 1, clearcoatRoughness: 0.09, metalness: 0, envMapIntensity: 0.9 });
+    const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: wcol, roughness: 0.75, roughnessMap: weave, bumpMap: weave, bumpScale: 0.05, clearcoat: 0.65, clearcoatRoughness: 0.13, metalness: 0, envMapIntensity: 0.5 });
     mat.onBeforeCompile = sh => { boardPatch(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   diffuseColor.rgb *= mix(vec3(0.020, 0.090, 0.040), vec3(0.060, 0.125, 0.036), bt_.b) * (0.8 + 0.4 * bt_.a);`); };
     mat.customProgramCacheKey = () => 'phone-board';

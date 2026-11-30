@@ -146,7 +146,7 @@ export function ctex(c, o = {}) {
   if (o.repeat) t.repeat.set(o.repeat[0], o.repeat[1]); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t;
 }
 // glass-fibre weave (plain weave of fibre bundles) used as bump + roughness detail under the solder mask
-export function weaveCanvas(N = 256) {
+export function weaveCanvas(N = 256, lo = 0) {
   const [c, x] = canvas(N, N); const img = x.createImageData(N, N), d = img.data; const nz = noise2(7);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const u = i / N * 4, v = j / N * 4; const cu = Math.floor(u), cv = Math.floor(v); const fu = u - cu, fv = v - cv;
@@ -155,7 +155,7 @@ export function weaveCanvas(N = 256) {
     let h = over ? a * (0.6 + 0.4 * Math.sin(fu * Math.PI)) : b * (0.6 + 0.4 * Math.sin(fv * Math.PI));
     const fib = 0.5 + 0.5 * Math.sin((over ? v : u) * 60 + nz(i * 0.3, j * 0.3) * 3);
     h = h * 0.8 + fib * 0.2;
-    const g = Math.max(0, Math.min(255, h * 255)); const k = (j * N + i) * 4;
+    const g = Math.max(0, Math.min(255, lo + h * (255 - lo))); const k = (j * N + i) * 4;
     d[k] = d[k + 1] = d[k + 2] = g; d[k + 3] = 255;
   }
   x.putImageData(img, 0, 0); return c;

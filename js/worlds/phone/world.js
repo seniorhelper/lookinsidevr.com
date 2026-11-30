@@ -78,12 +78,13 @@ export default {
 
     /* ---------- moods: fog, light and sky per set, blended along the route ---------- */
     const MOODS = {
-      board:   { fog: '#4a3326', fd: 0.0125, sun: '#ffb46e', si: 3.4, sd: [-1, 0.2, 0.45], hs: '#7f97c2', hg: '#2a1a10', hi: 0.6, ex: 1.0, top: '#25314a', hor: '#c27a4a', bot: '#2a1d15', glow: 1, dust: '#ffd2a0', da: 1, ga: 1, env: 0 },
+      board:   { fog: '#2a1e17', fd: 0.0135, sun: '#ffb06a', si: 3.6, sd: [-1, 0.2, 0.45], hs: '#7f97c2', hg: '#1f150c', hi: 0.5, ex: 0.95, top: '#0b1222', hor: '#6e3c22', bot: '#1a130d', glow: 1, dust: '#ffd2a0', da: 1, ga: 1, env: 0 },
       under:   { fog: '#1c130d', fd: 0.026, sun: '#ffb46e', si: 1.2, sd: [-1, 0.2, 0.45], hs: '#4a5670', hg: '#120c08', hi: 0.25, ex: 1.2, top: '#120d0a', hor: '#2c1c12', bot: '#0c0806', glow: 0.15, dust: '#ffc890', da: 0.5, ga: 0.6, env: 0 },
-      die:     { fog: '#0b1338', fd: 0.016, sun: '#d2e2ff', si: 2.4, sd: [0.35, 0.85, 0.3], hs: '#8a7cff', hg: '#0a1020', hi: 0.7, ex: 1.05, top: '#04071a', hor: '#0b1338', bot: '#0b1338', glow: 0, dust: '#a8c8ff', da: 0.7, ga: 1, env: 1 },
-      antenna: { fog: '#3e302a', fd: 0.012, sun: '#ffbd80', si: 3.2, sd: [-1, 0.2, 0.45], hs: '#8aa0c8', hg: '#2a1a10', hi: 0.6, ex: 1.0, top: '#25314a', hor: '#b8784e', bot: '#2a1d15', glow: 1, dust: '#ffd2a0', da: 1, ga: 1, env: 0 },
+      die:     { fog: '#0a1030', fd: 0.014, sun: '#e2ecff', si: 3.6, sd: [0.45, 0.6, 0.35], hs: '#9a8cff', hg: '#101a30', hi: 1.1, ex: 1.25, top: '#04071a', hor: '#0b1338', bot: '#0b1338', glow: 0, dust: '#a8c8ff', da: 0.7, ga: 1, env: 1 },
+      antenna: { fog: '#30241e', fd: 0.012, sun: '#ffbd80', si: 3.4, sd: [-1, 0.2, 0.45], hs: '#8aa0c8', hg: '#1f150c', hi: 0.55, ex: 0.95, top: '#161c2c', hor: '#7e4a30', bot: '#1f160f', glow: 1, dust: '#ffd2a0', da: 1, ga: 1, env: 0 },
       screen:  { fog: '#05060d', fd: 0.0105, sun: '#aab8ff', si: 0.5, sd: [0.2, 0.9, 0.1], hs: '#6070a0', hg: '#05060d', hi: 0.25, ex: 1.0, top: '#020308', hor: '#05060d', bot: '#05060d', glow: 0, dust: '#b8c4ff', da: 0.35, ga: 0.4, env: 1 },
-      battery: { fog: '#071a20', fd: 0.018, sun: '#c4f0ff', si: 1.1, sd: [0.3, 0.8, 0.5], hs: '#5fd6d0', hg: '#03100f', hi: 0.5, ex: 1.12, top: '#020a0c', hor: '#071a20', bot: '#071a20', glow: 0, dust: '#8ff5e8', da: 0.55, ga: 0.6, env: 1 }
+      battery: { fog: '#05161b', fd: 0.016, sun: '#ffe2c0', si: 2.6, sd: [0.5, 0.35, 0.8], hs: '#7fb8c8', hg: '#3a8a96', hi: 0.9, ex: 1.15, top: '#020608', hor: '#040c10', bot: '#040c10', glow: 0, dust: '#8ff5e8', da: 0.55, ga: 0.6, env: 1 },
+      slot:    { fog: '#04141a', fd: 0.014, sun: '#a8f0ff', si: 2.4, sd: [0.12, -0.42, 0.9], hs: '#5aa8b8', hg: '#2a6a78', hi: 0.8, ex: 1.15, top: '#020608', hor: '#04141a', bot: '#04141a', glow: 0, dust: '#8ff5e8', da: 0.5, ga: 0.5, env: 1 },
     };
     const FIELDS = ['fog3', 'fd', 'sun3', 'si', 'sd3', 'hs3', 'hg3', 'hi', 'ex', 'top3', 'hor3', 'bot3', 'glow', 'dust3', 'da', 'ga', 'env'];
     const vec = m => { const o = []; for (const f of FIELDS) { const k = f.replace('3', ''); const v = m[k]; if (f.endsWith('3')) { if (typeof v === 'string') o.push(...lin(v)); else { const l = Math.hypot(...v); o.push(v[0] / l, v[1] / l, v[2] / l); } } else o.push(v); } return o; };
@@ -107,9 +108,10 @@ export default {
       return s;
     }
     const sp = sunBoard.clone().multiplyScalar(40);
-    const warmEnv = pmrem.fromScene(envScene('#3a4a6a', '#b0663a', '#1a120c', [
+    const warmEnv = pmrem.fromScene(envScene('#4a5c80', '#8a6450', '#1a140f', [
       { pos: [sp.x, sp.y + 2, sp.z], w: 34, h: 10, c: '#ffc080', i: 14 }, { pos: [0, 45, 0], w: 50, h: 50, c: '#9fb6ff', i: 1.4 }, { pos: [30, 14, -30], w: 8, h: 40, c: '#ffffff', i: 3 }, { pos: [-20, 8, -42], w: 30, h: 4, c: '#ffe2c0', i: 4 }]), 0.02).texture;
-    const coolEnv = pmrem.fromScene(envScene('#1a1640', '#3a4aa0', '#05060c', [
+    const coolEnv = pmrem.fromScene(envScene('#2a2660', '#5a6ad0', '#0a0c18', [
+      { pos: [-10, 30, -30], w: 60, h: 3, c: '#ffffff', i: 8 }, { pos: [20, 28, 30], w: 60, h: 3, c: '#bfe0ff', i: 8 },
       { pos: [14, 40, 10], w: 30, h: 30, c: '#cfe0ff', i: 6 }, { pos: [-40, 12, 0], w: 6, h: 40, c: '#ff7ad9', i: 5 }, { pos: [40, 10, -20], w: 6, h: 40, c: '#5ffff0', i: 5 }, { pos: [0, 6, 45], w: 40, h: 5, c: '#ffd080', i: 4 }]), 0.02).texture;
     scene.environment = warmEnv; let envNow = 0; prog(0.15); const tEnv = performance.now() - t0;
 
@@ -146,16 +148,16 @@ export default {
     const box = (x0, y0, z0, x1, y1, z1) => new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
     const geoBox = name => { const m = meshes.find(q => q.name === name); m.geometry.computeBoundingBox(); return m.geometry.boundingBox.clone(); };
     const ZONES = {
-      board: { b: box(BOARD.x0, -3, BOARD.z0, BOARD.x1, 14, BOARD.z1), see: p => p.y > -7 && p.z < 166 },
-      hall: { b: box(HALL.x - HALL.sx / 2 - 20, -30, HALL.z - HALL.sz / 2 - 20, HALL.x + HALL.sx / 2 + 4, -5, HALL.z + HALL.sz / 2 + 2), see: p => p.y < -2 },
+      board: { b: box(BOARD.x0, -3, BOARD.z0, BOARD.x1, 14, BOARD.z1), see: p => p.y > -7 && p.z < 166, now: p => p.y > -8 && p.z < 170 },
+      hall: { b: box(HALL.x - HALL.sx / 2 - 20, -30, HALL.z - HALL.sz / 2 - 20, HALL.x + HALL.sx / 2 + 4, -5, HALL.z + HALL.sz / 2 + 2), see: p => p.y < -2, now: p => p.y < 1.5 },
       corrA: { b: geoBox('corridorA'), see: p => p.y < 3 }, corrB: { b: geoBox('corridorB'), see: p => p.y < 3 },
       frame: { b: box(FRAME.x0, -3, FRAME.z - 12, FRAME.x1, FRAME.top + 1, FRAME.z + FRAME.t), see: p => p.y > -5 && p.z > 40 },
-      screen: { b: box(SCREEN.x0, SCREEN.y - 1, SCREEN.z0, SCREEN.x1, SCREEN.y + 8, SCREEN.z1), see: p => p.y > 12 && p.z > 140 },
+      screen: { b: box(SCREEN.x0, SCREEN.y - 1, SCREEN.z0, SCREEN.x1, SCREEN.y + 8, SCREEN.z1), see: p => p.y > 12 && p.z > 140, now: p => p.y > 8 },
       batt: { b: box(BATT.x - 60, -1, BATT.zb - 25, BATT.x + 60, 60, BATT.zf + 25), see: p => p.y > -5 && p.x > 100 }
     };
     const NBins = 512, vis = {}; const pp = new T.Vector3(), win = Math.round(95 / (L / NS));
     for (const z in ZONES) { const Z = ZONES[z], a = new Uint8Array(NBins);
-      for (let b = 0; b < NBins; b++) { const c = Math.round(b / NBins * NS); for (let k = -win; k <= win; k++) { const i = ((c + k) % NS + NS) % NS; pp.set(SP[i * 3], SP[i * 3 + 1], SP[i * 3 + 2]); if (Z.see(pp) && Z.b.distanceToPoint(pp) < 115) { a[b] = 1; break; } } }
+      for (let b = 0; b < NBins; b++) { const c = Math.round(b / NBins * NS) % NS; pp.set(SP[c * 3], SP[c * 3 + 1], SP[c * 3 + 2]); if (Z.now && !Z.now(pp)) continue; for (let k = -win; k <= win; k++) { const i = ((c + k) % NS + NS) % NS; pp.set(SP[i * 3], SP[i * 3 + 1], SP[i * 3 + 2]); if (Z.see(pp) && Z.b.distanceToPoint(pp) < 115) { a[b] = 1; break; } } }
       vis[z] = a; }
     const wrapU = u => ((u % 1) + 1) % 1;
     const cullables = meshes.filter(m => zoneOf.get(m) !== 'all').map(m => { const a = vis[zoneOf.get(m)]; return { obj: m, test: u => a[Math.floor(wrapU(u) * NBins) % NBins] === 1 }; });

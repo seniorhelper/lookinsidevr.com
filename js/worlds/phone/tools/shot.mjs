@@ -31,7 +31,7 @@ if (cmd === 'load') {
   await ev(`(function(){ const o=document.getElementById('overlay'); if(o) o.hidden=true; return 1; })()`);
   await sleep(800); await shot(a2); console.log('stop', a1, JSON.stringify(await ev('__liv.info()')));
 } else if (cmd === 'at') {
-  await ev(`__liv.hideUI(); __liv.set('speed',0); __liv.at(${a1}); 1`); await sleep(2200);
+  await ev(`__liv.hideUI(); __liv.set('speed',0); __liv.at(${a1}); 1`); await sleep(7000);
   await shot(a2); console.log('u', a1, JSON.stringify(await ev('__liv.info()')));
 } else if (cmd === 'eval') { console.log(JSON.stringify(await ev(a1), null, 1)); }
 await sleep(200);
