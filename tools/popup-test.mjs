@@ -1,4 +1,5 @@
-// Pop-up / stuck-state test for the classic worlds. Every panel must close by itself or via a gaze-dwell button.
+// Pop-up / stuck-state test (classic and v2 worlds; route-graph worlds also get the fork / choose-your-path checks).
+// LIV_CDP_PORT sets the first debug port (default 9870). Every panel must close by itself or via a gaze-dwell button.
 // usage: (server running) node tools/popup-test.mjs [baseUrl] [worlds,comma,separated] [extraQuery]
 import { launch, wait } from './cdp.mjs';
 
@@ -13,10 +14,11 @@ const MONITOR = `(() => { if (window.__mon) return; const m = window.__mon = { v
     m.tv = u.toast ? m.tv + dt : 0; if (m.tv > 11.5) { m.v.push('toast stuck >11s: ' + u.toastTitle); m.tv = -999; }
     if (u.info !== (u.state === 'intro' || u.state === 'stop')) m.v.push('info panel vs state: ' + u.state + ' info=' + u.info);
     if (u.settings !== (u.state === 'settings')) m.v.push('settings vs state: ' + u.state);
+    if (u.choice !== undefined && u.choice !== (u.state === 'choose')) m.v.push('choice panel vs state: ' + u.state + ' choice=' + u.choice);
   }, 100); })()`;
 
 async function run(world) {
-  const b = await launch(9870 + results.length);
+  const b = await launch(+(process.env.LIV_CDP_PORT || 9870) + results.length, { width: +(process.env.LIV_W || 1280), height: +(process.env.LIV_H || 800) });   // LIV_W/LIV_H: smaller = faster on software GL
   const log = [];
   const fail = msg => { log.push('FAIL ' + msg); };
   const ok = msg => log.push('ok   ' + msg);
@@ -105,6 +107,35 @@ async function run(world) {
       await gaze('Continue ride', `${S} u.state==='ride'`, 'continue after lap');
     } else {
       await gaze('Close settings', `__liv.ui().state==='ride'`, 'close settings (no lap in this world)');
+    }
+    // route-graph worlds: forks offer a choice of paths (gaze picks one, settings return to it, nobody gets stuck)
+    if (await p.eval('!!__liv.route')) {
+      const R = () => p.eval('__liv.route()');
+      const trunks = (await R()).segs.filter(x => x.junction);
+      const toFork = async t => { await p.eval(`__liv.goSeg(${JSON.stringify(t.id)}, ${t.len - 24})`); return p.until(`${S} u.state==='choose' && u.choice`, 30000, 150); };
+      await p.eval(`__liv.set('speed', 1)`);
+      for (const t of trunks) {
+        if (!await toFork(t)) { fail(`fork ${t.junction}: choice panel never opened ${JSON.stringify(await ui())}`); continue; }
+        ok(`fork ${t.junction}: choice panel opened`);
+        const r = await R(); const pick = r.choices.find(c => c.label !== r.def) || r.choices[0];
+        if (r.choices.length < 2 || r.choices.length > 4) fail(`fork ${t.junction}: ${r.choices.length} choices`);
+        const vb = (await ui()).buttons; if (!r.choices.every(c => vb.includes(c.label))) fail(`fork ${t.junction}: not every choice has a visible button ${JSON.stringify(vb)}`);
+        await gaze(pick.label, `${S} u.state==='ride' && !u.choice`, `fork ${t.junction}: pick "${pick.label}" by gaze`);
+        if ((await R()).chosen[t.junction] !== pick.seg) fail(`fork ${t.junction}: chosen ${JSON.stringify((await R()).chosen)} not ${pick.seg}`);
+        if (await p.until(`__liv.route().seg === ${JSON.stringify(pick.seg)}`, 40000, 150)) ok(`fork ${t.junction}: rode onto ${pick.seg}`); else fail(`fork ${t.junction}: never entered ${pick.seg} ${JSON.stringify(await R())}`);
+        if (!await p.until(`!__liv.ui().toast`, 11000)) fail(`fork ${t.junction}: pick toast stuck`);
+      }
+      // settings opened while choosing come back to the choice
+      if (await toFork(trunks[0])) {
+        await gaze('Settings', `${S} u.state==='settings' && !u.choice`, 'fork: open settings while choosing');
+        await gaze('Close settings', `${S} u.state==='choose' && u.choice`, 'fork: close settings back to the choice');
+        await p.eval('__liv.look(0, 1.1)');
+        // nobody gets stuck: with no input the default branch is taken within ~10 s
+        const rr0 = await R(); const def = rr0.choices.find(c => c.label === rr0.def);
+        if (await p.until(`${S} u.state==='ride' && !u.choice`, 14000, 200)) ok('fork: default auto-picked after the countdown'); else fail('fork: stuck waiting for a choice');
+        if (def && (await R()).chosen[trunks[0].junction] !== def.seg) fail(`fork: auto-pick took ${JSON.stringify((await R()).chosen)} not ${def.seg}`);
+        if (await p.until(`!__liv.ui().toast`, 11000)) ok('fork: auto-pick toast closed by itself'); else fail('fork: auto-pick toast stuck');
+      } else fail('fork: could not reopen the choice');
     }
     const st0 = (await ui()).state; await wait(1500);
     const mon = await p.eval('__mon.v'); mon.forEach(v => fail('monitor: ' + v));
