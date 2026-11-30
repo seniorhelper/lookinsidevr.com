@@ -201,7 +201,7 @@ async function buildBody(ctx) {
     if (kind === 'brain') return M.membrane(Object.assign({ sss: 0xff4a80, rimCol: 0xffa0d0, opMin: 0.08, opMax: 0.8 }, c));
     if (kind === 'alveoli') return M.membrane(Object.assign({ sss: 0xff5a5a, opMin: 0.14, rimCol: 0xffc0c0 }, c));
     if (kind === 'gut') return M.membrane(Object.assign({ sss: 0xff6a50, opMin: 0.2, rimCol: 0xffb090 }, c));
-    if (kind === 'hand') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, sss: 0xff5040, opMin: 0.25, rimCol: 0xffa090 }, c));
+    if (kind === 'hand') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, sss: 0xff5040, opMin: 0.5, glow: 0x4a2018, rimCol: 0xffa090, detail: [14, 11, 0.45] }, c));
     if (kind === 'kidney') return M.membrane(Object.assign({ sss: 0xff7040, opMin: 0.18, rimCol: 0xffc090 }, c));
     return M.membrane(Object.assign({}, c));
   };
@@ -238,7 +238,10 @@ async function buildBody(ctx) {
     if (kind === 'vein') { lastShade = 0.6 + 0.6 * n; const ov = 1 / Math.sqrt(ca * ca + (sa / 0.8) * (sa / 0.8)); return ov * (1 + (n - 0.5) * 0.1); }   // veins sag into an oval
     lastShade = 0.62 + 0.6 * n;
     // arteries: smooth glistening intima with faint longitudinal folds
-    return 1 + (n - 0.5) * 0.08 + 0.018 * Math.pow(Math.abs(Math.sin(a * 9 + n * 2)), 3);
+    // big elastic arteries (the aorta) also carry soft ridges that run along the vessel
+    const big = sm(4.25, 4.6, R.r);
+    lastShade -= 0.12 * big * Math.pow(Math.abs(Math.sin(a * 4 + n * 3)), 2);
+    return 1 + (n - 0.5) * 0.08 + 0.018 * Math.pow(Math.abs(Math.sin(a * 9 + n * 2)), 3) + 0.03 * big * Math.pow(Math.abs(Math.sin(a * 4 + n * 3)), 2);
   };
   const ringsFor = (k, a, b, step) => {
     const n = Math.max(2, Math.ceil((b - a) / step) + 1), rings = [];
@@ -262,7 +265,8 @@ async function buildBody(ctx) {
         else if (z.kind === 'marrow') { step = 0.8; radial = 56; around = 10; }
         else if (z.kind === 'cap') { step = 0.25; radial = 30; around = 1; texLen = 6; }
         else if (z.kind === 'vein') { radial = 32; around = 3; }
-        else if (z.kind !== 'artery') { around = 2; }
+        else if (z.kind === 'artery') { radial = 48; }
+        else { around = 2; }
         const geo = ringTube(THREE, ringsFor(g.k, a, b, step), radial, { inward: true, around, texLen, pulse: true, disp: dispFor(z.kind), twist: z.kind === 'heart' ? 0.4 : 0, shade: mat.vertexColors ? shadeFn : null });
         const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; if (mat.transparent) mesh.renderOrder = 3;
         scene.add(mesh); zoneMeshes.push({ mesh, k: g.k, a, b, kind: z.kind, mat });
@@ -339,7 +343,7 @@ async function buildBody(ctx) {
 
   /* ---------- moods per place: fog, light colour, back-light anchor ---------- */
   const mood = (fog, dens, backCol, backI, sky, ground, hemiI) => ({ fog: new THREE.Color(fog), dens, backCol: new THREE.Color(backCol), backI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI });
-  const ARTV = mood(0x2a060a, 0.040, 0xff7a58, 8, 0xffb0a0, 0x140305, 0.3);
+  const ARTV = mood(0x30090a, 0.040, 0xff7a58, 8, 0xffb0a0, 0x140305, 0.3);
   const VEINV = mood(0x1a0510, 0.044, 0xb86090, 7, 0xb090b0, 0x0c0308, 0.26);
   const MOODS = {
     marrow: mood(0x3a1206, 0.046, 0xffa050, 120, 0xffb880, 0x1e0604, 0.4),
@@ -350,7 +354,7 @@ async function buildBody(ctx) {
     liver: mood(0x301006, 0.036, 0xffb070, 100, 0xffb890, 0x180604, 0.35),
     kidney: mood(0x3a1408, 0.032, 0xffc070, 110, 0xffd0a0, 0x1a0604, 0.4),
     toes: mood(0x3a0c0e, 0.050, 0xffb090, 40, 0xffa090, 0x180405, 0.3),
-    hand: mood(0x2a0810, 0.05, 0xff6a50, 70, 0xffa090, 0x140306, 0.3),
+    hand: mood(0x3a1014, 0.045, 0xff9070, 90, 0xffa090, 0x180406, 0.36),
     gut: mood(0x3a140c, 0.04, 0xffa070, 90, 0xffc0a0, 0x1a0604, 0.35)
   };
   const fogC = new THREE.Color(), cTmp = new THREE.Color();

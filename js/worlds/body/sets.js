@@ -185,12 +185,12 @@ export function buildSets(C) {
     const lump = (amp, f) => (q, a, Rg) => 1 + (noise3(Rg.p[0] * f + a * 0.7, Rg.p[1] * f, Rg.p[2] * f) - 0.5) * amp + 0.05 * Math.sin(a * 5 + Rg.s * 0.8);
     for (let k = 0; k < nP; k++) {
       const a = k * 6.2832 / nP + (left ? 1.0 : 0.9) + 3.1416 / (left ? 2 : 3);
-      const dmB = inV.dmV + 13, rcB = rAt(i, dmB) * 1.05, dmT = inV.dmV + 8.2, rcT = rAt(i, dmT) * 0.5;
+      const dmB = inV.dmV + 13, rcB = rAt(i, dmB) * 1.15, dmT = inV.dmV + 8.2, rcT = rAt(i, dmT) * 0.5;
       const base = P(i, dmB, Math.cos(a) * rcB, Math.sin(a) * rcB), tip = P(i, dmT, Math.cos(a) * rcT, Math.sin(a) * rcT);
       const mid = V().lerpVectors(base, tip, 0.5).add(V().set(R(-0.5, 0.5), R(-0.5, 0.5), R(-0.5, 0.5)));
       mus.push(extTube([base.toArray(), mid.toArray(), tip.toArray()], t => 1.95 - 1.15 * Math.pow(t, 0.7) + 0.5 * Math.pow(1 - t, 6), 16, 0.45, null, lump(0.28, 0.5)));
       // roots: buttresses that spread into the trabeculae of the wall
-      for (let q = 0; q < 3; q++) { const ra2 = a + R(-0.3, 0.3), root = P(i, dmB + R(-3.5, 4.5), Math.cos(ra2) * rcB * 1.03, Math.sin(ra2) * rcB * 1.03);
+      for (let q = 0; q < 3; q++) { const ra2 = a + R(-0.3, 0.3), root = P(i, dmB + R(-3.5, 4.5), Math.cos(ra2) * rcB * 1.02, Math.sin(ra2) * rcB * 1.02);
         mus.push(extTube([root.toArray(), V().lerpVectors(root, mid, 0.5).addScaledVector(V().subVectors(base, mid), 0.25).toArray(), V().lerpVectors(base, tip, 0.42).toArray()], t => 0.75 - 0.3 * Math.sin(t * 3.1416), 9, 0.5, null, lump(0.25, 0.7))); }
       const nH = 2 + (k % 2);
       for (let q = 0; q < nH; q++) {
@@ -342,7 +342,7 @@ export function buildSets(C) {
     add(g, new THREE.Mesh(mergeGeos(THREE, tubes), extMat));
     // Kupffer cells (the liver's clean-up crew) clinging to the inside of our sinusoid
     const kupMat = tissue(THREE, U, { color: 0xf0d8dc, rough: 0.5, clearcoat: 0.4, ccRough: 0.3, sss: 0xffa0b0, sssAmt: 0.8, rim: 0.4, rimCol: 0xfff0f0, env: 0.8 });
-    const kup = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.42, 2.8, 2.2, [1.3, 0.45, 1.0]), kupMat, 9);
+    const kup = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.2, 2.0, 2.2, [1.3, 0.45, 1.0]), kupMat, 9);
     for (let k = 0; k < 9; k++) { const dm = -22 + k * 5.5 + R(-2, 2), a = R(0, 6.283), rr = rAt(i, dm) - 0.32; const w = P(i, dm, Math.cos(a) * rr, Math.sin(a) * rr); const n = V().subVectors(P(i, dm, 0, 0), w).normalize(); qq.setFromUnitVectors(qY, n); m4.compose(w, qq, sv.set(0.9, 0.9, 0.9)); kup.setMatrixAt(k, m4); }
     add(g, kup);
     tgt(P(i, 5, Math.cos(Math.PI / 4) * 6.2, Math.sin(Math.PI / 4) * 6.2), g, { tag: 'organ', label: 'Liver cells (hepatocytes)', fact: 'The liver can regrow lost tissue. It is one of the few organs that can regenerate.', radius: 2.6 });
@@ -370,7 +370,7 @@ export function buildSets(C) {
     }
     add(g, new THREE.Mesh(mergeGeos(THREE, loops), extMat));
     const podMat = tissue(THREE, U, { color: 0xf3d6c8, rough: 0.45, clearcoat: 0.4, ccRough: 0.3, sss: 0xffa080, sssAmt: 0.8, rim: 0.4, rimCol: 0xffe8d8, env: 0.8 });
-    const pm = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.35, 2.6, 5.5, [1.2, 0.6, 1.0]), podMat, podo.length);
+    const pm = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.18, 2.0, 5.5, [1.2, 0.6, 1.0]), podMat, podo.length);
     podo.forEach((p, k) => { qq.setFromAxisAngle(sv.set(rand() - .5, rand() - .5, rand() - .5).normalize(), rand() * 6); m4.compose(p, qq, sv.set(0.8, 0.8, 0.8)); pm.setMatrixAt(k, m4); });
     add(g, pm);
     g.add(drift(fs, fe, fc, 0.1, 0.07));
@@ -402,8 +402,8 @@ export function buildSets(C) {
     add(g, pm); add(g, new THREE.Mesh(mergeGeos(THREE, loops), extMat));
     // wavy collagen fibres of the dermis below
     const fibs = []; for (let k = 0; k < 70; k++) { const a = R(0, 6.283), rr = R(3.2, 9), dm = R(-20, 20); fibs.push([P(i, dm, Math.cos(a) * rr, Math.min(1.5, Math.sin(a) * rr)), P(i, dm + R(-4, 4), Math.cos(a + R(-0.6, 0.6)) * rr, Math.min(1.5, Math.sin(a) * rr - R(0, 2)))]); }
-    const colMat = tissue(THREE, U, { color: 0xf2e2d0, rough: 0.35, clearcoat: 0.6, ccRough: 0.2, sss: 0xffc0a0, sssAmt: 0.6, rim: 0.5, rimCol: 0xfff4e8, env: 0.9 });
-    const fm = new THREE.InstancedMesh(unitCyl, colMat, fibs.length); fibs.forEach((f, k) => setStrand(fm, k, f[0], f[1], 0.05)); add(g, fm);
+    const colMat = tissue(THREE, U, { color: 0xdcb4a4, rough: 0.35, clearcoat: 0.6, ccRough: 0.2, sss: 0xffc0a0, sssAmt: 0.6, rim: 0.5, rimCol: 0xfff4e8, env: 0.9 });
+    const fm = new THREE.InstancedMesh(unitCyl, colMat, fibs.length); fibs.forEach((f, k) => setStrand(fm, k, f[0], f[1], 0.035)); add(g, fm);
     tgt(paps[Math.floor(paps.length / 2)].top.clone(), g, { tag: 'organ', label: 'Fingertip capillary loop', fact: 'Under your fingerprints, tiny capillaries make hairpin loops that reach up toward the skin.', radius: 2.0 });
     out[i] = { group: g, anchor: P(i, 6, 0, 8) };
   }

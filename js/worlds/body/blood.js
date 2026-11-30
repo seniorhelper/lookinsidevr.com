@@ -23,7 +23,7 @@ export function makeBlood(C) {
 
   // soft, slightly waxy membrane: a thin wet film, not a plastic shell
   const rbcMat = tissue(THREE, U, { map: thick, rough: 0.48, clearcoat: 0.3, ccRough: 0.3, sss: 0xff2a14, sssAmt: 0.8, thin: 0.95, thinTint: 0.8, rim: 0.18, rimCol: 0xff8a70, env: 0.8 });
-  const near = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 7, 22), rbcMat, NEAR);
+  const near = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 7, 20), rbcMat, NEAR);
   const far = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 5, 12), rbcMat, FAR);
   // in a capillary the cells fold into a cup ("parachute") shape: bend the disc so its rim trails behind
   const PSEG = 30, para = rbcGeo(THREE, 0.5, 10, PSEG), pp0 = para.attributes.position;
@@ -54,7 +54,7 @@ export function makeBlood(C) {
   const MOTES = Math.round(420 * q), HALF = 13;
   const mp = new Float32Array(MOTES * 3); for (let i = 0; i < mp.length; i++) mp[i] = (Math.random() * 2 - 1) * HALF;
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
-  const mm = new THREE.PointsMaterial({ map: softDot, color: 0xffc890, size: 0.09, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+  const mm = new THREE.PointsMaterial({ map: softDot, color: 0xffd9a0, size: 0.09, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   const uCam = { value: new THREE.Vector3() };
   mm.onBeforeCompile = sh => { sh.uniforms.uCam = uCam; sh.uniforms.uHalf = { value: HALF };
     sh.vertexShader = 'uniform vec3 uCam; uniform float uHalf;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = mod(position - uCam + uHalf, 2.0*uHalf) - uHalf + uCam;'); };
@@ -81,7 +81,7 @@ export function makeBlood(C) {
     for (let i = 0; i < cells.length; i++) {
       const it = cells[i];
       const r0 = radAtD(it.d);
-      const flow = flowBase * it.v * (r0 > 6 ? 0.7 : 1);
+      const flow = flowBase * it.v * (r0 > 6 ? 0.7 : 1) * (1.22 - 0.5 * it.fr * it.fr);   // laminar flow: fastest in the middle of the vessel, slowest along the wall
       it.d += (flow - riderVel) * dt;
       if (it.d < -BACK) it.d += WIN; else if (it.d > FWD) it.d -= WIN;
       const r = radAtD(it.d);
