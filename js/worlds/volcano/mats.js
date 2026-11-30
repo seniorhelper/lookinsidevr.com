@@ -15,7 +15,7 @@ export function rockMat(o = {}) {
   const crust = new THREE.Color(o.crust ?? 0xd8b21a), glow = new THREE.Color(o.glow ?? 0xff5a10).multiplyScalar(o.glowI ?? 3);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.time; sh.uniforms.uLightMul = U.lightMul;
-    sh.uniforms.uCrust = { value: crust }; sh.uniforms.uCrust2 = { value: new THREE.Color(o.crust2 ?? 0x8a8478) }; sh.uniforms.uFringe = { value: new THREE.Color(o.fringe ?? 0x3a2a1c) }; sh.uniforms.uGlow = { value: glow }; sh.uniforms.uAsh = { value: o.ash ?? 0 }; sh.uniforms.uWetR = { value: o.wetR ?? 0.1 };
+    sh.uniforms.uCrust = { value: crust }; sh.uniforms.uCrust2 = { value: new THREE.Color(o.crust2 ?? 0x8a8478) }; sh.uniforms.uFringe = { value: new THREE.Color(o.fringe ?? 0x3a2a1c) }; sh.uniforms.uGlow = { value: glow }; sh.uniforms.uAsh = { value: o.ash ?? 0 }; sh.uniforms.uWetR = { value: o.wetR ?? 0.1 }; sh.uniforms.uRMin = { value: o.rMin ?? 0 };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute vec3 aLight; attribute vec3 aFx; varying vec3 vLight; varying vec3 vFx; varying vec3 vGN; varying float vUp;
@@ -31,11 +31,13 @@ vLight += aILight;
 vGN = normalize(transformedNormal); vUp = normalize((vec4(transformedNormal, 0.0) * viewMatrix).xyz).y;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uTime; uniform float uLightMul; uniform vec3 uCrust; uniform vec3 uGlow; uniform float uWetR; uniform vec3 uCrust2; uniform vec3 uFringe;
+uniform float uTime; uniform float uLightMul; uniform vec3 uCrust; uniform vec3 uGlow; uniform float uWetR; uniform float uRMin; uniform vec3 uCrust2; uniform vec3 uFringe;
 varying vec3 vLight; varying vec3 vFx; varying vec3 vGN; varying float vUp; uniform float uAsh;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 float crackM = 0.0; float patM = 0.5;
-#ifdef USE_MAP
+#ifdef WALLTEX
+crackM = texture2D(roughnessMap, vRoughnessMapUv).b;
+#elif defined(USE_MAP)
 crackM = texture2D(map, vMapUv).a;
 #endif
 #ifdef USE_ROUGHNESSMAP
@@ -49,7 +51,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, uFringe, crustK * (1.0 - crustK) * 2.4 
 float ashK = uAsh * smoothstep(0.55, 0.9, vUp) * smoothstep(0.25, 0.6, patM + 0.25 * (1.0 - crackM));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.08, 0.077) * (0.7 + 0.6 * patM), ashK);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - crustK));`)
+roughnessFactor = max(mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - crustK)), uRMin);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
   float nf = clamp(dot(normal, normalize(vGN)), 0.0, 1.0);
@@ -62,7 +64,8 @@ roughnessFactor = mix(roughnessFactor, uWetR, clamp(vFx.y, 0.0, 1.0) * (1.0 - cr
   totalEmissiveRadiance += uGlow * gk * (0.35 + 0.65 * patM) * (0.8 + 0.2 * sin(uTime * 0.6 + vFx.z * 9.0)) * (1.0 - crustK);
 }`);
   };
-  m.customProgramCacheKey = () => 'volc-rock';
+  if (o.wall) m.defines = Object.assign(m.defines || {}, { WALLTEX: 1 });
+  m.customProgramCacheKey = () => 'volc-rock' + (o.wall ? 'w' : '');
   m.userData.ash = o.ash ?? 0;
   return m;
 }
@@ -74,7 +77,10 @@ export function ensureRockAttrs(geo) {
   return geo;
 }
 
-/* ---------- lava: drifting crust plates, glowing cracks, hot cores, cooling edges, slow bubbles ---------- */
+/* ---------- lava: baked crust plates (assets/volcano/crust_*.png) driven by a heat field ---------- */
+// crust_a: R distance to the nearest seam, G plate id, B skin height. crust_n: RG wrinkle normal, B smooth noise.
+// Seams open with heat: white-yellow core -> orange -> cherry -> dull red under the thin crust beside them -> black skin.
+// The skin is lit like rock: glow from the nearest vent, a dim ambient, a grazing reflection and (outdoors) the moon.
 const LAVA_COMMON = `
 uniform float uTime; uniform vec2 uFlow; uniform float uScale; uniform float uHot; uniform float uBright; uniform vec3 uLakeC; uniform float uLakeR; uniform float uWidth;
 varying vec2 vP; varying float vEdge; varying float vBulge; varying vec3 vW; varying float vHotK; varying float vShade;
@@ -94,8 +100,8 @@ void main() {
   vShade = 0.3 + 0.7 * clamp(normal.y * 0.8 + 0.3, 0.0, 1.0);
 #endif
 #ifdef LAKE
-  vP = wp.xz; vEdge = clamp((uLakeR - length(wp.xz - uLakeC.xz)) / 9.0, 0.0, 1.0);
-  for (int i = 0; i < 3; i++) {
+  vP = wp.xz; vEdge = clamp((uLakeR - length(wp.xz - uLakeC.xz)) / 7.0, 0.0, 1.0);
+  for (int i = 0; i < 3; i++) {      // slow gas domes that swell, then burst
     float fi = float(i), per = 7.0 + fi * 1.9, tt = uTime / per + fi * 0.37, cyc = floor(tt), ph = fract(tt);
     vec2 c = uLakeC.xz + (lh2(vec2(cyc, fi * 7.0 + 1.0)) - 0.5) * uLakeR * 1.1;
     vec2 dd = wp.xz - c; float rad = 2.0 + 1.4 * lh2(vec2(fi, cyc)).x;
@@ -103,13 +109,19 @@ void main() {
     vBulge += grow * exp(-dot(dd, dd) / (rad * rad));
     wp.y += grow * exp(-dot(dd, dd) / (rad * rad)) * rad * 0.5;
   }
-  wp.y += 0.18 * sin(wp.x * 0.11 + uTime * 0.35) * sin(wp.z * 0.09 + uTime * 0.27);
+  wp.y += 0.14 * sin(wp.x * 0.11 + uTime * 0.35) * sin(wp.z * 0.09 + uTime * 0.27);
 #elif defined(TOE)
   vP = vec2(wp.x + wp.y * 0.8, wp.z - wp.y * 0.6) * 1.7; vEdge = 1.0;
 #else
   vP = vec2(uv.x, uv.y * uWidth); vEdge = clamp((1.0 - abs(uv.y * 2.0 - 1.0)) * 2.2, 0.0, 1.0);
 #ifdef COLUMN
   vEdge = 1.0;
+#endif
+#ifdef JET
+  // the fountain jet sways and pulses slowly (well under 1 Hz), widest motion at the top
+  vEdge = 1.0; float jy = uv.x * 0.13;
+  wp.xz *= 1.0 + 0.22 * jy * sin(uTime * 2.3 + uv.x * 1.4);
+  wp.x += 0.5 * jy * jy * sin(uTime * 1.1); wp.z += 0.5 * jy * jy * cos(uTime * 0.83);
 #endif
 #endif
   vW = wp.xyz;
@@ -118,100 +130,113 @@ void main() {
   #include <fog_vertex>
 }`;
 const LAVA_FRAG = LAVA_COMMON + `
+uniform sampler2D uCA; uniform sampler2D uCN;
+uniform vec3 uAmb; uniform vec3 uRefl; uniform vec3 uKeyPos; uniform vec3 uKeyC; uniform vec3 uMoonDir; uniform vec3 uMoonC;
 #include <common>
 #include <fog_pars_fragment>
-float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(lh2(i).x, lh2(i + vec2(1.0, 0.0)).x, f.x), mix(lh2(i + vec2(0.0, 1.0)).x, lh2(i + vec2(1.0, 1.0)).x, f.x), f.y); }
 // blackbody-style ramp (emissive, authored for ACES): 0 black crust, ~0.3 dull dark red (~650 C), ~0.5 cherry red (~800 C),
 // ~0.75 orange (~1000 C), 1 yellow-white (~1150 C)
 vec3 bb(float k) {
-  k = clamp(k, 0.0, 1.2);
-  vec3 c = vec3(0.16, 0.008, 0.0) * smoothstep(0.05, 0.3, k);
-  c = mix(c, vec3(0.85, 0.06, 0.005), smoothstep(0.25, 0.5, k));
-  c = mix(c, vec3(2.1, 0.5, 0.04), smoothstep(0.45, 0.75, k));
-  c = mix(c, vec3(2.7, 1.55, 0.45), smoothstep(0.72, 1.05, k));
+  k = clamp(k, 0.0, 1.25);
+  vec3 c = vec3(0.13, 0.006, 0.0) * smoothstep(0.04, 0.3, k);
+  c = mix(c, vec3(0.8, 0.055, 0.004), smoothstep(0.25, 0.5, k));
+  c = mix(c, vec3(2.2, 0.48, 0.035), smoothstep(0.45, 0.75, k));
+  c = mix(c, vec3(3.3, 1.75, 0.42), smoothstep(0.7, 0.98, k));
+  c = mix(c, vec3(4.2, 3.1, 1.5), smoothstep(0.98, 1.2, k));
   return c;
-}
-vec2 vor(vec2 p, float t) {
-  vec2 g = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 o = vec2(float(x), float(y)); vec2 h = lh2(g + o);
-    vec2 pt = o + 0.5 + 0.4 * sin(t + 6.2831 * h) - f; float d = dot(pt, pt);
-    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
-  }
-  return vec2(sqrt(d1), sqrt(d2));
 }
 void main() {
   vec2 p = vP * uScale;
-  p += 0.03 * vec2(sin(p.y * 2.3 + uTime * 1.6), sin(p.x * 2.1 - uTime * 1.25));     // heat shimmer wobble on the surface
-  vec2 q = p - uFlow * uTime;
 #ifdef RIVER
-  q.x *= 0.45;                                   // plates stretched along the flow
+  p.x *= 0.5;                                    // plates stretched along the flow
 #endif
-  vec2 qw = q + (vec2(vn(q * 0.42 + 7.3), vn(q * 0.42 + 1.7)) - 0.5) * 1.5;        // domain warp: irregular plates
-  qw += (vec2(vn(q * 1.9 + 3.3), vn(q * 1.9 + 9.1)) - 0.5) * 0.32;                  // wiggly crack lines
-  float t = uTime * 0.1;
-  vec2 v = vor(qw, t); float edge = v.y - v.x;
-  vec2 v2 = vor(qw * 2.4 + 3.1, t * 1.3); float edge2 = v2.y - v2.x;
-  float hn = vn(q * 0.3 + vec2(uTime * 0.02, -uTime * 0.015)) * 0.65 + vn(q * 0.85 - uTime * 0.035) * 0.35;
-  float heat = (hn - 0.5) * 2.0 + uHot + vBulge * 0.6 + vHotK * 0.5;
+  // two slow noise taps: they warp the plate pattern (hides the tile) and make the heat field
+  float n1 = texture2D(uCN, p * 0.19 + vec2(0.11, 0.37) + uTime * vec2(0.0011, -0.0007)).b;
+  float n2 = texture2D(uCN, p * 0.47 + vec2(0.63, 0.21) - uTime * vec2(0.0013, 0.0009) - uFlow * uTime * 0.4).b;
+  vec2 warp = vec2(n1 - 0.5, n2 - 0.5) * 0.22;
+  float heat = (n1 * 0.55 + n2 * 0.45 - 0.5) * 2.6 + uHot + vBulge * 0.6 + vHotK * 0.5;
+#ifdef RIVER
+  // two-phase flow: the middle of the channel runs faster than the banks, so plates shear, tear and re-form
+  float per = 16.0, f0 = fract(uTime / per), f1 = fract(uTime / per + 0.5), w0 = 1.0 - abs(2.0 * f0 - 1.0);
+  vec2 vel = uFlow * (0.35 + 0.65 * vEdge), base = p + warp - uFlow * 0.45 * uTime;
+  vec3 ca = mix(texture2D(uCA, base - vel * per * (f1 - 0.5) + vec2(0.37, 0.61)).rgb, texture2D(uCA, base - vel * per * (f0 - 0.5)).rgb, w0);
+  vec3 cn = mix(texture2D(uCN, base - vel * per * (f1 - 0.5) + vec2(0.37, 0.61)).rgb, texture2D(uCN, base - vel * per * (f0 - 0.5)).rgb, w0);
+  ca.r = ca.r * 1.25 - 0.03;                      // blending two plate sets softens the seams: tighten them again
+#else
+  vec2 uvc = p + warp - uFlow * uTime;
+  vec3 ca = texture2D(uCA, uvc).rgb, cn = texture2D(uCN, uvc).rgb;
+#endif
+  float d = ca.r, id = ca.g, h = ca.b;
 #ifdef LAKE
-  float dc = length(vW.xz - uLakeC.xz) / max(uLakeR, 1.0);
-  heat += 0.45 * exp(-dc * dc * 9.0);                       // hot upwelling in the middle
-  for (int i = 0; i < 3; i++) {      // popped bubble: a slowly spreading bright ring that fades
+  // upwelling on the upstream side: thin fresh skin, wide seams; the crust thickens as it drifts away and sinks at the far shore
+  vec2 fd = normalize(uFlow + vec2(1e-5)), rel = (vW.xz - uLakeC.xz) / max(uLakeR, 1.0);
+  float along = dot(rel, fd);
+  heat += 0.5 * exp(-dot(rel + fd * 0.5, rel + fd * 0.5) * 7.0) - 0.22 * smoothstep(-0.2, 0.9, along);
+  for (int i = 0; i < 3; i++) {      // burst gas dome: a slowly spreading bright ring that fades
     float fi = float(i), per = 7.0 + fi * 1.9, tt = uTime / per + fi * 0.37, cyc = floor(tt), ph = fract(tt);
     vec2 c = uLakeC.xz + (lh2(vec2(cyc, fi * 7.0 + 1.0)) - 0.5) * uLakeR * 1.1;
-    float rad = 2.0 + 1.4 * lh2(vec2(fi, cyc)).x, d = length(vW.xz - c);
+    float rad = 2.0 + 1.4 * lh2(vec2(fi, cyc)).x, dd = length(vW.xz - c);
     float k = smoothstep(0.62, 0.66, ph) * (1.0 - smoothstep(0.66, 0.95, ph));
     float rr = rad * (0.6 + (ph - 0.62) * 9.0);
-    heat = max(heat, k * exp(-(d - rr) * (d - rr) * 1.5) * 0.95);
-    heat = max(heat, k * (1.0 - smoothstep(0.0, rad * 0.8, d)));
+    heat = max(heat, k * exp(-(dd - rr) * (dd - rr) * 1.5) * 0.95);
+    heat = max(heat, k * (1.0 - smoothstep(0.0, rad * 0.8, dd)));
   }
 #endif
-  heat = clamp(heat, 0.0, 1.0) * mix(0.45, 1.0, vEdge);
-  float wide = 0.012 + 0.12 * heat * heat + 0.035 * vn(qw * 3.0);
-  float crack = 1.0 - smoothstep(0.0, wide, edge);
-  float crack2 = (1.0 - smoothstep(0.0, wide * 0.45, edge2)) * smoothstep(0.45, 0.85, heat) * 0.75;
-  float molten = smoothstep(0.8, 0.99, heat);
-  float g = clamp(max(crack, crack2) + molten, 0.0, 1.0);
-  float temp = g * (0.3 + 0.9 * heat) * (0.85 + 0.3 * vn(qw * 1.7 + t));
-  vec3 hot = bb(temp * 1.05);
-  float thin = exp(-edge * 10.0) * heat;
-  float rope = 0.82 + 0.18 * sin(dot(qw, vec2(11.0, 4.0)) + vn(qw * 2.2) * 7.0);          // ropy wrinkles on the crust
-  vec3 crust = vec3(0.017, 0.014, 0.013) * (0.55 + 0.9 * vn(qw * 6.0)) * rope + vec3(0.36, 0.04, 0.0) * thin * 0.45;
-  crust += vec3(0.02, 0.019, 0.022) * smoothstep(0.95, 1.0, rope) * vn(qw * 4.0) * (1.0 - heat);   // silvery glassy skin on pahoehoe rope crests
-#ifdef RIVER
-  crust *= 0.6 + 0.8 * vn(qw * 13.0);                                                            // clinkery a'a rubble on the river crust
+  heat = clamp(heat + (id - 0.5) * 0.22, 0.0, 1.0) * mix(0.4, 1.0, vEdge);     // young thin plates beside old cold rafts
+  // seam: half-width grows with heat; temperature falls off across it, then seeps dull red under the thin crust beside it
+  float h2 = heat * heat, w = 0.022 + 0.07 * heat + 0.6 * h2 * h2, x = d / w;
+  float T = exp(-x * x * 1.3) * (0.5 + 0.72 * heat);
+  T += 0.3 * exp(-x * 1.5) * heat;
+  float molten = smoothstep(0.84, 1.0, heat);                                    // crust gone: open, flowing lava
+  T = max(T, molten * (0.8 + 0.35 * h));
+  T *= 0.88 + 0.24 * n2;
+#ifdef TOE
+  T = max(T, vHotK * smoothstep(0.55, 0.2, d) * 1.05);
 #endif
+#ifdef JET
+  T = 0.6 + 0.55 * h * (0.55 + 0.9 * n2) + 0.12 * d;      // streaky open lava, never a flat white shape
+#endif
+  vec3 hot = bb(T);
+  // the skin: dark glassy basalt, wrinkles from the baked normal, lit by the vent glow, ambient, grazing reflection, moon
+  vec3 N = normalize(vec3((cn.r - 0.5) * 1.5, 1.0, (cn.g - 0.5) * 1.5));
   vec3 V = normalize(cameraPosition - vW);
-  crust += vec3(0.05, 0.02, 0.012) * pow(1.0 - max(V.y, 0.0), 5.0);                        // faint glassy sheen at grazing angles
-  // fresh crust (near hot cracks) is glassy and catches the glow and sky at grazing angles; old crust is matte and dusty grey
-  float fresh = clamp(heat * 1.3 - 0.2, 0.0, 1.0);
-  float fresV = pow(1.0 - abs(V.y), 3.0);
-  crust = mix(crust + vec3(0.01, 0.01, 0.011) * vn(qw * 9.0) * (1.0 - fresh), crust, fresh);
-  crust += (vec3(0.04, 0.045, 0.06) + vec3(0.25, 0.06, 0.01) * heat) * fresV * fresh * 0.12;
-  crust += bb(0.32) * thin * 0.15;                                                         // dull red glow seeping through thin crust
+  float ndv = max(dot(N, V), 0.0), fres = pow(1.0 - ndv, 4.0);
+  float old = smoothstep(0.25, 0.8, id) * (1.0 - heat);                           // old rafts: dusty, matte, greyer
+  vec3 alb = mix(vec3(0.016, 0.015, 0.016), vec3(0.06, 0.055, 0.052), old) * (0.7 + 0.6 * h);
+  float gloss = (1.0 - old) * (0.35 + 0.65 * smoothstep(0.45, 0.7, h));          // silvery glass on rope crests
+  float ao = 0.35 + 0.65 * smoothstep(0.15, 0.6, h);
+  vec3 kd = uKeyPos - vW; float kl = length(kd); kd /= kl;
+  float katt = 1.0 / (1.0 + kl * kl * 0.004);
+  vec3 Hk = normalize(kd + V);
+  vec3 crust = alb * (uAmb * ao + uKeyC * katt * max(dot(N, kd) * 0.8 + 0.2, 0.0));
+  crust += uKeyC * katt * pow(max(dot(N, Hk), 0.0), 28.0) * gloss * 0.22;
+  crust += uRefl * fres * (0.25 + 0.75 * gloss) * ao;
+  vec3 Hm = normalize(uMoonDir + V);
+  crust += uMoonC * (alb * max(dot(N, uMoonDir), 0.0) + pow(max(dot(N, Hm), 0.0), 60.0) * gloss * 0.5);
+  crust += bb(0.5) * alb * 7.0 * exp(-x * 1.1) * heat;                           // seam glow spilling onto the lips of the plates
 #ifdef TOE
   crust *= vShade;
 #endif
-  vec3 col = mix(crust, hot, smoothstep(0.0, 0.3, g));
-  col = mix(col * vec3(0.9, 0.35, 0.22), col, vEdge);
-#ifdef TOE
-  col += bb(0.95) * vHotK * smoothstep(0.55, 1.0, g + vHotK * 0.4);
-#endif
+  vec3 col = crust * (1.0 - smoothstep(0.3, 0.62, T)) + hot;
+  col = mix(col * vec3(0.9, 0.4, 0.25), col, vEdge);
   gl_FragColor = vec4(col * uBright, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
+export const LAVA_TEX = { a: null, n: null };   // set by world.js once the baked crust maps are loaded
 export function lavaMat(o = {}) {
   const m = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-      uFlow: { value: new THREE.Vector2(...(o.flow || [0.04, 0.02])) }, uScale: { value: o.scale ?? 0.22 }, uHot: { value: o.hot ?? 0.5 }, uBright: { value: o.bright ?? 1 },
-      uLakeC: { value: new THREE.Vector3(...(o.c || [0, 0, 0])) }, uLakeR: { value: o.r ?? 50 }, uWidth: { value: o.width ?? 4 } }]),
-    vertexShader: LAVA_VERT, fragmentShader: LAVA_FRAG, fog: true, side: o.lake ? THREE.FrontSide : THREE.DoubleSide, defines: o.lake ? { LAKE: 1 } : o.column ? { COLUMN: 1 } : o.river ? { RIVER: 1 } : o.toe ? { TOE: 1 } : {}
+      uFlow: { value: new THREE.Vector2(...(o.flow || [0.04, 0.02])).multiplyScalar(0.1) }, uScale: { value: (o.scale ?? 0.22) * 0.1 }, uHot: { value: o.hot ?? 0.5 }, uBright: { value: o.bright ?? 1 },
+      uLakeC: { value: new THREE.Vector3(...(o.c || [0, 0, 0])) }, uLakeR: { value: o.r ?? 50 }, uWidth: { value: o.width ?? 4 },
+      uAmb: { value: new THREE.Color(...(o.amb || [0.5, 0.16, 0.05])) }, uRefl: { value: new THREE.Color(...(o.refl || [0.1, 0.03, 0.01])) },
+      uKeyPos: { value: new THREE.Vector3(...(o.key || [0, 0, 0])) }, uKeyC: { value: new THREE.Color(...(o.keyC || [0, 0, 0])) },
+      uMoonDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonC: { value: new THREE.Color(...(o.moonC || [0, 0, 0])) }, uCA: { value: null }, uCN: { value: null } }]),
+    vertexShader: LAVA_VERT, fragmentShader: LAVA_FRAG, fog: true, side: o.lake ? THREE.FrontSide : THREE.DoubleSide, defines: o.lake ? { LAKE: 1 } : o.jet ? { JET: 1 } : o.column ? { COLUMN: 1 } : o.river ? { RIVER: 1 } : o.toe ? { TOE: 1 } : {}
   });
-  m.uniforms.uTime = U.time;
+  m.uniforms.uTime = U.time; m.uniforms.uCA.value = LAVA_TEX.a; m.uniforms.uCN.value = LAVA_TEX.n;
+  if (o.moon) m.uniforms.uMoonDir.value = o.moon;
   return m;
 }
 
@@ -316,7 +341,7 @@ void main() {
   // stretch slightly along velocity
   vec3 pos = position * aG.w * alive * (1.0 - 0.4 * smoothstep(0.7, 1.0, vT));
   float sp = length(vel); vec3 vd = vel / max(sp, 0.001);
-  pos += vd * dot(pos, vd) * min(sp * 0.16, 2.6);
+  pos += vd * dot(pos, vd) * min(sp * 0.3, 4.0);
   vN = normalize(normalMatrix * normal); vK = aG.w;
   vec4 mvPosition = viewMatrix * vec4(c + pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -329,9 +354,8 @@ varying float vT; varying vec3 vN; varying float vK;
 void main() {
   float cool = smoothstep(0.1, 1.0, vT) * (0.7 + 0.3 * vK * 4.0);
   float face = abs(vN.z);
-  float k = (1.0 - cool) * (0.55 + 0.45 * face) + 0.1 * face;
+  float k = (1.0 - cool) * (0.8 + 0.2 * face) + 0.12;
   vec3 col = vec3(2.7, 1.55, 0.45) * smoothstep(0.72, 1.0, k) + vec3(2.1, 0.5, 0.04) * smoothstep(0.42, 0.75, k) * (1.0 - smoothstep(0.75, 1.0, k)) + vec3(0.6, 0.04, 0.0) * smoothstep(0.15, 0.45, k);
-  col += vec3(0.02, 0.015, 0.014) * (1.0 - face);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -59,11 +59,23 @@ function distSeg(px, pz, pts) {
 export function riverDist(x, z) { let d = 1e9, k = -1; for (let i = 0; i < RIVERS.length; i++) { const e = distSeg(x, z, RIVERS[i].pts) - RIVERS[i].w; if (e < d) { d = e; k = i; } } return [d, k]; }
 
 /* ---------- terrain (outer mountain + crater) ---------- */
+// crater wall: talus apron, cliff, bench, cliff, bench, rim slope. The benches wander in and out and in places
+// collapse into rubble chutes, like the down-dropped blocks around a real summit crater.
+const CW = [[0, 0], [0.2, 0.14], [0.26, 0.44], [0.48, 0.5], [0.55, 0.8], [0.78, 0.86], [1, 1]];
+export function craterH(r, a) {
+  const wob = 0.11 * Math.sin(a * 3 + 1.3) + 0.07 * Math.sin(a * 7 + 0.4) + 0.045 * Math.sin(a * 13 + 2.2);
+  let t = clamp((r - RF) / (RR - RF), 0, 1); t = clamp(t + wob * 2.4 * t * (1 - t), 0, 1);
+  let h = 1;
+  for (let i = 0; i < 6; i++) if (t <= CW[i + 1][0]) { const k = (t - CW[i][0]) / (CW[i + 1][0] - CW[i][0]); h = CW[i][1] + (CW[i + 1][1] - CW[i][1]) * k; break; }
+  const chute = sstep(0.55, 0.85, 0.5 + 0.5 * Math.sin(a * 5 + 0.7) * Math.sin(a * 2 + 2.0));
+  h += (Math.pow(t, 0.85) - h) * chute * 0.8;
+  return RIM * h;
+}
 export function baseH(x, z) {
   const r = Math.hypot(x, z), a = Math.atan2(z, x);
   let y;
   if (r < RF) y = 0;
-  else if (r < RR) { y = RIM * Math.pow(sstep(RF, RR, r), 0.75); const st = 3.4, f = (y / st) % 1; y = y * 0.35 + (Math.floor(y / st) + f * f * f) * st * 0.65; }   // stepped lava layers
+  else if (r < RR) y = craterH(r, a) + 0.5 * (vnoise2(x / 2.7, z / 2.7) - 0.5) * sstep(RF, RF + 4, r);
   else { const q = r - RR; y = RIM - 0.42 * q - 0.0006 * q * q; }
   // rim notch where river 0 spills out
   const da = Math.atan2(Math.sin(a - RIM_A - Math.PI * 0.92), Math.cos(a - RIM_A - Math.PI * 0.92));
