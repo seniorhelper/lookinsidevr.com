@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { noise3, fbm3, rng } from './tex.js';
 
 export function seedGeo() { // grass seed: plump teardrop with a groove
-  const g = new THREE.SphereGeometry(1, 10, 7); const p = g.attributes.position;
+  const g = new THREE.SphereGeometry(1, 8, 5); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = (z + 1) / 2; const k = 0.55 + 0.6 * Math.sin(Math.PI * Math.pow(t, 0.8)); x *= k; y *= k * (1 - 0.18 * Math.exp(-x * x * 40) * (y > 0 ? 1 : 0)); p.setXYZ(i, x * 0.11, y * 0.085, z * 0.2); }
   g.computeVertexNormals(); g.deleteAttribute('uv'); return g;
 }

@@ -117,7 +117,7 @@ function build(ctx) {
   const corridor = (x, z, h) => { const [d, i] = pathDist2D(x, z); const w = 1 - ss(1.5, 3.6, d); return lerp(h, PY[i] - EYE, w); };
   const ground = (x, z) => corridor(x, z, groundBase(x, z));
   {
-    const GS = 200, GN = 150, gg = new THREE.PlaneGeometry(GS, GS, GN, GN); gg.rotateX(-Math.PI / 2);
+    const GS = 200, GN = 120, gg = new THREE.PlaneGeometry(GS, GS, GN, GN); gg.rotateX(-Math.PI / 2);
     const p = gg.attributes.position, uv = gg.attributes.uv;
     for (let i = 0; i < p.count; i++) { let x = p.getX(i), z = p.getZ(i); const r = Math.hypot(x, z); if (r < HOLE + 0.7 && r > 0.01) { const k = Math.max(r, HOLE) / r; if (r < HOLE + 0.7 && r > HOLE * 0.5) { x *= HOLE / r; z *= HOLE / r; } } p.setX(i, x); p.setZ(i, z); p.setY(i, ground(x, z)); uv.setXY(i, x / 2.6, z / 2.6); }
     const ix = gg.index.array, keep = [];
@@ -164,8 +164,8 @@ function build(ctx) {
   const pebMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, envMap, envMapIntensity: 0.6 });
   const pebCols = [0xe6ddd2, 0xd6a58c, 0x9a938c, 0x5a524c, 0xa8664a, 0xc9b9a6, 0x7c6a5e].map(c => new THREE.Color(c));
   const pebbles = [];
-  for (let i = 0; i < 760; i++) {
-    const near = i < 380, a = R() * 6.283, r = near ? 3.4 + Math.pow(R(), 1.3) * 12 : 4 + Math.sqrt(R()) * 40;
+  for (let i = 0; i < 640; i++) {
+    const near = i < 300, a = R() * 6.283, r = near ? 3.4 + Math.pow(R(), 1.3) * 12 : 4 + Math.sqrt(R()) * 40;
     const x = Math.cos(a) * r, z = Math.sin(a) * r, d = pathDist2D(x, z)[0]; if (d < 0.9) continue;
     const sz = (near ? 0.18 : 0.1) + Math.pow(R(), 2) * (near ? 0.42 : 0.35) * (r > 26 ? 0.6 : 1);
     pebbles.push({ x, z, sz });
@@ -173,7 +173,7 @@ function build(ctx) {
   { const im = new THREE.InstancedMesh(PR.pebbleGeo(1, 2), pebMat, pebbles.length);
     pebbles.forEach((p, i) => { _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(p.x, ground(p.x, p.z) + p.sz * 0.35, p.z), _q, _s.set(p.sz * (0.8 + R() * 0.5), p.sz * (0.6 + R() * 0.4), p.sz * (0.8 + R() * 0.5))); im.setMatrixAt(i, _m); im.setColorAt(i, pebCols[(R() * pebCols.length) | 0]); });
     surface.add(im); }
-  { const n = 1300, im = new THREE.InstancedMesh(PR.pebbleGeo(0, 5), pebMat, n);
+  { const n = 1000, im = new THREE.InstancedMesh(PR.pebbleGeo(0, 5), pebMat, n);
     for (let i = 0; i < n; i++) { const si = surfIdx[(R() * surfIdx.length) | 0], off = (R() - 0.5) * 2 * (1 + R() * 9), x = PX[si] + SX[si] * off + (R() - 0.5) * 2, z = PZ[si] + SZ[si] * off + (R() - 0.5) * 2;
       if (Math.hypot(x, z) < HOLE + 0.3) { i--; continue; } const sz = 0.035 + R() * R() * 0.09;
       _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(x, ground(x, z) + sz * 0.3, z), _q, _s.set(sz, sz, sz)); im.setMatrixAt(i, _m); im.setColorAt(i, pebCols[(R() * pebCols.length) | 0]); }
@@ -383,7 +383,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
         if (dot < 0) { for (let q = 0; q < idx.length; q += 3) { const t = idx[q + 1]; idx[q + 1] = idx[q + 2]; idx[q + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); } }
       const mesh = new THREE.Mesh(g, soilMat); const grp = new THREE.Group(); grp.add(mesh); scene.add(grp); tn.group = grp;
       // pebbles bedded in the walls and a few roots breaking through the ceiling
-      const np = Math.round(s * 1.2), pm = new THREE.InstancedMesh(PR.pebbleGeo(1, 9), pebMat, np);
+      const np = Math.round(s * 1.2), pm = new THREE.InstancedMesh(PR.pebbleGeo(0, 9), pebMat, np);
       for (let q = 0; q < np; q++) { const vi = (Math.floor(R() * (n - 1)) * (RAD + 1) + Math.floor(R() * RAD)); const sz = 0.06 + R() * R() * 0.22;
         _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]), _q, _s.set(sz, sz * 0.8, sz)); pm.setMatrixAt(q, _m); pm.setColorAt(q, pebCols[(R() * pebCols.length) | 0].clone().multiplyScalar(0.8)); }
       grp.add(pm);
@@ -418,11 +418,11 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   const off = (x, y, z, s, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(s, s, s));
   const larvaGeo = PR.larvaGeo(), eggGeo = PR.eggGeo();
   const larvaMat = PR.broodMaterial(0xf1e9da, envMap, { glow: 1.2, rough: 0.38 }), eggMat = PR.broodMaterial(0xf7f3ea, envMap, { glow: 1, rough: 0.2, cc: 1 });
-  const carrySeed = { geo: seedGeo, mat: seedMat, max: 90, off: off(0, 0.27, 0.84, 1.1, Math.PI / 2), colors: seedCols };
-  const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 30, off: off(0, 0.3, 0.84, 0.15), colors: pebCols };
-  const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 20, off: off(0, 0.12, 0.92, 0.55, Math.PI / 2) };
-  const carryHusk = { geo: huskGeo, mat: huskMat, max: 30, off: off(0, 0.3, 0.84, 1.1, Math.PI / 2, 0.6) };
-  const trail = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 16, maxLo: 120, hiDist: 10, farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk] });
+  const carrySeed = { geo: seedGeo, mat: seedMat, max: 90, off: off(0, 0.17, 0.7, 1.0, Math.PI / 2), colors: seedCols };
+  const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 30, off: off(0, 0.19, 0.72, 0.13), colors: pebCols };
+  const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 20, off: off(0, 0.02, 0.76, 0.5, Math.PI / 2) };
+  const carryHusk = { geo: huskGeo, mat: huskMat, max: 30, off: off(0, 0.18, 0.7, 1.0, Math.PI / 2, 0.6) };
+  const trail = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 10, maxLo: 100, hiDist: 7, farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk] });
   scene.add(trail.group);
   // one closed track = the whole route, in lanes; lanes are wider on the surface than in tunnels
   const lanes = [[-1, 2.7], [1, 2.7], [-1, 1.75], [1, 1.75]].map(([lane, sw]) => { const pts = []; for (let i = 0; i < NS; i += 2) { const surfK = ss(-1.6, -0.2, PY[i]); const inCh = chambers.some(ch => ch.zone > 0 && inside(ch, PX[i], PY[i], PZ[i], 0.8)); const w = lerp(inCh ? 1.7 : 0.82, sw, surfK);
@@ -438,7 +438,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   const trailUpdate = trail.update.bind(trail);
   trail.update = (dt, cam) => { for (let i = 0; i < trail.items.length; i++) { const it = trail.items[i]; if (it.carryBase >= 0) it.carry = ZONE_CARRY[zoneOf(it.s)]; } trailUpdate(dt, cam); };
   // patrollers and nest workers on the disc around the mound
-  const disc = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 8, maxLo: 30, hiDist: 11, farDist: 90, carry: [carryPeb] });
+  const disc = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 4, maxLo: 30, hiDist: 5, farDist: 70, carry: [carryPeb] });
   for (let k = 0; k < 5; k++) { const rr = 5.5 + k * 2.2, pts = []; for (let a = 0; a <= 64; a++) { const t = a / 64 * 6.283, w = rr + Math.sin(t * 3 + k) * 1.2, x = Math.cos(t) * w, z = Math.sin(t) * w; pts.push([x, groundBase(x, z) + 0.01, z]); }
     const tr = makeTrack(pts); for (let j = 0; j < 4; j++) disc.walker(tr, R() * tr.len, (R() < 0.5 ? 1 : -1) * (0.3 + R() * 0.3), { carry: R() < 0.4 ? 0 : -1 }); }
   surface.add(disc.group);
@@ -446,14 +446,14 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
 
   // the guide: Ruby walks a few metres ahead on the route and turns to face you at each stop
   const guide = new THREE.InstancedMesh(instanceGeo(antHi, 1), guideMat, 1); guide.frustumCulled = false; scene.add(guide);
-  guide.geometry.attributes.aAnim.array.set([15, 0, 2.6]);
+  guide.geometry.attributes.aAnim.array.set([1, 0, 2.6]);
   guide.scale.setScalar(1);
 
   progress(0.8);
   /* ---------- chamber sets ---------- */
   const chamberOf = k => chambers.find(c => c.zone === k);
   const stopP = k => { const i = idxU(stops[k].u); return { x: PX[i], y: PY[i], z: PZ[i], sx: SX[i], sz: SZ[i], tx: SZ[i], tz: -SX[i] }; };
-  function statics(k, list, o = {}) { const cr = new Crowd({ hiGeo: o.geo || antHi, loGeo: o.lo === undefined ? antLo : o.lo, mat: o.mat || antMat, maxHi: list.length, maxLo: list.length, hiDist: o.hiDist || 12, farDist: 60 });
+  function statics(k, list, o = {}) { const cr = new Crowd({ hiGeo: o.geo || antHi, loGeo: o.lo === undefined ? antLo : o.lo, mat: o.mat || antMat, maxHi: list.length, maxLo: list.length, hiDist: o.hiDist || 7, farDist: 45 });
     list.forEach(a => cr.still(a.p, a.yaw, a)); zoneGroups[k].add(cr.group); crowds.push(cr); cr.zone = k; return cr; }
   const place = (ch, x, z, lift = 0) => new THREE.Vector3(x, floorAt(ch, x, z) + lift, z);
   const ptsAround = (ch, n, rMin, rMax, avoid) => { const out = []; let guard = 0; while (out.length < n && guard++ < n * 40) { const a = R() * 6.283, r = rMin + R() * (rMax - rMin), x = ch.c.x + Math.cos(a) * r, z = ch.c.z + Math.sin(a) * r; if (avoid && avoid(x, z)) continue; out.push([x, z]); } return out; };
@@ -474,7 +474,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   // stop 4: seed granary — heaped seeds on both sides, workers sorting and husking
   { const ch = chamberOf(4), sp = stopP(4); const piles = [];
     [[1, 4.6, 2.6, 1.3], [-1, 4.2, -1.8, 1.1], [1, 5.2, -4.2, 0.9], [-1, 5.4, 4.6, 0.8]].forEach(([sd, la, al, hgt]) => piles.push({ x: sp.x + sp.sx * la * sd + sp.tx * al, z: sp.z + sp.sz * la * sd + sp.tz * al, r: 2.3 + hgt, h: hgt }));
-    const per = 360, im = new THREE.InstancedMesh(seedGeo, seedMat, piles.length * per); let q = 0;
+    const per = 280, im = new THREE.InstancedMesh(seedGeo, seedMat, piles.length * per); let q = 0;
     piles.forEach(pl => { for (let i = 0; i < per; i++) { const a = R() * 6.283, rr = Math.sqrt(R()) * pl.r, x = pl.x + Math.cos(a) * rr, z = pl.z + Math.sin(a) * rr, y = floorAt(ch, x, z) + pl.h * (1 - rr / pl.r) ** 1.3 * (0.75 + R() * 0.3) + 0.05;
       _q.setFromEuler(_e.set((R() - 0.5) * 1.2, R() * 6, (R() - 0.5) * 1.2)); _m.compose(_v.set(x, y, z), _q, _s.setScalar(0.85 + R() * 0.55)); im.setMatrixAt(q, _m); im.setColorAt(q++, seedCols[(R() * 6) | 0]); } });
     zoneGroups[4].add(im);
@@ -504,7 +504,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     const queen = new THREE.InstancedMesh(instanceGeo(queenGeo, 1), queenMat, 1); queen.frustumCulled = false;
     _m.compose(place(ch, qx, qz), _q.setFromEuler(_e.set(0, qyaw, 0)), _s.setScalar(1)); queen.setMatrixAt(0, _m);
     queen.geometry.attributes.aAnim.array.set([0, 0.5, 1.1]); zoneGroups[6].add(queen);
-    const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 2.6 + R() * 0.5 + (Math.abs(Math.cos(a - qyaw)) * 1.1), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.5, pitch: -0.12, ant: 2 + R() * 2.5 }); }
+    const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 1.75 + R() * 0.3 + (Math.abs(Math.cos(a - qyaw)) * 1.15), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.3, pitch: -0.22, ant: 4 + R() * 3 }); }
     statics(6, att);
     const eggs = []; const ex = qx - Math.sin(qyaw) * 4.2, ez = qz - Math.cos(qyaw) * 4.2;
     for (let i = 0; i < 120; i++) { const a = R() * 6.283, rr = Math.sqrt(R()) * 0.9, x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr; eggs.push([x, floorAt(ch, x, z) + 0.08 + (1 - rr / 0.9) * 0.3 * R(), z]); }
@@ -512,7 +512,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     zoneGroups[6].add(dust(260, v => v.set(qx + (R() - 0.5) * 16, floorAt(ch, qx, qz) + 0.4 + R() * 3.2, qz + (R() - 0.5) * 16), 0.022, 0xffc98a, false));
     // soft warm halo around the queen (fake bloom; small and dim)
     const ct = document.createElement('canvas'); ct.width = ct.height = 64; const c2 = ct.getContext('2d'); const gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,120,0.9)'); gr.addColorStop(1, 'rgba(255,160,80,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
-    queenGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(ct), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.16 }));
+    queenGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(ct), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.22 }));
     queenGlow.position.copy(place(ch, qx, qz, 1.6)); queenGlow.scale.set(9, 6, 1); zoneGroups[6].add(queenGlow);
     chamberOf(6).queenPos = place(ch, qx, qz, 0); }
   // dim dust in every chamber
@@ -544,7 +544,8 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
       fogC.copy(FOG_S).lerp(FOG_U, k); scene.fog.color.copy(fogC); if (scene.background && scene.background.isColor) scene.background.copy(fogC);
       scene.fog.density = lerp(0.011, 0.055, k); ENV.uFog.value.copy(fogC); ENV.uFogD.value = scene.fog.density;
       for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(1.0, 0.1, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.35, k); }
-      trail.far2 = lerp(80, 34, k) ** 2;
+      queenMat.userData.U.uRim.value = lerp(0.6, 1.4, k);
+      trail.far2 = lerp(70, 30, ss(0, 0.35, k)) ** 2;
     }
     for (let i = 0; i < crowds.length; i++) { const c = crowds[i]; if (c.zone && !zoneGroups[c.zone].visible) continue; if (c === disc && !surface.visible) continue; c.update(dt, camW); }
     // guide
@@ -554,7 +555,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     const wantFace = (state === 'stop' || state === 'intro') ? 1 : 0; gFace += (wantFace - gFace) * Math.min(1, dt * 1.4);
     gTo.set(camW.x - gPos.x, 0, camW.z - gPos.z).normalize();
     gFwd.copy(gp.T).lerp(gTo, gFace); if (gFwd.lengthSq() < 1e-4) gFwd.copy(gp.T); gFwd.normalize();
-    gWalk += dt * (riderVel * 15 + Math.abs(wantFace - gFace) * 9);
+    gWalk += dt * (riderVel * 26 + Math.abs(wantFace - gFace) * 12);
     guideMat.userData.U.uWalk.value = gWalk;
     gR.crossVectors(UPY, gFwd).normalize(); gU.crossVectors(gFwd, gR).normalize();
     gM.makeBasis(gR, gU, gFwd); gM.setPosition(gPos); guide.setMatrixAt(0, gM); guide.instanceMatrix.needsUpdate = true;

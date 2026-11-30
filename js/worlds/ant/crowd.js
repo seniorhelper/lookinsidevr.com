@@ -34,7 +34,7 @@ export class Crowd {
     this.carry = carry.map(c => { const m = new THREE.InstancedMesh(c.geo, c.mat, c.max || 80); m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (c.colors) for (let i = 0; i < m.count + (c.max || 80); i++) m.setColorAt(i, c.colors[i % c.colors.length]); this.group.add(m); return { mesh: m, off: c.off }; });
     this.mat4 = new THREE.Matrix4();
   }
-  walker(track, s, speed, o = {}) { this.items.push({ track, s, v: speed, carry: o.carry ?? -1, scale: o.scale || 1, gait: Math.abs(speed) * 15, ph: Math.random() * 6.28, ant: 2.2 + Math.random() * 1.6, wrap: o.wrap ?? true, m: new THREE.Matrix4() }); }
+  walker(track, s, speed, o = {}) { this.items.push({ track, s, v: speed, carry: o.carry ?? -1, scale: o.scale || 1, gait: Math.abs(speed) * 26, ph: Math.random() * 6.28, ant: 2.2 + Math.random() * 1.6, wrap: o.wrap ?? true, m: new THREE.Matrix4() }); }
   still(pos, yaw, o = {}) {
     const it = { track: null, s: 0, v: 0, carry: o.carry ?? -1, scale: o.scale || 1, gait: o.gait || 0, ph: Math.random() * 6.28, ant: o.ant ?? (1.6 + Math.random() * 1.6), m: new THREE.Matrix4() };
     _f.set(Math.sin(yaw), o.pitch || 0, Math.cos(yaw)).normalize(); basis(it.m, pos, _f, it.scale);
