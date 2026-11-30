@@ -149,7 +149,7 @@ export function buildSets(C) {
     const muscleMat = tissue(THREE, U, { map: HM.map, nmap: HM.nmap, normal: 1.0, color: 0xffffff, rough: 0.4, clearcoat: 0.7, ccRough: 0.16,
       env: 1.0, sss: 0xd0241c, sssAmt: 0.6, thin: 0.5, rim: 0.2, rimCol: 0xffc0b0 });
     const cordMat = tissue(THREE, U, { color: 0xfff1e4, rough: 0.34, clearcoat: 1, ccRough: 0.1, sss: 0xffb090, sssAmt: 0.5, thin: 0.6, rim: 0.5, rimCol: 0xfffaf2, env: 1.3 });
-    const valves = [], bp = V(), e = V(), p = V();
+    const valves = [], bp = V(), e = V(), p = V(), e2 = V();
     // each valve gets its own soft light on the far side, so the thin leaflets glow through (back-lit) as you approach
     function valve(dmV, n, lenK, semilunar, label, fact) {
       const ra = rAt(i, dmV) * 0.97; basisAt(i, dmV, B2);
@@ -162,17 +162,21 @@ export function buildSets(C) {
           e.copy(X).multiplyScalar(Math.cos(al)).addScaledVector(Y, Math.sin(al));
           // open: the leaflet hangs downstream like a soft funnel, free edge gently scalloped
           // the free edge is scalloped (three soft lobes per leaflet) and the belly of each cusp curves into the stream
-          const cleft = semilunar ? 0 : Math.pow(Math.abs(Math.cos(a * Math.PI * 3)), 5), sc = (0.72 + 0.28 * sa) * (1 - 0.16 * cleft * t * t), scal = semilunar ? 0 : 0.03 * Math.sin(a * Math.PI * 7) * t * t;
-          p.copy(Bp).addScaledVector(e, ra * (1 - (semilunar ? 0.24 : 0.2) * t - scal - (semilunar ? 0.1 : 0.13) * Math.sin(Math.PI * t) * sa)).addScaledVector(Tt, len * t * sc);
+          const cleft = semilunar ? 0 : Math.pow(Math.abs(Math.cos(a * Math.PI * 3)), 5), sc = (0.46 + 0.54 * Math.pow(sa, 0.7)) * (1 - 0.16 * cleft * t * t), scal = semilunar ? 0 : 0.03 * Math.sin(a * Math.PI * 7) * t * t;
+          p.copy(Bp).addScaledVector(e, ra * (1 - (semilunar ? 0.24 : 0.12 + 0.22 * sa) * t - scal - (semilunar ? 0.1 : 0.13) * Math.sin(Math.PI * t) * sa)).addScaledVector(Tt, len * t * sc);
           pos.push(p.x, p.y, p.z);
           // shut: the belly billows a little upstream, then the free margin folds downstream where the leaflets press together
           const reach = semilunar ? 0.97 : 0.95 - 0.05 * (1 - sa), fold = sm(0.62, 1, t);
           const cr = ra * (1 - reach * sm(0, 0.86, t) * (0.985 - 0.03 * (1 - sa)));
-          const ax = semilunar ? len * (0.45 * t - 1.25 * Math.sin(Math.PI * Math.min(1, t * 1.08)) * Math.pow(sa, 0.65)) : len * (-0.2 * Math.sin(Math.PI * Math.min(1, t * 1.25)) * (0.35 + 0.65 * sa) + 0.3 * fold);
+          const ax = semilunar ? len * (0.45 * t - 1.25 * Math.sin(Math.PI * Math.min(1, t * 1.08)) * Math.pow(sa, 0.65)) : len * (-0.36 * Math.sin(Math.PI * Math.min(1, t * 1.25)) * (0.35 + 0.65 * sa) * (0.8 + 0.2 * Math.abs(Math.sin(a * Math.PI * 3))) + 0.3 * fold);
           p.copy(Bp).addScaledVector(e, Math.max(0.05, cr)).addScaledVector(Tt, ax);
+          // the line where the leaflets meet is never straight: a semilunar valve closes with a slight swirl, an AV valve along a curved "smile"
+          { const kk = 1 - Math.min(1, (cr / ra) * (cr / ra));
+            if (semilunar) { const sw = 0.55 * kk * kk, c1 = Math.cos(sw), s1 = Math.sin(sw); e2.subVectors(p, Bp); const ex = e2.dot(X), ey = e2.dot(Y), ez = e2.dot(Tt); p.copy(Bp).addScaledVector(X, ex * c1 - ey * s1).addScaledVector(Y, ex * s1 + ey * c1).addScaledVector(Tt, ez); }
+            else p.addScaledVector(X, Math.cos(0.2) * 0.3 * ra * kk).addScaledVector(Y, Math.sin(0.2) * 0.3 * ra * kk); }
           cl.push(p.x, p.y, p.z); uv.push(a * (semilunar ? 1 : 2), t);
           // baked soft shading: creases near the commissures and the hinge are darker, the free edge is thick and white
-          const pillow = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.04)) * sa), 0.5), wEdge = sm(0.8, 0.98, t), ao = (semilunar ? 0.58 + 0.42 * pillow : 0.74 + 0.26 * Math.sqrt(sa)) * (0.8 + 0.2 * sm(0, 0.12, t));
+          const pillow = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.04)) * sa), 0.5), wEdge = sm(0.8, 0.98, t), ao = (semilunar ? 0.4 + 0.6 * pillow : 0.5 + 0.5 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.2)) * (0.3 + 0.7 * sa)))) * (0.8 + 0.2 * sm(0, 0.12, t));
           col.push(ao * (0.97 + 0.03 * wEdge) + 0.25 * wEdge * (1 - ao), ao * (0.84 + 0.14 * wEdge) + 0.25 * wEdge * (1 - ao), ao * (0.8 + 0.15 * wEdge) + 0.25 * wEdge * (1 - ao));
         }
         for (let tq = 0; tq < Tn; tq++) for (let aq = 0; aq < A; aq++) { const q0 = base + tq * (A + 1) + aq; idx.push(q0, q0 + 1, q0 + A + 1, q0 + 1, q0 + A + 2, q0 + A + 1); }
@@ -191,7 +195,7 @@ export function buildSets(C) {
       geo.morphAttributes.position = [gc.attributes.position]; geo.morphAttributes.normal = [gc.attributes.normal];
       const mat = tissue(THREE, U, { vertexColors: true, map: LF.map, nmap: LF.nmap, normal: 1.3, color: 0xf0dad0, rough: 0.4, clearcoat: 0.6, ccRough: 0.14,
         sss: 0xff8468, sssAmt: 1.2, thin: 1.0, rim: 0.12, rimCol: 0xfff2e6, side: THREE.DoubleSide, env: 1.0,
-        backPos: Bp.clone().addScaledVector(Tt, ra * 1.6), backI: 0.9, backCol: 0xffc8b0 });
+        backPos: Bp.clone().addScaledVector(Tt, ra * 1.6), backI: 0.6, backCol: 0xffc8b0 });
       const mesh = new THREE.Mesh(geo, mat); mesh.morphTargetInfluences = [0]; add(g, mesh);
       const ring = new THREE.TorusGeometry(ra * 1.0, 0.1, 8, 56); ring.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Tt).setPosition(Bp));
       const v = { mesh, dmV, semilunar, edges, open: new Float32Array(pos), closed: new Float32Array(cl), ring, c: 0 };
@@ -262,8 +266,8 @@ export function buildSets(C) {
         const c = cords[k]; bp.set(0, 0, 0);
         for (let w = 0; w < c.es.length; w++) bp.add(edgeAt(c.es[w], inV.c, a));
         bp.multiplyScalar(1 / c.es.length).lerp(c.tip, 1 - c.f); b.copy(bp);
-        setStrand(ch, q++, c.tip, b, 0.105);
-        for (let w = 0; w < c.es.length; w++) setStrand(ch, q++, b, edgeAt(c.es[w], inV.c, a), 0.058);
+        setStrand(ch, q++, c.tip, b, 0.15);
+        for (let w = 0; w < c.es.length; w++) setStrand(ch, q++, b, edgeAt(c.es[w], inV.c, a), 0.085);
       }
       ch.instanceMatrix.needsUpdate = true;
     } };

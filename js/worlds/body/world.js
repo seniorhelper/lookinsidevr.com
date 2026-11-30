@@ -98,7 +98,7 @@ async function buildBody(ctx) {
     muscle: bMuscle || TX.muscle(THREE, { base: 0xc87868, dark: 0x4a0a10 }), leaflet: bLeaf,
     bone: TX.bone(THREE, {}), marrow: TX.marrow(THREE, {}), net: TX.capNet(THREE, { cap: 0xb83444, mem: 0xf0c6c2, width: 0.055, memA: 0.5 }),
     fen: TX.capNet(THREE, { seed: 77, grid: 14, holes: true, cap: 0xd27a70, mem: 0xe0a090, width: 0.08, size: 256 }),
-    caustic: TX.caustic(THREE), dot: TX.softDot(THREE), sieve: TX.sieve(THREE), podo: TX.podo(THREE)
+    caustic: TX.caustic(THREE), dot: TX.softDot(THREE), sieve: TX.sieve(THREE), podo: TX.podo(THREE), stri: TX.striated(THREE)
   };
   T.vein = T.endo; T.trab = bHeart || T.muscle;
   U.uCaust.value = T.caustic; U.uDetail.value = TX.detail(THREE); U.uPulseK.value = 1 / 26;
@@ -205,7 +205,7 @@ async function buildBody(ctx) {
     if (kind === 'liver') return tissue(THREE, U, Object.assign({ map: T.sieve.map, nmap: T.sieve.nmap, normal: 1.0, color: 0xffffff, rough: 0.45, env: 0.8, sss: 0xff7a40, sssAmt: 0.9, thin: 0.8,
       rim: 0.3, rimCol: 0xffc090, pulse: true, cut: true }, c));
     // brain capillary: continuous and sealed, like tinted glass with fine seams where the wall cells are zipped together
-    if (kind === 'brain') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, color: 0xc8c4f0, sss: 0x8a70ff, rimCol: 0xc0d0ff, opMin: 0.2, opMax: 0.92, detail: [14, 11, 0.4] }, c));
+    if (kind === 'brain') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, color: 0xc8c4f0, sss: 0x8a70ff, rimCol: 0xc0d0ff, opMin: 0.72, opMax: 1.0, detail: [14, 11, 0.4] }, c));
     if (kind === 'alveoli') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, color: 0xffe4e0, sss: 0xff7a70, opMin: 0.07, opMax: 0.85, rimCol: 0xf0f4ff }, c));
     if (kind === 'gut') return M.membrane(Object.assign({ sss: 0xff6a50, opMin: 0.2, rimCol: 0xffb090 }, c));
     if (kind === 'hand') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, sss: 0xff5040, opMin: 0.5, glow: 0x4a2018, rimCol: 0xffa090, detail: [14, 11, 0.45] }, c));
@@ -358,11 +358,11 @@ async function buildBody(ctx) {
   const MOODS = {
     marrow: mood(0x3a1406, 0.046, 0xffa050, 120, 0xffb880, 0x1e0604, 0.4, 0xfff0d8),          // warm ivory and amber, like light through bone
     heartR: mood(0x260609, 0.030, 0xffc8a8, 95, 0xffb8a8, 0x140304, 0.32, 0xfff0e6),
-    lungs: mood(0x8a5c66, 0.022, 0xf0f4ff, 170, 0xf4f6ff, 0x4a2a34, 0.75, 0xf4f8ff),          // bright, airy, cool daylight
+    lungs: mood(0x9c6c76, 0.022, 0xf0f4ff, 170, 0xf4f6ff, 0x4a2a34, 0.75, 0xf4f8ff),          // bright, airy, cool daylight
     heartL: mood(0x2c0609, 0.030, 0xffd0b0, 105, 0xffc0b0, 0x150304, 0.34, 0xfff0e6),
     brain: mood(0x0e0c26, 0.030, 0x70a8ff, 120, 0x8090ff, 0x06040e, 0.3, 0xdce8ff),           // deep indigo night, cool key
-    liver: mood(0x2a1204, 0.040, 0xffa040, 90, 0xd89860, 0x140802, 0.3, 0xffe2b8),            // dim, dense, spice-brown
-    kidney: mood(0x6a4812, 0.024, 0xfff0c0, 150, 0xffe8b0, 0x2a1806, 0.6, 0xfff6dc),          // clear golden filtrate
+    liver: mood(0x241004, 0.040, 0xe89848, 70, 0xc89060, 0x120702, 0.28, 0xffe6c4),            // dim, dense, spice-brown
+    kidney: mood(0x6e5416, 0.024, 0xfff4c4, 150, 0xffecb4, 0x2a1c06, 0.6, 0xfff8dc),          // clear golden filtrate
     toes: mood(0x3a0c0e, 0.050, 0xffb090, 40, 0xffa090, 0x180405, 0.3, 0xfff0e6),
     hand: mood(0x44181a, 0.042, 0xffc0a0, 100, 0xffd0c0, 0x180406, 0.42, 0xfff4ec),           // daylight glowing down through skin
     gut: mood(0x3a1a0a, 0.04, 0xffb070, 90, 0xffc890, 0x1a0804, 0.36, 0xffecd0),
@@ -391,9 +391,9 @@ async function buildBody(ctx) {
     // you can see into every vessel that meets at a fork near you
     // (decide which forks are near first, then open them up, so one fork never cascades into the next)
     for (let q = 0; q < nodes.length; q++) { const nd = nodes[q]; nd.near = false;
-      for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end ? vis.hi[pt.k] >= SG[pt.k].len - 40 : vis.lo[pt.k] <= 40) nd.near = true; } }
+      for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end ? vis.hi[pt.k] >= SG[pt.k].len + 36 : vis.lo[pt.k] <= -36) nd.near = true; } }   // only forks within about 36 m of the rider
     for (let q = 0; q < nodes.length; q++) { const nd = nodes[q];
-      if (nd.near) for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end) mark(pt.k, SG[pt.k].len - 45, SG[pt.k].len); else mark(pt.k, 0, 45); } }
+      if (nd.near) for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end) mark(pt.k, SG[pt.k].len - 30, SG[pt.k].len); else mark(pt.k, 0, 30); } }
   }
   computeVis();
 
@@ -426,7 +426,7 @@ async function buildBody(ctx) {
     baseM.backCol.copy(VEINV.backCol).lerp(ARTV.backCol, vw); baseM.backI = VEINV.backI + (ARTV.backI - VEINV.backI) * vw;
     baseM.sky.copy(VEINV.sky).lerp(ARTV.sky, vw); baseM.ground.copy(VEINV.ground).lerp(ARTV.ground, vw); baseM.hemiI = VEINV.hemiI + (ARTV.hemiI - VEINV.hemiI) * vw;
     // target look for this spot, then ease toward it (so passing from one set's reach into another's never shows as a jump)
-    const snap = (k !== easeK ? s > 4 : Math.abs(s - easeS) > 6) ? 1 : Math.min(1, dt * 1.6);   // a QA jump lands mid-segment: snap; a real ride eases easeK = k; easeS = s;
+    const snap = (easeK < 0 || (k !== easeK ? s > 4 : Math.abs(s - easeS) > 6)) ? 1 : Math.min(1, dt * 1.6);   // a QA jump lands mid-segment: snap; a real ride eases easeK = k; easeS = s;
     cTmp.copy(baseM.fog).lerp(m.fog, w); fogC.lerp(cTmp, snap);
     scene.fog.color.copy(fogC); if (scene.background && scene.background.isColor) scene.background.copy(fogC);
     scene.fog.density += (baseM.dens + (m.dens - baseM.dens) * w - scene.fog.density) * snap;

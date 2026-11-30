@@ -243,12 +243,15 @@ export function softDot(THREE) {
    Licence: real fenestrae are about 0.1 micrometre wide, far smaller than a red cell; they are drawn larger here so they can be seen. */
 export function sieve(THREE, o = {}) {
   const S = o.size || 512; seed(o.seed || 91);
-  const g = 4, sites = makeSites(g, g, 0.9), N = 22;
+  const g = 4, sites = makeSites(g, g, 0.9), N = 26;
   const base = hex(o.base ?? 0xdc9a80), dark = hex(o.dark ?? 0x7a3222), rgba = new Uint8Array(S * S * 4), H = new Float32Array(S * S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x / S, v = y / S;
     const vo = voronoi(u, v, sites, g, g, 1, 1), edge = vo.f2 - vo.f1, plate = sites[vo.id][2];
-    const fu = u * N, fv = v * N, row = Math.floor(fv), cu = fu + 0.5 * (row & 1), du = cu - Math.floor(cu) - 0.5, dv2 = fv - row - 0.5, d = Math.sqrt(du * du + dv2 * dv2);
+    const fu = u * N + (tnoise(u * 6, v * 6, 6, 41) - 0.5) * 0.9, fv = v * N + (tnoise(u * 6, v * 6, 6, 47) - 0.5) * 0.9, row = Math.floor(fv), cu = fu + 0.5 * (row & 1), col = Math.floor(cu);
+    // every hole has its own size and sits a little off the grid, so the sieve looks grown, not drilled
+    const hr = hash2(((col % N) + N) % N, ((row % N) + N) % N, 5), hx = (hash2(((col % N) + N) % N, ((row % N) + N) % N, 6) - 0.5) * 0.22, hy = (hash2(((col % N) + N) % N, ((row % N) + N) % N, 7) - 0.5) * 0.22;
+    const du = cu - col - 0.5 - hx, dv2 = fv - row - 0.5 - hy, d = Math.sqrt(du * du + dv2 * dv2) * (0.33 / (0.17 + 0.16 * hr));
     const inPlate = sm(0.03, 0.07, edge) * (plate > 0.16 ? 1 : 0);
     const hole = (1 - sm(0.25, 0.33, d)) * inPlate;
     const gap = sm(0.70, 0.76, tfbm(u * 5, v * 5, 5, 2, 31));
@@ -263,21 +266,37 @@ export function sieve(THREE, o = {}) {
   return finish(THREE, S, rgba, H, o.bump || 5);
 }
 
-/* Podocyte coat of a glomerular capillary: thick primary processes running along the loop, fine foot processes wrapping around it, dark filtration slits between the feet. */
+/* Podocyte coat of a glomerular capillary: a few thick primary processes running along the loop, and hundreds of fine foot processes wrapping around it,
+   with hair-thin dark filtration slits between the feet. */
 export function podo(THREE, o = {}) {
-  const S = o.size || 256, rgba = new Uint8Array(S * S * 4), H = new Float32Array(S * S);
-  const cream = hex(o.cream ?? 0xf2dcc0), slit = hex(o.slit ?? 0x8e2c20), TAU = 6.2831853;
+  const S = o.size || 512, rgba = new Uint8Array(S * S * 4), H = new Float32Array(S * S);
+  const cream = hex(o.cream ?? 0xf0d8bc), slit = hex(o.slit ?? 0xcf9478), TAU = 6.2831853;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x / S, v = y / S, n = tfbm(u * 8, v * 8, 8, 3, 13);
-    const rv = v * 3 + 0.13 * Math.sin(TAU * u * 2) + 0.08 * Math.sin(TAU * u * 5 + 1.7), rf = rv - Math.floor(rv) - 0.5;
-    const ridge = Math.exp(-(rf / 0.13) * (rf / 0.13));
+    const rv = v * 3 + 0.16 * Math.sin(TAU * u * 2) + 0.1 * Math.sin(TAU * u * 5 + 1.7) + (n - 0.5) * 0.25, rf = rv - Math.floor(rv) - 0.5;
+    const ridge = Math.exp(-(rf / 0.12) * (rf / 0.12));
     const side = rf > 0 ? 0.5 : 0;   // feet from neighbouring ridges interlock: shift the stripes by half a step on each side
-    const st = 0.5 + 0.5 * Math.sin(TAU * (u * 26 + side + 0.35 * Math.sin(TAU * v * 3)));
-    const feet = sm(0.3, 0.62, st), cov = Math.max(ridge, feet * (0.82 + 0.18 * n));
-    H[y * S + x] = Math.max(ridge, feet * 0.62) + (n - 0.5) * 0.08;
-    const o4 = (y * S + x) * 4, t = Math.min(1, cov);
-    rgba[o4] = mix(slit[0], cream[0], t) * 255; rgba[o4 + 1] = mix(slit[1], cream[1], t) * 255; rgba[o4 + 2] = mix(slit[2], cream[2], t) * 255;
-    rgba[o4 + 3] = (0.22 + 0.6 * t) * 255;
+    const st = 0.5 + 0.5 * Math.sin(TAU * (u * 58 + side + 0.5 * Math.sin(TAU * v * 3) + 0.35 * Math.sin(TAU * (u * 3 + v * 2))));
+    const feet = sm(0.06, 0.34, st), cov = Math.max(ridge, feet);
+    H[y * S + x] = Math.max(ridge * 1.0, feet * 0.5) + (n - 0.5) * 0.1;
+    const o4 = (y * S + x) * 4, t = Math.min(1, cov) * (0.9 + 0.2 * n);
+    rgba[o4] = Math.min(255, mix(slit[0], cream[0], t) * 255); rgba[o4 + 1] = Math.min(255, mix(slit[1], cream[1], t) * 255); rgba[o4 + 2] = Math.min(255, mix(slit[2], cream[2], t) * 255);
+    rgba[o4 + 3] = (0.25 + 0.55 * Math.min(1, cov)) * 255;
   }
   return finish(THREE, S, rgba, H, o.bump || 5);
+}
+
+/* Skeletal muscle fibre: cross-stripes (sarcomeres: light and dark bands with a thin dark line in each light band) over fine lengthwise fibrils. u runs along the fibre. */
+export function striated(THREE, o = {}) {
+  const S = o.size || 256, rgba = new Uint8Array(S * S * 4), H = new Float32Array(S * S);
+  const lite = hex(o.lite ?? 0xe88a7c), dark = hex(o.dark ?? 0x8a1c22), TAU = 6.2831853, NB = 16;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S, f = fib(u, v), ph = u * NB + 0.05 * Math.sin(TAU * v * 4) + 0.03 * Math.sin(TAU * v * 11 + 2), fr = ph - Math.floor(ph);
+    const band = 0.5 + 0.5 * Math.cos(TAU * fr), z = Math.exp(-Math.pow((fr - 0.0 > 0.5 ? fr - 1 : fr) / 0.05, 2));
+    const t = Math.min(1, Math.max(0, 0.15 + 0.7 * band - 0.45 * z + (f - 0.5) * 0.35));
+    H[y * S + x] = band * 0.35 + f * 0.55 - z * 0.2;
+    const o4 = (y * S + x) * 4;
+    rgba[o4] = mix(dark[0], lite[0], t) * 255; rgba[o4 + 1] = mix(dark[1], lite[1], t) * 255; rgba[o4 + 2] = mix(dark[2], lite[2], t) * 255; rgba[o4 + 3] = 190;
+  }
+  return finish(THREE, S, rgba, H, o.bump || 4);
 }
