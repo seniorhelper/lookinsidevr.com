@@ -64,14 +64,51 @@ const rig = new THREE.Group(), seat = new THREE.Group(); scene.add(rig); rig.add
 const uiAnchor = new THREE.Group(); rig.add(uiAnchor);
 
 /* ---------------- path ---------------- */
-const curve = new THREE.CatmullRomCurve3(WORLD.path().map(p => new THREE.Vector3(...p)), true, 'centripetal');
-const L = curve.getLength();
-const N = 3000;
-const frames = curve.computeFrenetFrames(N, true);
-const P = []; for (let i = 0; i <= N; i++) P.push(curve.getPointAt(i / N));
+// Optional route graph (WORLD.segments + WORLD.junctions, see WORLD-API.md "Route graph"): the rider follows one
+// segment at a time and picks a branch at each junction. Without segments the classic single closed loop runs unchanged.
+const GRAPH = Array.isArray(WORLD.segments) && WORLD.segments.length > 0;
 const wrap = u => ((u % 1) + 1) % 1;
+const SEGS = [], SEG_IX = {};
+let curve, L, frames, P;
+const N = 3000;
+if (GRAPH) {
+  let off = 0;
+  WORLD.segments.forEach((d, k) => {
+    const c = new THREE.CatmullRomCurve3(d.points.map(p => new THREE.Vector3(...p)), false, 'centripetal');
+    const len = c.getLength(), n = Math.max(16, Math.ceil(len / 0.25)), fr = c.computeFrenetFrames(n, false), pts = [];
+    for (let i = 0; i <= n; i++) pts.push(c.getPointAt(i / n));
+    SEGS.push({ id: d.id, k, def: d, curve: c, len, off, n, P: pts, T: fr.tangents, NN: fr.normals, next: -1, pred: -1, junction: d.junction || null, label: d.label || d.id });
+    SEG_IX[d.id] = k; off += len;
+  });
+  L = off;
+  const J = WORLD.junctions || {};
+  SEGS.forEach(s => {
+    if (s.junction) { const j = J[s.junction]; if (!j || !j.choices || !j.choices.length) throw new Error('[liv] junction ' + s.junction + ' has no choices');
+      j.choices.forEach(c => { if (!(c.seg in SEG_IX)) throw new Error('[liv] junction ' + s.junction + ': unknown segment ' + c.seg); c.k = SEG_IX[c.seg]; }); }
+    else s.next = s.def.next in SEG_IX ? SEG_IX[s.def.next] : SEGS.findIndex(o => o.def.start) >= 0 ? SEGS.findIndex(o => o.def.start) : 0;
+  });
+  SEGS.forEach(s => { s.pred = SEGS.findIndex(o => (!o.junction && o.next === s.k) || (o.junction && J[o.junction].choices.some(c => c.k === s.k))); });
+  // ctx.curve stays usable for simple lookups: it walks the global coordinate (segments laid end to end)
+  curve = { getLength: () => L, getPointAt: (u, t = new THREE.Vector3()) => { const f = mkF(); frameAt(u, f); return t.copy(f.pos); } };
+} else {
+  curve = new THREE.CatmullRomCurve3(WORLD.path().map(p => new THREE.Vector3(...p)), true, 'centripetal');
+  L = curve.getLength();
+  frames = curve.computeFrenetFrames(N, true);
+  P = []; for (let i = 0; i <= N; i++) P.push(curve.getPointAt(i / N));
+}
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+// frame at metres x along one route segment (clamped to its ends)
+function segFrame(s, x, out) {
+  const f = Math.max(0, Math.min(1, x / s.len)) * s.n, i = Math.floor(f), k = f - i, j = Math.min(i + 1, s.n);
+  out.pos.lerpVectors(s.P[i], s.P[j], k);
+  out.T.lerpVectors(s.T[i], s.T[j], k).normalize();
+  out.N.lerpVectors(s.NN[i], s.NN[j], k).normalize();
+  out.B.crossVectors(out.T, out.N).normalize();
+  return out;
+}
+function segOfGlobal(x) { for (let k = 0; k < SEGS.length; k++) if (x < SEGS[k].off + SEGS[k].len) return SEGS[k]; return SEGS[SEGS.length - 1]; }
 function frameAt(u, out) {
+  if (GRAPH) { const x = wrap(u) * L, s = segOfGlobal(x); return segFrame(s, x - s.off, out); }
   const f = wrap(u) * N, i = Math.floor(f), k = f - i, j = Math.min(i + 1, N);
   out.pos.lerpVectors(P[i], P[j], k);
   out.T.lerpVectors(frames.tangents[i], frames.tangents[j], k).normalize();
@@ -171,6 +208,73 @@ class SubCurve extends THREE.Curve {
 const stops = WORLD.stops.map((s, i) => ({ ...s, i, u: typeof s.u === 'number' ? wrap(s.u) : (i + 0.5) / WORLD.stops.length }));
 const decorUpdates = [], cullables = [], glows = [];
 stops.forEach(s => { s.Rc = s.radius || WORLD.chamberRadius; s.du = (s.Rc * 0.86) / L; });
+// route graph: each stop sits on a segment (stops[i].seg + .at metres, or .t 0..1); .u becomes its global coordinate
+const segStops = SEGS.map(() => []);
+if (GRAPH) stops.forEach(s => {
+  const g = SEGS[SEG_IX[s.seg]]; if (!g) throw new Error('[liv] stop ' + s.i + ' has no valid seg');
+  s.segK = g.k; s.at = Math.max(0, Math.min(g.len, typeof s.at === 'number' ? s.at : (s.t ?? 0.5) * g.len)); s.u = (g.off + s.at) / L;
+  segStops[g.k].push(s);
+});
+segStops.forEach(l => l.sort((a, b) => a.at - b.at));
+
+/* ---------------- route graph runtime (only used when GRAPH) ---------------- */
+const JUNC = WORLD.junctions || {};
+const chosen = {};                  // junction id -> segment index picked for the next pass (cleared once you leave it)
+const taken = {};                   // junction id -> { segIndex: true } branches already ridden this session
+let rSeg = GRAPH ? Math.max(0, SEGS.findIndex(s => s.def.start)) : 0, rS = 0, prevSeg = -1, stopPtr = 0;
+let blendOn = false, blendLen = 10; const blendP = new THREE.Vector3(), blendT = new THREE.Vector3();
+// default branch: the junction's default, but a branch you have not ridden yet goes first, so every lap shows something new
+function defaultChoice(jid) {
+  const j = JUNC[jid], d = j.default || 0, n = j.choices.length, t = taken[jid] || {};
+  if (j.rotate !== false) for (let q = 0; q < n; q++) { const c = j.choices[(d + q) % n]; if (!t[c.k]) return (d + q) % n; }
+  return d;
+}
+function nextSegK(k, forLook) {
+  const s = SEGS[k]; if (!s.junction) return s.next;
+  if (chosen[s.junction] !== undefined) return chosen[s.junction];
+  return JUNC[s.junction].choices[forLook ? (JUNC[s.junction].default || 0) : defaultChoice(s.junction)].k;
+}
+const _rf = { pos: new THREE.Vector3(), T: new THREE.Vector3(), N: new THREE.Vector3(), B: new THREE.Vector3() };
+// position on segment k at metres s, including the soft blend off the previous segment's end direction (no kink, no snap)
+function routeFrame(k, s, out) {
+  segFrame(SEGS[k], s, out);
+  if (blendOn && k === rSeg && s < blendLen) {
+    const w = s / blendLen, e = w * w * (3 - 2 * w);
+    tmpA.copy(blendP).addScaledVector(blendT, s); out.pos.lerp(tmpA, 1 - e);
+    out.T.lerp(blendT, 1 - e).normalize(); out.B.crossVectors(out.T, out.N).normalize();
+  }
+  return out;
+}
+// where is "d metres ahead (or behind, d<0) of the rider" along the route actually being ridden
+const relOut = { k: 0, s: 0 };
+function relSeg(d, out = relOut) {
+  let k = rSeg, s = rS + d, guard = 0;
+  while (s > SEGS[k].len && guard++ < 20) { s -= SEGS[k].len; k = nextSegK(k, false); }
+  while (s < 0 && guard++ < 20) { const p = (k === rSeg && prevSeg >= 0) ? prevSeg : SEGS[k].pred; if (p < 0) { s = 0; break; } k = p; s += SEGS[k].len; }
+  out.k = k; out.s = s; return out;
+}
+function relFrame(d, out) { relSeg(d); return routeFrame(relOut.k, relOut.s, out); }
+function enterSeg(k) {
+  const old = SEGS[rSeg];
+  segFrame(old, old.len, _rf); blendP.copy(_rf.pos); blendT.copy(_rf.T); blendOn = true; blendLen = Math.min(12, Math.max(5, SEGS[k].len * 0.25));
+  if (old.junction) { (taken[old.junction] = taken[old.junction] || {})[k] = true; delete chosen[old.junction]; }
+  prevSeg = rSeg; rSeg = k; stopPtr = 0;
+}
+function graphNextStop() {   // next stop still ahead on the current segment, or -1
+  const l = segStops[rSeg]; while (stopPtr < l.length && l[stopPtr].at < rS - 0.5) stopPtr++;
+  return stopPtr < l.length ? l[stopPtr].i : -1;
+}
+function graphUpcomingStop() {   // next stop ahead along the route (looks through the following segments)
+  const here = graphNextStop(); if (here >= 0) return here;
+  let k = rSeg; for (let g = 0; g < SEGS.length + 2; g++) { k = nextSegK(k, false); if (segStops[k].length) return segStops[k][0].i; }
+  return 0;
+}
+const routeAPI = GRAPH ? {
+  segs: SEGS, index: SEG_IX, junctions: JUNC, chosen,
+  get seg() { return rSeg; }, get s() { return rS; }, get prev() { return prevSeg; },
+  next: k => nextSegK(k, false), frame: (k, s, out) => segFrame(SEGS[k], s, out),
+  rel: (d, out) => relSeg(d, out || { k: 0, s: 0 }), relFrame: (d, out) => relFrame(d, out)
+} : null;
 if (!WORLD.ownsScene) {
 for (let i = 0; i < stops.length; i++) {
   const a = stops[i], b = stops[(i + 1) % stops.length];
@@ -218,7 +322,7 @@ if (WORLD.ownsScene && WORLD.build) {
   await tick();   // let the "Building your world" card paint before heavy work starts
   try {
     worldHooks = (await WORLD.build({ THREE, scene, camera, rig, renderer, curve, L, R, frameAt, mkF, wrap, arcDist, stops, ENV, softMat, params,
-      pmrem: new THREE.PMREMGenerator(renderer), progress, tick, toneMappingSet: true, get quality() { return quality; },
+      pmrem: new THREE.PMREMGenerator(renderer), progress, tick, toneMappingSet: true, get quality() { return quality; }, route: routeAPI,
       get riderS() { try { return riderS; } catch (e) { return 0; } },                      // metres along the path
       get beat() { try { return beatN + beatT / BEAT; } catch (e) { return 0; } },          // heartbeats since start, same clock as the heartbeat sound
       get pointScale() { const xc = renderer.xr.isPresenting ? renderer.xr.getCamera().cameras[0] : null; const c = xc || camera;   // px per unit for Points size (per eye in XR)
@@ -279,7 +383,7 @@ function updateParticles(dt, riderS, flow) {
       const it = items[i];
       it.d += (flow * it.v * (def.flowMul ?? 1) - riderVel) * dt;
       if (it.d < -WINDOW_BACK) it.d += WINDOW; else if (it.d > WINDOW_FWD) it.d -= WINDOW;
-      const u = (riderS + it.d) / L; frameAt(u, pf);
+      const u = (riderS + it.d) / L; if (GRAPH) relFrame(it.d, pf); else frameAt(u, pf);
       const rr = Math.abs(it.d) < 4.5 ? Math.max(it.r, R * 0.78) : it.r;   // clear bubble around the rider
       pp.copy(pf.pos).addScaledVector(pf.N, Math.cos(it.a) * rr).addScaledVector(pf.B, Math.sin(it.a) * rr);
       it.ang += it.sp * dt; pq.setFromAxisAngle(it.spin, it.ang); pm.compose(pp, pq, ps3); mesh.setMatrixAt(i, pm);
@@ -422,10 +526,45 @@ const hudExit = new Button('Exit', 0.22, 0.1, () => { if (exitArm > 0 && !exitNe
 layoutRow(hud, [hudPlay, hudSpeed, hudSettings, hudMap, hudCenter, hudExit], 0, 0, 0.025);
 
 /* map panel */
-const mapPanel = canvasPanel(0.95, 0.95, 640, 640);
+// route-graph worlds may ask for a bigger, sharper map: WORLD.map.panel = [widthM, heightM], WORLD.map.px = [w, h]
+const MAP_M = GRAPH && WORLD.map.panel ? WORLD.map.panel : [0.95, 0.95], MAP_PX = GRAPH && WORLD.map.px ? WORLD.map.px : [640, 640];
+const mapPanel = canvasPanel(MAP_M[0], MAP_M[1], MAP_PX[0], MAP_PX[1]);
 mapPanel.mesh.position.set(1.5, 0.12, -1.6); mapPanel.mesh.rotation.y = -0.6; mapPanel.mesh.visible = false; uiAnchor.add(mapPanel.mesh);
-function setMap(v) { mapPanel.mesh.visible = v; hudMap.setSelected(v); mapTimer = 0; }
+if (GRAPH) { mapPanel.tex.anisotropy = 8; mapPanel.mesh.position.set(1.45, 0.16, -1.55); }
+function setMap(v) { mapPanel.mesh.visible = v; hudMap.setSelected(v); mapTimer = 0; mapKey = ''; }
+// graph map: the chart is drawn only when the route changes; a glowing "you are here" marker mesh slides over it every frame
+let mapKey = '', mapMarker = null; const mapXY = [0.5, 0.5];
+if (GRAPH) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  const gr = c.createRadialGradient(128, 128, 10, 128, 128, 126); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,240,120,1)');
+  gr.addColorStop(0.32, 'rgba(255,200,40,0.9)'); gr.addColorStop(0.6, 'rgba(255,170,0,0.35)'); gr.addColorStop(1, 'rgba(255,150,0,0)');
+  c.fillStyle = gr; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.lineWidth = 10; c.strokeStyle = '#1b1b1b'; c.beginPath(); c.arc(128, 128, 46, 0, 7); c.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  mapMarker = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+  mapMarker.renderOrder = 12; mapPanel.mesh.add(mapMarker);
+  const lc = document.createElement('canvas'); lc.width = 512; lc.height = 112; const l = lc.getContext('2d');
+  rr(l, 4, 4, 504, 104, 22); l.fillStyle = '#ffd23a'; l.fill(); l.lineWidth = 6; l.strokeStyle = '#1b1b1b'; l.stroke();
+  l.fillStyle = '#1b1b1b'; l.font = `900 64px ${FONT}`; l.textAlign = 'center'; l.textBaseline = 'middle'; l.fillText('YOU ARE HERE', 256, 60);
+  const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.044), new THREE.MeshBasicMaterial({ map: lt, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+  lab.renderOrder = 13; lab.position.set(0, 0.075, 0.001); mapMarker.add(lab); mapMarker.userData.lab = lab;
+}
+function placeMapMarker(t) {
+  const s = SEGS[rSeg]; WORLD.map.pos(s.id, Math.max(0, Math.min(1, rS / s.len)), mapXY);
+  mapMarker.position.set((mapXY[0] - 0.5) * MAP_M[0], (0.5 - mapXY[1]) * MAP_M[1], 0.002);
+  const k = 1 + 0.12 * Math.sin(t * 4.2); mapMarker.scale.set(k, k, 1); mapMarker.userData.lab.scale.set(1 / k, 1 / k, 1);   // slow gentle pulse, small area
+  mapMarker.userData.lab.position.y = mapXY[1] < 0.12 ? -0.075 : 0.075;
+}
 function drawMap(u) {
+  if (GRAPH) {
+    let key = SEGS[rSeg].id; for (const j in chosen) key += '|' + j + ':' + chosen[j];
+    if (key !== mapKey) {
+      mapKey = key; const sel = { seg: SEGS[rSeg].id, prev: prevSeg >= 0 ? SEGS[prevSeg].id : null, chosen: {}, next: SEGS[nextSegK(rSeg, false)].id };
+      for (const j in chosen) sel.chosen[j] = SEGS[chosen[j]].id;
+      const { ctx, cv } = mapPanel; ctx.clearRect(0, 0, cv.width, cv.height); WORLD.map.draw(ctx, cv.width, cv.height, sel); mapPanel.tex.needsUpdate = true;
+    }
+    return;
+  }
   const { ctx, cv } = mapPanel; const W = cv.width, H = cv.height;
   ctx.clearRect(0, 0, W, H); rr(ctx, 4, 4, W - 8, H - 8, 16); ctx.fillStyle = 'rgba(250,252,255,0.94)'; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = ACC; ctx.stroke();
   ctx.fillStyle = '#0f1b2e'; ctx.font = `800 34px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('Where you are', 30, 56);
@@ -488,11 +627,17 @@ let state = 'intro';      // intro | ride | stop | settings | lap
 let prevState = 'intro';
 let paused = false;
 let riderS = (stops[0].u - stops[0].du - 0.02) * L; if (riderS < 0) riderS += L;
+if (GRAPH) { const s0 = segStops[rSeg][0]; rS = s0 ? Math.max(0, s0.at - s0.Rc * 0.86 - 12) : 0; riderS = SEGS[rSeg].off + rS; }
 let riderVel = 0;
 let currentStop = -1, factIndex = 0, nextStopIdx = 0, stopTimer = 0, lapTime = 0, recenterT = -1, autoRecenterT = -1;
-const riderF = mkF(), targetQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+const riderF = mkF(), aheadF = mkF(), targetQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 // the view only ever turns left/right with the route (never tilts or rolls) — much easier on the stomach
-const riderTargetQuat = (u, out) => { frameAt(u, riderF); return out.setFromAxisAngle(UP, Math.atan2(-riderF.T.x, -riderF.T.z)); };
+const riderTargetQuat = (u, out) => {
+  if (GRAPH) { relFrame(3, aheadF); routeFrame(rSeg, rS, riderF); tmpB.subVectors(aheadF.pos, riderF.pos); return out.setFromAxisAngle(UP, Math.atan2(-tmpB.x, -tmpB.z)); }
+  frameAt(u, riderF); return out.setFromAxisAngle(UP, Math.atan2(-riderF.T.x, -riderF.T.z)); };
+// default loop length (for the 60-second lap): ride the default choices once round from the first junction-free loop
+const LOOP_LEN = (() => { if (!GRAPH) return L; const seen = {}; let k = rSeg, g = 0; while (!(k in seen) && g++ < 99) { seen[k] = true; k = nextSegK(k, true); }
+  let len = 0, k2 = k; g = 0; do { len += SEGS[k2].len; k2 = nextSegK(k2, true); } while (k2 !== k && g++ < 99); return len; })();
 
 const btnPrev = new Button('Back', 0.3, 0.12, () => { if (factIndex > 0) { factIndex--; renderStop(); } });
 const btnNext = new Button('Next fact', 0.38, 0.12, () => { const s = stops[currentStop]; if (factIndex < s.facts.length - 1) { factIndex++; renderStop(); } else continueRide(); });
@@ -532,13 +677,65 @@ function arriveStop(i) {
 }
 function renderStop() {
   const s = stops[currentStop];
-  drawInfo({ kicker: `Stop ${currentStop + 1} of ${stops.length}`, title: s.title, body: s.facts[factIndex], footer: WORLD.guide.name + ': ' + s.fun, page: `Fact ${factIndex + 1} of ${s.facts.length}` });
+  drawInfo({ kicker: GRAPH ? (s.kicker || SEGS[s.segK].label) : `Stop ${currentStop + 1} of ${stops.length}`, title: s.title, body: s.facts[factIndex], footer: WORLD.guide.name + ': ' + s.fun, page: `Fact ${factIndex + 1} of ${s.facts.length}` });
   btnNext.setLabel(factIndex < s.facts.length - 1 ? 'Next fact' : 'Done');
   layoutRow(infoButtons, [btnPrev, btnNext, btnRead, btnGo], -0.55, -2.0, 0.05);
   if (factIndex) speak(s.facts[factIndex]);
 }
 function continueRide() { state = 'ride'; showInfo(false); nextStopIdx = (currentStop + 1) % stops.length; hush(); if (paused) togglePause(); }
 function togglePause() { paused = !paused; hudPlay.setLabel(paused ? 'Play' : 'Pause'); hudPlay.setSelected(paused); }
+
+/* ---------------- junctions: choose your path (route graph only) ---------------- */
+const CHOICE_SECS = 10, CHOICE_AT = 16, HOLD_BACK = 3;   // auto-pick after 10 s; panel shows 16 m before the fork; you hold 3 m short of it
+class ChoiceButton extends Button {   // big two-line button: organ name + one-line teaser
+  constructor(w, h, onSelect) { super('', w, h, onSelect); this.teaser = ''; this.badge = ''; }
+  set(label, teaser, badge) { this.label = label; this.teaser = teaser; this.badge = badge; this.draw(); }
+  draw() {
+    const { ctx, cv } = this.p; const W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H); rr(ctx, 5, 5, W - 10, H - 10, 22);
+    ctx.fillStyle = this.selected ? ACC : (this.hover ? '#ffffff' : 'rgba(255,255,255,0.93)'); ctx.fill();
+    ctx.lineWidth = this.hover ? 12 : 7; ctx.strokeStyle = this.hover ? ACC : 'rgba(20,30,50,0.3)'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#0f1b2e';
+    let fs = Math.round(H * 0.3); ctx.font = `800 ${fs}px ${FONT}`; while (ctx.measureText(this.label || '').width > W - 40 && fs > 16) { fs -= 2; ctx.font = `800 ${fs}px ${FONT}`; }
+    ctx.fillText(this.label || '', W / 2, H * 0.36);
+    ctx.fillStyle = '#33415c'; ctx.font = `600 ${Math.round(H * 0.12)}px ${FONT}`; wrapText(ctx, this.teaser || '', W / 2, H * 0.62, W - 50, H * 0.14, 2);
+    if (this.badge) { ctx.fillStyle = ACC; ctx.font = `800 ${Math.round(H * 0.1)}px ${FONT}`; ctx.fillText(this.badge, W / 2, H * 0.9); }
+    this.p.tex.needsUpdate = true;
+  }
+}
+const choiceGroup = new THREE.Group(); choiceGroup.visible = false; uiAnchor.add(choiceGroup);
+const choiceHead = GRAPH ? canvasPanel(1.6, 0.26, 1280, 208) : null;
+const choiceBtns = GRAPH ? [0, 1, 2, 3].map(q => new ChoiceButton(0.56, 0.36, () => pickChoice(q))) : [];
+const choiceRow = new THREE.Group(); choiceGroup.add(choiceRow); if (choiceHead) { choiceHead.mesh.position.set(0, 0.42, -2.05); choiceGroup.add(choiceHead.mesh); }
+let choiceJ = null, choiceT = 0, choiceShown = -1, choiceOrder = [], choiceDef = 0;
+function drawChoiceHead() {
+  const j = JUNC[choiceJ], { ctx, cv } = choiceHead, W = cv.width, H = cv.height, sec = Math.max(0, Math.ceil(choiceT));
+  ctx.clearRect(0, 0, W, H); rr(ctx, 6, 6, W - 12, H - 12, 18); ctx.fillStyle = 'rgba(250,252,255,0.95)'; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = ACC; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#0f1b2e'; let fs = 62; ctx.font = `800 ${fs}px ${FONT}`;
+  while (ctx.measureText(j.title).width > W - 60 && fs > 30) { fs -= 2; ctx.font = `800 ${fs}px ${FONT}`; }
+  ctx.fillText(j.title, W / 2, H * 0.36);
+  ctx.fillStyle = '#5a3fa8'; ctx.font = `600 40px ${FONT}`; ctx.fillText(`Look at a path to pick it. Auto-pick "${j.choices[choiceDef].label}" in ${sec} s`, W / 2, H * 0.74);
+  choiceHead.tex.needsUpdate = true; choiceShown = sec;
+}
+function openChoice(jid) {
+  const j = JUNC[jid], trunk = SEGS[rSeg]; choiceJ = jid; choiceT = CHOICE_SECS; choiceDef = defaultChoice(jid);
+  // order the buttons left to right the way the branches really leave the fork
+  segFrame(trunk, trunk.len, _rf); tmpA.crossVectors(_rf.T, UP).normalize();
+  choiceOrder = j.choices.map((c, q) => { segFrame(SEGS[c.k], Math.min(8, SEGS[c.k].len), _rf); return { q, x: tmpB.subVectors(_rf.pos, SEGS[c.k].P[0]).dot(tmpA) }; }).sort((a, b) => a.x - b.x).map(o => o.q);
+  const btns = choiceOrder.map((q, slot) => { const b = choiceBtns[slot], c = j.choices[q]; b.choiceIndex = q; b.setSelected(false); b.set(c.label, c.teaser || '', q === choiceDef ? 'Auto-pick' : ''); return b; });
+  choiceBtns.forEach(b => { if (!btns.includes(b)) b.mesh.removeFromParent(); });
+  layoutRow(choiceRow, btns, 0.0, -2.05, 0.05);
+  drawChoiceHead(); state = 'choose'; faceHead(); choiceGroup.visible = true;
+  tone(523, 0.16, 0.1, 'triangle'); setTimeout(() => tone(659, 0.2, 0.09, 'triangle'), 150);
+  speak(j.title + '. ' + j.choices.map(c => c.label).join(', or '));
+}
+function pickChoice(slot) {
+  if (state !== 'choose' || !choiceJ) return;
+  const j = JUNC[choiceJ], q = typeof choiceBtns[slot].choiceIndex === 'number' ? choiceBtns[slot].choiceIndex : choiceDef, c = j.choices[q];
+  chosen[choiceJ] = c.k; choiceJ = null; choiceGroup.visible = false; state = 'ride'; hush(); mapKey = '';
+  toast(c.label, c.teaser || 'Here we go', 4);
+}
+function autoPick() { const slot = choiceOrder.indexOf(choiceDef); pickChoice(slot >= 0 ? slot : 0); }
 
 /* settings panel */
 const settingsGroup = new THREE.Group(); settingsGroup.visible = false; uiAnchor.add(settingsGroup);
@@ -576,11 +773,12 @@ function syncSettingsUI() {
 }
 function openSettings() {
   if (state === 'settings' || state === 'lap') return;
-  prevState = state; state = 'settings'; showInfo(false); faceHead(); layoutSettings(); syncSettingsUI(); settingsGroup.visible = true;
+  prevState = state; state = 'settings'; showInfo(false); choiceGroup.visible = false; faceHead(); layoutSettings(); syncSettingsUI(); settingsGroup.visible = true;
 }
 function closeSettings() {
   settingsGroup.visible = false; state = prevState;
   if (state === 'intro') showIntro(); else if (state === 'stop') { renderStop(); showInfo(true); }
+  else if (state === 'choose') { if (choiceJ) { faceHead(); choiceGroup.visible = true; } else state = 'ride'; }
 }
 function startLap() { settingsGroup.visible = false; state = 'lap'; lapTime = 0; lapShown = -1; showInfo(false); hudSettings.setLabel('End lap'); hudSettings.setSelected(true); }
 function endLap(early) {   // the lap can always be ended from the HUD (it used to lock you in for 60 s)
@@ -666,9 +864,10 @@ function uiGuard(dt) {
   const wantInfo = state === 'intro' || state === 'stop';
   if (info.mesh.visible !== wantInfo) { if (!guardWarned++) console.warn('[liv] panel did not match state, fixed:', state); showInfo(wantInfo); }
   if (settingsGroup.visible !== (state === 'settings')) settingsGroup.visible = state === 'settings';
+  if (choiceGroup.visible !== (state === 'choose')) { choiceGroup.visible = state === 'choose'; if (state === 'choose' && !choiceJ) state = 'ride'; }
   if (state !== 'lap' && hudSettings.label === 'End lap') { hudSettings.setLabel('Settings'); hudSettings.setSelected(false); }
   // 2) if a panel is waiting and you have looked well away from it for 1.5 s, it glides back in front of you
-  if (info.mesh.visible || settingsGroup.visible) {
+  if (info.mesh.visible || settingsGroup.visible || choiceGroup.visible) {
     let d = headYaw() - uiAnchor.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     if (!followOn) { awayT = Math.abs(d) > 0.9 ? awayT + dt : 0; if (awayT > 1.5) followOn = true; }
     if (followOn) { uiAnchor.rotation.y += d * Math.min(1, dt * 3); if (Math.abs(d) < 0.05) { followOn = false; awayT = 0; } }
@@ -687,7 +886,31 @@ renderer.setAnimationLoop(() => {
   // movement
   let target = 0;
   if (!paused) {
-    if (state === 'ride') {
+    if (state === 'ride' && GRAPH) {
+      target = SPEEDS[S.speed];
+      const ni = graphNextStop(); nextStopIdx = ni >= 0 ? ni : graphUpcomingStop();
+      if (ni >= 0) {
+        const st = stops[ni], remain = st.at - rS;
+        if (S.tour === 1) {
+          if (remain < st.Rc) target = Math.min(target, 1.3);
+          if (remain < 0.3) { currentStop = ni; stopPtr++; toast(st.title, st.facts[0], 9); speak(st.title + '. ' + st.facts[0]); }
+        } else {
+          if (remain < 9) target = Math.min(target, Math.max(0.22, remain * 0.32));
+          if (remain < 0.08) { rS = st.at; stopPtr++; arriveStop(ni); target = 0; }
+        }
+      }
+      const g = SEGS[rSeg];
+      if (state === 'ride' && g.junction && chosen[g.junction] === undefined) {   // a fork ahead: slow down and offer the paths
+        const hold = g.len - HOLD_BACK - rS;
+        if (hold < 9) target = Math.min(target, Math.max(0.22, hold * 0.32));
+        if (hold < CHOICE_AT) openChoice(g.junction);
+      }
+    } else if (state === 'choose') {
+      const hold = SEGS[rSeg].len - HOLD_BACK - rS;
+      target = hold > 0.05 ? Math.min(SPEEDS[S.speed], Math.max(0.15, hold * 0.32)) : 0;
+      choiceT -= rawDt; if (Math.ceil(Math.max(0, choiceT)) !== choiceShown) drawChoiceHead();
+      if (choiceT <= 0) autoPick();
+    } else if (state === 'ride') {
       target = SPEEDS[S.speed];
       const st = stops[nextStopIdx]; let remain = st.u * L - riderS; if (remain < -L / 2) remain += L; if (remain > L / 2) remain -= L;
       if (S.tour === 1) {          // just ride: drift through each stop without stopping
@@ -698,16 +921,23 @@ renderer.setAnimationLoop(() => {
         if (remain < 0.08) { riderS = st.u * L; arriveStop(nextStopIdx); target = 0; }
       }
     } else if (state === 'lap') {
-      target = L / 60; lapTime += dt; const sec = Math.max(0, Math.ceil(60 - lapTime));
+      target = LOOP_LEN / 60; lapTime += dt; const sec = Math.max(0, Math.ceil(60 - lapTime));
       if (sec !== lapShown) { lapShown = sec; toast(`Real-speed lap: ${sec}s`, 'Look down and choose End lap to stop', 2); }
       if (lapTime >= 60) endLap(false);
     } else if (state === 'stop' && S.auto) { stopTimer += dt; if (stopTimer > 22) { stopTimer = 0; const s = stops[currentStop]; if (factIndex < s.facts.length - 1) { factIndex++; renderStop(); } else continueRide(); } }
   }
   // short, quick speed changes (long accelerations cause discomfort)
   riderVel += (target - riderVel) * Math.min(1, dt * (target > riderVel ? 2.6 : 3.4));
-  riderS = (riderS + riderVel * dt + L) % L;
+  if (GRAPH) {
+    if (state !== 'lap' && SEGS[rSeg].junction && chosen[SEGS[rSeg].junction] === undefined) rS = Math.min(rS + riderVel * dt, SEGS[rSeg].len - HOLD_BACK + 0.02);   // never ride past an open fork
+    else rS += riderVel * dt;
+    while (rS > SEGS[rSeg].len) { const left = rS - SEGS[rSeg].len; enterSeg(nextSegK(rSeg, state === 'lap')); rS = left; }
+    if (blendOn && rS > blendLen) blendOn = false;
+    riderS = SEGS[rSeg].off + rS;
+  } else riderS = (riderS + riderVel * dt + L) % L;
   const u = riderS / L;
-  frameAt(u, riderF); rig.position.copy(riderF.pos);
+  if (GRAPH) routeFrame(rSeg, rS, riderF); else frameAt(u, riderF);
+  rig.position.copy(riderF.pos);
   riderTargetQuat(u + 0.004, targetQ);
   rig.quaternion.slerp(targetQ, Math.min(1, dt * TURN_RATE[S.turn]));
   rig.updateMatrixWorld(true);
@@ -748,19 +978,26 @@ renderer.setAnimationLoop(() => {
   reticleMat.uniforms.uHover.value = hovered ? 1 : 0;
   reticle.visible = renderer.xr.isPresenting || !mouseActive;
 
+  if (GRAPH && mapPanel.mesh.visible) placeMapMarker(ENV.uTime.value);
   mapTimer -= dt; if (mapPanel.mesh.visible && mapTimer < 0) { mapTimer = 0.25; try { drawMap(u); } catch (e) { setMap(false); console.error('[liv] map draw failed', e); } }
   uiGuard(rawDt);
   renderer.render(scene, camera);
 });
 
+function goSeg(k, s) { if (state === 'choose') { choiceJ = null; state = 'ride'; } rSeg = k; rS = Math.max(0, Math.min(SEGS[k].len, s)); blendOn = false; stopPtr = 0; prevSeg = SEGS[k].pred; riderS = SEGS[k].off + rS; }
 /* small hook for automated QA */
 window.__liv = { stops, hideUI() { uiAnchor.visible = false; reticle.scale.setScalar(0.0001); document.getElementById('back-btn').style.display = 'none'; },
-  jump(i) { riderS = stops[i].u * L; cullTimer = 0; arriveStop(i); }, at(u) { riderS = wrap(u) * L; cullTimer = 0; }, get state() { return state; }, get u() { return riderS / L; }, get fps() { return fpsAvg; },
+  jump(i) { if (GRAPH) { goSeg(stops[i].segK, stops[i].at); stopPtr = segStops[rSeg].indexOf(stops[i]) + 1; } else riderS = stops[i].u * L; cullTimer = 0; arriveStop(i); },
+  at(u) { if (GRAPH) { const x = wrap(u) * L, g = segOfGlobal(x); goSeg(g.k, x - g.off); } else riderS = wrap(u) * L; cullTimer = 0; },
+  // route graph QA: put the rider on a segment (id or index) at metres s; read the route state
+  goSeg(id, s = 0) { if (!GRAPH) return false; goSeg(typeof id === 'number' ? id : SEG_IX[id], s); cullTimer = 0; return true; },
+  route: GRAPH ? () => ({ seg: SEGS[rSeg].id, s: rS, len: SEGS[rSeg].len, prev: prevSeg >= 0 ? SEGS[prevSeg].id : null, chosen: Object.fromEntries(Object.entries(chosen).map(([j, k]) => [j, SEGS[k].id])),
+    choice: choiceJ, choiceT, choices: choiceJ ? JUNC[choiceJ].choices.map(c => ({ label: c.label, seg: c.seg })) : [], def: choiceJ ? JUNC[choiceJ].choices[choiceDef].label : null, loopLen: LOOP_LEN, segs: SEGS.map(g => ({ id: g.id, len: g.len, off: g.off, junction: g.junction })) }) : null, get state() { return state; }, get u() { return riderS / L; }, get fps() { return fpsAvg; },
   settings: () => S, set(k, v) { S[k] = v; syncSettingsUI(); }, openSettings, togglePause, recenterNow, info: () => renderer.info.render,
   seat: () => ({ q: seat.quaternion.toArray(), p: seat.position.toArray() }), showMap() { setMap(true); drawMap(riderS / L); }, hideMap() { setMap(false); },
   // read-only view of every pop-up, for tools/popup-test.mjs
   ui: () => ({ state, paused, info: visibleDeep(info.mesh), settings: visibleDeep(settingsGroup), map: visibleDeep(mapPanel.mesh), toast: toastP.mesh.visible, toastT, toastTitle,
-    lapTime, currentStop, nextStop: nextStopIdx, activations: activations.slice(), actN, hovered: hovered ? hovered.label : null, buttons: interactives.filter(b => visibleDeep(b.mesh)).map(b => b.label), uiYaw: uiAnchor.rotation.y }),
+    lapTime, currentStop, nextStop: GRAPH ? graphUpcomingStop() : nextStopIdx, choice: visibleDeep(choiceGroup), seg: GRAPH ? SEGS[rSeg].id : null, activations: activations.slice(), actN, hovered: hovered ? hovered.label : null, buttons: interactives.filter(b => visibleDeep(b.mesh)).map(b => b.label), uiYaw: uiAnchor.rotation.y }),
   // QA: point the on-screen gaze at a visible button (dwell then selects it, exactly like a headset)
   aim(label) { const b = interactives.find(x => x.label === label && visibleDeep(x.mesh)); if (!b || renderer.xr.isPresenting) return false; mouseActive = false;
     b.mesh.getWorldPosition(tmpA); camera.getWorldPosition(tmpB); camera.parent.getWorldQuaternion(tmpQ); tmpA.sub(tmpB).normalize().applyQuaternion(tmpQ.invert());

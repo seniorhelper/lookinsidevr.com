@@ -60,6 +60,9 @@ uniform vec3 uSSS; uniform float uSSSAmt; uniform float uThin; uniform float uRi
 uniform sampler2D uCaust; uniform float uCausAmt; uniform vec2 uCausScale;
 uniform float uOpMin; uniform float uOpMax;
 uniform vec4 uHoles[4]; uniform vec4 uCylA[2]; uniform vec3 uCylD[2];
+#ifdef BODY_CAPS
+uniform vec4 uCapA[12]; uniform vec3 uCapB[12];
+#endif
 uniform vec3 uSigCol; uniform float uFlow;
 varying vec3 vBWP; varying vec3 vBWN; varying vec2 vBUv;
 #ifdef BODY_SIGNAL
@@ -71,6 +74,12 @@ const FRAG_CLIP = `
 float holeLip = 0.0;
 #ifdef BODY_HOLES
 for (int i = 0; i < 4; i++) { vec4 h = uHoles[i]; if (h.w > 0.0) { float d = distance(vBWP, h.xyz); if (d < h.w) discard; holeLip = max(holeLip, 1.0 - smoothstep(h.w, h.w*1.5, d)); } }
+#endif
+float capLip = 1e3;
+#ifdef BODY_CAPS
+// fork openings: drop any wall that lies inside another vessel's lumen (capsules along each joining vessel)
+for (int i = 0; i < 12; i++) { vec4 a = uCapA[i]; if (a.w > 0.0) { vec3 ab = uCapB[i] - a.xyz; float h = clamp(dot(vBWP - a.xyz, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+  float d = length(vBWP - a.xyz - ab * h) - a.w; if (d < 0.0) discard; capLip = min(capLip, d); } }
 #endif
 #ifdef BODY_CLIP
 for (int i = 0; i < 2; i++) { vec4 c = uCylA[i]; if (c.w > 0.0) { vec3 v = vBWP - c.xyz; float al = dot(v, uCylD[i]); if (length(v - uCylD[i]*al) < c.w && abs(al) < c.w*4.0) discard; } }
@@ -114,6 +123,15 @@ const FRAG_OUT = `
   }
 #endif
   outgoingLight *= 1.0 - 0.6 * holeLip;
+#ifdef BODY_CAPS
+  {   // the cut edge of a branch opening shows the wall in section: pale intima, muscular media, fibrous adventitia
+    float x = capLip;
+    float bi = 1.0 - smoothstep(0.03, 0.07, x), bm = smoothstep(0.05, 0.09, x) * (1.0 - smoothstep(0.26, 0.31, x)), ba = smoothstep(0.29, 0.34, x) * (1.0 - smoothstep(0.48, 0.56, x));
+    vec3 tint = vec3(1.0, 0.86, 0.82) * bi + vec3(0.62, 0.2, 0.2) * bm + vec3(0.95, 0.78, 0.52) * ba;
+    float bw = clamp(bi + bm + ba, 0.0, 1.0);
+    outgoingLight = mix(outgoingLight, (outgoingLight + vec3(0.05, 0.02, 0.015)) * tint * 1.7, bw * 0.8);
+  }
+#endif
 #ifdef BODY_FRES_ALPHA
   diffuseColor.a *= mix(uOpMin, uOpMax, pow(1.0 - clamp(abs(dot(normalize(vBWN), Vw)), 0.0, 1.0), 1.6));
 #endif
@@ -140,6 +158,7 @@ export function tissue(THREE, U, o = {}) {
   if (o.fresAlpha) defs.push('BODY_FRES_ALPHA');
   if (o.signal) defs.push('BODY_SIGNAL');
   if (o.flow) defs.push('BODY_FLOW');
+  if (o.caps) defs.push('BODY_CAPS');
   m.defines = m.defines || {}; defs.forEach(d => m.defines[d] = '');
   const holes = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0));
   const own = {
@@ -148,7 +167,8 @@ export function tissue(THREE, U, o = {}) {
     uCausAmt: { value: o.causAmt ?? 0.5 }, uCausScale: { value: new THREE.Vector2(...(o.causScale || [1.4, 1.4])) },
     uOpMin: { value: o.opMin ?? 0.2 }, uOpMax: { value: o.opMax ?? 0.9 }, uHoles: { value: holes }, uCylA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uCylD: { value: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)] },
     uSigCol: { value: new THREE.Color(o.sigCol ?? 0x7fe8ff) }, uFlow: { value: o.flowSpeed ?? 0.35 },
-    uPulseMode: { value: o.pulseMode ?? 0 }
+    uPulseMode: { value: o.pulseMode ?? 0 },
+    uCapA: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uCapB: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) }
   };
   m.userData.u = own; m.userData.holes = holes;
   m.onBeforeCompile = sh => {

@@ -4,18 +4,20 @@ import { ringTube, curveRings, mergeGeos, blob, mergeVerts, strutGeo, noise3 } f
 import { rand, seed } from './tex.js';
 
 export function buildSets(C) {
-  const { THREE, scene, SET, radAt, basis, mkB, sdm, sm, tissue, U, T, cullables, L, arcDist } = C;
+  const { THREE, scene, SET, radS, basisS, mkB, sm, tissue, U, T, cullables, inVis, riderDm } = C;
   const B = mkB(), B2 = mkB();
   const V = () => new THREE.Vector3();
-  const P = (i, dm, x, y, out = V()) => { basis(SET[i].u + dm / L, B); return out.copy(B.p).addScaledVector(B.X, x).addScaledVector(B.Y, y); };
-  const rAt = (i, dm) => radAt(SET[i].u + dm / L);
+  // everything is placed relative to a set's own segment: dm = metres from the set centre, x/y = across the vessel
+  const basisAt = (i, dm, o) => basisS(SET[i].k, SET[i].s0 + dm, o);
+  const P = (i, dm, x, y, out = V()) => { basisAt(i, dm, B); return out.copy(B.p).addScaledVector(B.X, x).addScaledVector(B.Y, y); };
+  const rAt = (i, dm) => radS(SET[i].k, SET[i].s0 + dm);
   const R = (a, b) => a + (b - a) * rand();
   const fogD = { value: 0.03 };
   C.fogD = fogD;
 
   function group(i, extra = 0) {
     const g = new THREE.Group(); scene.add(g);
-    cullables.push({ obj: g, test: u => arcDist(u, SET[i].u) < SET[i].ext + 90 + extra });
+    const S = SET[i]; cullables.push({ obj: g, test: () => inVis(S.k, S.s0 - S.ext - 62 - extra, S.s0 + S.ext + 62 + extra) });
     return g;
   }
   const add = (g, mesh) => { mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); g.add(mesh); return mesh; };
@@ -96,7 +98,7 @@ export function buildSets(C) {
     // erythroblasts pushing out their nucleus (how a new red cell is born)
     const ebs = [];
     for (let k = 0; k < 10; k++) { const dm = -24 + k * 5 + R(-1, 1), a = R(0, 6.283), rho = R(4.0, 5.2); const w = P(i, dm, Math.cos(a) * rho, Math.sin(a) * rho);
-      basis(SET[i].u + dm / L, B2); const out = V().copy(B2.X).multiplyScalar(-Math.cos(a)).addScaledVector(B2.Y, -Math.sin(a)).addScaledVector(B2.T, 0.5).normalize(); ebs.push({ w, out, ph: rand() * 6 }); }
+      basisAt(i, dm, B2); const out = V().copy(B2.X).multiplyScalar(-Math.cos(a)).addScaledVector(B2.Y, -Math.sin(a)).addScaledVector(B2.T, 0.5).normalize(); ebs.push({ w, out, ph: rand() * 6 }); }
     const ebBody = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.06, 2, 3.7), cellMat, ebs.length);
     const nucMat = tissue(THREE, U, { color: 0x6a2a78, rough: 0.35, clearcoat: 1, ccRough: 0.1, sss: 0x9040c0, sssAmt: 0.8, rim: 0.4, rimCol: 0xd090ff, env: 1 });
     const ebNuc = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.12, 2.5, 6.1), nucMat, ebs.length);
@@ -123,11 +125,12 @@ export function buildSets(C) {
     seed(left ? 303 : 202); const S = SET[i], g = group(i);
     const valveMat = tissue(THREE, U, { color: left ? 0xe8a8a0 : 0xe09890, rough: 0.3, clearcoat: 1, ccRough: 0.08, sheen: 0.6, sheenColor: 0xffe6e0, sheenRough: 0.4,
       sss: 0xff4a30, sssAmt: 1.7, thin: 0.9, rim: 0.45, rimCol: 0xffb4a0, side: THREE.DoubleSide, env: 1.1 });
-    const muscleMat = tissue(THREE, U, { map: T.muscle.map, nmap: T.muscle.nmap, normal: 1.2, rough: 0.38, clearcoat: 1, ccRough: 0.12, sheen: 0.55, sheenColor: 0xff8f8a,
-      env: 1.0, sss: 0xff2010, sssAmt: 1.0, thin: 0.7, rim: 0.25, rimCol: 0xff6050 });
+    // deep red-purple glossy endocardium over muscle (not "red marble")
+    const muscleMat = tissue(THREE, U, { map: T.muscle.map, nmap: T.muscle.nmap, normal: 1.3, color: 0x9a4252, rough: 0.32, clearcoat: 1, ccRough: 0.07, sheen: 0.3, sheenColor: 0xff9aa0,
+      env: 1.1, sss: 0xc0182a, sssAmt: 0.75, thin: 0.5, rim: 0.2, rimCol: 0xd05060 });
     const valves = [];
     function valve(dmV, n, lenK, semilunar) {
-      const ra = rAt(i, dmV) * 0.97; basis(S.u + dmV / L, B2);
+      const ra = rAt(i, dmV) * 0.97; basisAt(i, dmV, B2);
       const Bp = B2.p.clone(), X = B2.X.clone(), Y = B2.Y.clone(), Tt = B2.T.clone();
       const A = 12, Tn = 9, len = ra * lenK, pos = [], cl = [], uv = [], idx = [], edges = [];
       const e = V(), p = V();
@@ -144,7 +147,7 @@ export function buildSets(C) {
           cl.push(p.x, p.y, p.z); uv.push(a, t);
         }
         for (let tq = 0; tq < Tn; tq++) for (let aq = 0; aq < A; aq++) { const q0 = base + tq * (A + 1) + aq; idx.push(q0, q0 + 1, q0 + A + 1, q0 + 1, q0 + A + 2, q0 + A + 1); }
-        if (!semilunar) [0.2, 0.5, 0.8].forEach(a => edges.push({ vi: base + Tn * (A + 1) + Math.round(a * A), al: c0 + (a - 0.5) * 6.2832 / n * 0.97 }));
+        if (!semilunar) [0.08, 0.22, 0.36, 0.5, 0.64, 0.78, 0.92].forEach(a => edges.push({ vi: base + Tn * (A + 1) + Math.round(a * A), al: c0 + (a - 0.5) * 6.2832 / n * 0.97 }));
       }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
       const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(cl, 3)); gc.setIndex(idx); gc.computeVertexNormals();
@@ -154,10 +157,9 @@ export function buildSets(C) {
       const v = { mesh, dmV, semilunar, edges, open: new Float32Array(pos), closed: new Float32Array(cl), ring, c: 0 };
       valves.push(v); return v;
     }
-    const half = S.half;
-    const findR = (sgn, target) => { for (let d = half * 0.5; d < half; d += 0.1) if (rAt(i, d * sgn) < target) return d * sgn; return half * 0.9 * sgn; };
-    const inV = valve(findR(-1, 5.2), left ? 2 : 3, left ? 1.0 : 0.9, false);   // tricuspid / mitral
-    const outV = valve(findR(1, 4.6), 3, 0.6, true);                           // pulmonary / aortic
+    const half = S.ext;
+    const inV = valve(S.vIn - S.s0, left ? 2 : 3, left ? 1.0 : 0.9, false);   // tricuspid / mitral
+    const outV = valve(S.vOut - S.s0, 3, 0.6, true);                           // pulmonary / aortic
     add(g, new THREE.Mesh(mergeGeos(THREE, [inV.ring, outV.ring]), valveMat));
     // papillary muscles rising from the wall, chordae tendineae to the leaflet edges
     const nP = left ? 2 : 3, paps = [], papGeo = (() => { const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector2(Math.max(0.05, 1 - 0.75 * Math.pow(t, 1.4)) * (1 + 0.15 * Math.sin(t * 3)), t)); } return new THREE.LatheGeometry(pts, 12); })();
@@ -170,28 +172,29 @@ export function buildSets(C) {
     }
     add(g, pm);
     const angD = (x, y) => Math.abs(((x - y) % 6.2832 + 9.4248) % 6.2832 - 3.1416);
-    const chords = inV.edges.map(e => { let best = paps[0]; paps.forEach(p => { if (angD(p.a, e.al) < angD(best.a, e.al)) best = p; }); return { e, pap: best, jit: V().set(R(-0.5, 0.5), R(-0.5, 0.5), R(-0.5, 0.5)) }; });
+    const chords = inV.edges.concat(inV.edges).map(e => { let best = paps[0]; paps.forEach(p => { if (angD(p.a, e.al) < angD(best.a, e.al)) best = p; }); return { e, pap: best, jit: V().set(R(-0.7, 0.7), R(-0.7, 0.7), R(-0.7, 0.7)) }; });   // chordae fan out from each papillary tip
     const ch = new THREE.InstancedMesh(unitCyl, threadMat, chords.length); ch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); add(g, ch);
     // moderator band (right ventricle) / extra trabecular columns: thick muscle strands crossing the chamber
     const bands = [];
     const bandPts = (dm0, a0, dm1, a1, bow) => { const pts = []; for (let k = 0; k <= 6; k++) { const t = k / 6, dm = dm0 + (dm1 - dm0) * t, a = a0 + (a1 - a0) * t, rc = rAt(i, dm) * (1.08 - bow * Math.sin(Math.PI * t)); pts.push(P(i, dm, Math.cos(a) * rc, Math.sin(a) * rc).toArray()); } return pts; };
-    bands.push(extTube(bandPts(-2, left ? 3.6 : 4.2, 6, left ? 5.2 : 5.9, 0.38), t => 0.55 + 0.25 * Math.pow(Math.abs(t * 2 - 1), 2), 12, 0.5));
+    // moderator band (septomarginal trabecula): right ventricle only, septum to the base of the anterior papillary muscle
+    if (!left) bands.push(extTube(bandPts(4, 4.2, 9, 5.9, 0.45), t => 0.7 + 0.3 * Math.pow(Math.abs(t * 2 - 1), 2), 14, 0.4));
     bands.push(extTube(bandPts(-6, 1.2, 3, 0.3, 0.22), t => 0.45 + 0.2 * Math.pow(Math.abs(t * 2 - 1), 2), 10, 0.5));
     // trabeculae carneae: muscle columns running over the wall
-    for (let k = 0; k < 22; k++) { const d0 = R(-half * 0.6, half * 0.3), d1 = d0 + R(6, 12), a0 = R(0, 6.283), a1 = a0 + R(-0.8, 0.8);
+    for (let k = 0; k < (left ? 30 : 26); k++) { const d0 = R(-half * 0.6, half * 0.3), d1 = d0 + R(6, 12), a0 = R(0, 6.283), a1 = a0 + R(-0.8, 0.8);
       bands.push(extTube(bandPts(d0, a0, d1, a1, R(0.04, 0.1)), t => 0.35 + 0.4 * Math.sin(t * 3.1416) * (0.6 + 0.4 * Math.sin(t * 9)), 9, 0.5)); }
     add(g, new THREE.Mesh(mergeGeos(THREE, bands), muscleMat));
     const anchor = P(i, 4, -3.5, 5.5);
     const a = V(), b = V();
-    return { group: g, anchor, update(dt, t, u, beat) {
+    return { group: g, anchor, update(dt, t, beat) {
       const ph = beat - Math.floor(beat);
-      const rdm = sdm(u, S.u);
+      const rdm = riderDm(i);
       // AV valves shut during the squeeze (lub), outflow valves open then snap shut (dub)
       const cAV = sm(0.0, 0.12, ph) * (1 - sm(0.40, 0.58, ph));
       const cSL = 1 - sm(0.06, 0.2, ph) * (1 - sm(0.36, 0.52, ph));
       valves.forEach(v => { const target = (v.semilunar ? cSL : cAV) * sm(4, 10, Math.abs(rdm - v.dmV)); v.c = target; v.mesh.morphTargetInfluences[0] = target; });
       const o = inV.open, c = inV.closed, k = inV.c;
-      for (let q = 0; q < chords.length; q++) { const e = chords[q].e, j = e.vi * 3; a.set(o[j] + (c[j] - o[j]) * k, o[j + 1] + (c[j + 1] - o[j + 1]) * k, o[j + 2] + (c[j + 2] - o[j + 2]) * k); b.copy(chords[q].pap.tip).add(chords[q].jit); setStrand(ch, q, a, b, 0.06); }
+      for (let q = 0; q < chords.length; q++) { const e = chords[q].e, j = e.vi * 3; a.set(o[j] + (c[j] - o[j]) * k, o[j + 1] + (c[j + 1] - o[j + 1]) * k, o[j + 2] + (c[j + 2] - o[j + 2]) * k); b.copy(chords[q].pap.tip).add(chords[q].jit); setStrand(ch, q, a, b, 0.045); }
       ch.instanceMatrix.needsUpdate = true;
     } };
   }
@@ -218,7 +221,7 @@ export function buildSets(C) {
     am.renderOrder = 1; add(g, am);
     // capillaries hugging the alveoli
     const caps = [];
-    for (let k = 0; k < 16; k++) { const s = sph[Math.floor(rand() * sph.length)]; basis(S2u(i, s.dm), B2); const ax = V().set(rand() - .5, rand() - .5, rand() - .5).normalize(), p1 = V().crossVectors(ax, B2.T).normalize(), p2 = V().crossVectors(ax, p1);
+    for (let k = 0; k < 16; k++) { const s = sph[Math.floor(rand() * sph.length)]; basisAt(i, s.dm, B2); const ax = V().set(rand() - .5, rand() - .5, rand() - .5).normalize(), p1 = V().crossVectors(ax, B2.T).normalize(), p2 = V().crossVectors(ax, p1);
       const pts = []; for (let q = 0; q <= 10; q++) { const ang = q / 10 * 4.2; pts.push(V().copy(s.w).addScaledVector(p1, Math.cos(ang) * (s.r + 0.3)).addScaledVector(p2, Math.sin(ang) * (s.r + 0.3)).addScaledVector(ax, Math.sin(q * 0.8) * 0.4).toArray()); }
       caps.push(extTube(pts, () => 0.32, 8, 0.5)); }
     add(g, new THREE.Mesh(mergeGeos(THREE, caps), extMat));
@@ -229,7 +232,6 @@ export function buildSets(C) {
     g.add(drift(st, en, co, 0.09, 0.09));
     out[i] = { group: g, anchor: P(i, 9, -7, 11) };
   }
-  function S2u(i, dm) { return SET[i].u + dm / L; }
 
   /* ======================= 4. THE BRAIN: neurons with slow travelling signals, astrocytes hugging the vessel ======================= */
   {
@@ -288,7 +290,7 @@ export function buildSets(C) {
     for (let pl = 0; pl < 4; pl++) { const th = Math.PI / 4 + pl * Math.PI / 2; for (let row = 0; row < 3; row++) { const rho = 4.5 + row * 3.25; for (let dm = -27; dm <= 27; dm += 3.3) { const j = R(-0.3, 0.3); cells.push({ dm: dm + R(-0.3, 0.3), x: Math.cos(th + j * 0.05) * (rho + j), y: Math.sin(th + j * 0.05) * (rho + j), th }); } } }
     const hm = new THREE.InstancedMesh(cubeG, hepMat, cells.length);
     const mb = new THREE.Matrix4();
-    cells.forEach((c, k) => { const w = P(i, c.dm, c.x, c.y); basis(S2u(i, c.dm), B2); mb.makeBasis(B2.X, B2.Y, B2.T); qq.setFromRotationMatrix(mb); const q2 = new THREE.Quaternion().setFromAxisAngle(B2.T, c.th); qq.premultiply(q2); m4.compose(w, qq, sv.set(R(2.9, 3.3), R(1.6, 1.9), R(2.9, 3.4))); hm.setMatrixAt(k, m4); hm.setColorAt(k, hp[Math.floor(rand() * hp.length)]); });
+    cells.forEach((c, k) => { const w = P(i, c.dm, c.x, c.y); basisAt(i, c.dm, B2); mb.makeBasis(B2.X, B2.Y, B2.T); qq.setFromRotationMatrix(mb); const q2 = new THREE.Quaternion().setFromAxisAngle(B2.T, c.th); qq.premultiply(q2); m4.compose(w, qq, sv.set(R(2.9, 3.3), R(1.6, 1.9), R(2.9, 3.4))); hm.setMatrixAt(k, m4); hm.setColorAt(k, hp[Math.floor(rand() * hp.length)]); });
     add(g, hm);
     // neighbouring sinusoids in the gaps between plates
     const tubes = [];
@@ -328,6 +330,87 @@ export function buildSets(C) {
     add(g, pm);
     g.add(drift(fs, fe, fc, 0.1, 0.07));
     out[i] = { group: g, anchor: P(i, 4, -7, 9) };
+  }
+
+  /* ======================= 8. FINGERTIP: hairpin capillary loops in the dermal papillae, under the fingerprint ridges ======================= */
+  {
+    const i = 8; seed(808); const g = group(i);
+    // epidermis seen through the thin vessel wall: a ridged ceiling (fingerprint ridges) of pale layered skin
+    const sheet = new THREE.PlaneGeometry(46, 30, 120, 60), sp = sheet.attributes.position;
+    const skinMat = tissue(THREE, U, { color: 0xe8b8a4, nmap: T.endo.nmap, normal: 0.5, rough: 0.55, clearcoat: 0.4, ccRough: 0.3, sheen: 0.6, sheenColor: 0xfff0e8, sss: 0xff8060, sssAmt: 1.0, thin: 0.6, rim: 0.3, rimCol: 0xffd0c0, env: 0.7, side: THREE.DoubleSide });
+    const sv2 = V();
+    for (let q = 0; q < sp.count; q++) { const x = sp.getX(q), y = sp.getY(q); const ridge = Math.pow(0.5 + 0.5 * Math.sin(x * 0.55 + Math.sin(y * 0.08) * 2.0), 2.2); P(i, y * 1.3, x * 0.9, 9.5 - ridge * 2.2, sv2); sp.setXYZ(q, sv2.x, sv2.y, sv2.z); }
+    sheet.computeVertexNormals(); add(g, new THREE.Mesh(sheet, skinMat));
+    // dermal papillae (soft bumps rising under each ridge), each holding a hairpin capillary loop
+    const papMat = tissue(THREE, U, { color: 0xd88a84, nmap: T.endo.nmap, normal: 0.6, rough: 0.45, clearcoat: 0.7, ccRough: 0.2, sss: 0xff5040, sssAmt: 1.1, thin: 0.7, rim: 0.4, rimCol: 0xffb0a0, env: 0.8, transparent: true, fresAlpha: true, opMin: 0.35, opMax: 0.9, depthWrite: false });
+    const paps = [], loops = [];
+    for (let row = -3; row <= 3; row++) for (let c = 0; c < 9; c++) {
+      const x = row * 5.7 + R(-0.5, 0.5), dm = -18 + c * 4.5 + R(-0.6, 0.6); if (Math.abs(x) < 3.2) continue;
+      const base = P(i, dm, x, 2.8), top = P(i, dm, x * 0.92, 7.2); paps.push({ base, top });
+      const pts = []; for (let q = 0; q <= 10; q++) { const ang = q / 10 * Math.PI, hh = Math.sin(ang); pts.push(P(i, dm + Math.cos(ang) * 0.55, x * (1 - 0.08 * hh), 3.0 + hh * 3.9).toArray()); }
+      loops.push(extTube(pts, t => 0.2 + 0.05 * Math.sin(t * 3.14), 7, 0.25));
+    }
+    const pg = new THREE.SphereGeometry(1, 16, 12); pg.translate(0, 1, 0);
+    const pm = new THREE.InstancedMesh(pg, papMat, paps.length); pm.renderOrder = 2;
+    paps.forEach((q, k) => { dv.subVectors(q.top, q.base); const h = dv.length(); qq.setFromUnitVectors(qY, dv.normalize()); m4.compose(q.base, qq, sv.set(1.3, h * 0.55, 1.3)); pm.setMatrixAt(k, m4); });
+    add(g, pm); add(g, new THREE.Mesh(mergeGeos(THREE, loops), extMat));
+    // wavy collagen fibres of the dermis below
+    const fibs = []; for (let k = 0; k < 70; k++) { const a = R(0, 6.283), rr = R(3.2, 9), dm = R(-20, 20); fibs.push([P(i, dm, Math.cos(a) * rr, Math.min(1.5, Math.sin(a) * rr)), P(i, dm + R(-4, 4), Math.cos(a + R(-0.6, 0.6)) * rr, Math.min(1.5, Math.sin(a) * rr - R(0, 2)))]); }
+    const colMat = tissue(THREE, U, { color: 0xf2e2d0, rough: 0.35, clearcoat: 0.8, ccRough: 0.15, sheen: 0.9, sheenColor: 0xffffff, sss: 0xffc0a0, sssAmt: 0.6, rim: 0.5, rimCol: 0xfff4e8, env: 0.9 });
+    const fm = new THREE.InstancedMesh(unitCyl, colMat, fibs.length); fibs.forEach((f, k) => setStrand(fm, k, f[0], f[1], 0.05)); add(g, fm);
+    out[i] = { group: g, anchor: P(i, 6, 0, 8) };
+  }
+
+  /* ======================= 9. THE GUT: inside an intestinal villus, finger-like villi all around ======================= */
+  {
+    const i = 9; seed(909); const g = group(i);
+    const vm = tissue(THREE, U, { map: T.net.map, nmap: T.net.nmap, normal: 0.7, color: 0xffd0c0, rough: 0.3, clearcoat: 1, ccRough: 0.1, sheen: 0.8, sheenColor: 0xfff0e8, sss: 0xff6a50, sssAmt: 1.2, thin: 0.5, rim: 0.6, rimCol: 0xffd8c8, env: 1.0 });
+    const lp = []; for (let k = 0; k <= 12; k++) { const t = k / 12; lp.push(new THREE.Vector2(Math.max(0.02, 1 - Math.pow(t, 3)) * (1 + 0.04 * Math.sin(t * 20)), t)); }
+    const vg = new THREE.LatheGeometry(lp, 18);
+    const vil = [];
+    for (let k = 0; k < 90 && vil.length < 40; k++) { const a = R(0, 6.283), rr = R(4.5, 11), dm = R(-17, 17); if (vil.some(v => Math.hypot(v.dm - dm, v.x - Math.cos(a) * rr, v.y - Math.sin(a) * rr) < 3.4)) continue; vil.push({ dm, x: Math.cos(a) * rr, y: Math.sin(a) * rr }); }
+    const im = new THREE.InstancedMesh(vg, vm, vil.length);
+    vil.forEach((v, k) => { const base = P(i, v.dm, v.x * 1.6, v.y * 1.6), tip = P(i, v.dm + R(-1, 1), v.x * 0.7, v.y * 0.7); dv.subVectors(base, tip); const h = dv.length(); qq.setFromUnitVectors(qY, dv.normalize()); m4.compose(tip, qq, sv.set(R(1.1, 1.5), h, R(1.1, 1.5))); im.setMatrixAt(k, m4); });
+    add(g, im);
+    out[i] = { group: g, anchor: P(i, 6, -4, 8) };
+  }
+
+  /* ======================= VEIN VALVES: two thin cusps in a valve sinus; open as you pass, drift shut behind you ======================= */
+  {
+    const vMat = tissue(THREE, U, { color: 0xd89098, nmap: T.endo.nmap, normal: 0.4, rough: 0.25, clearcoat: 1, ccRough: 0.05, sheen: 0.5, sheenColor: 0xffe8ec, sss: 0xff4a58, sssAmt: 1.4, thin: 0.95,
+      rim: 0.6, rimCol: 0xffc8d0, side: THREE.DoubleSide, env: 1.1, transparent: true, fresAlpha: true, opMin: 0.28, opMax: 0.85, depthWrite: false });
+    const BB = mkB(), e = V(), p = V();
+    C.SG.forEach(seg => { const list = (C.PROF[seg.id] && C.PROF[seg.id].vvalves) || []; list.forEach((sV, vi) => {
+      const ra = radS(seg.k, sV) * 0.97; basisS(seg.k, sV, BB);
+      const A = 14, Tn = 10, len = ra * 1.5, pos = [], cl = [], uv = [], idx = [];
+      for (let c = 0; c < 2; c++) {
+        const c0 = c * Math.PI + vi * 0.7, base = pos.length / 3;
+        for (let tq = 0; tq <= Tn; tq++) for (let aq = 0; aq <= A; aq++) {
+          const a = aq / A, t = tq / Tn, al = c0 + (a - 0.5) * Math.PI * 0.98;
+          e.copy(BB.X).multiplyScalar(Math.cos(al)).addScaledVector(BB.Y, Math.sin(al) * 0.8);
+          const bulge = 0.75 + 0.25 * Math.sin(Math.PI * a);
+          p.copy(BB.p).addScaledVector(e, ra * (1 - 0.1 * t)).addScaledVector(BB.T, len * t * bulge); pos.push(p.x, p.y, p.z);   // open: lying against the wall
+          const cr = ra * (1 - t * (0.99 - 0.04 * Math.sin(Math.PI * a)));
+          p.copy(BB.p).addScaledVector(e, cr).addScaledVector(BB.T, len * (0.55 * t + 0.25 * Math.sin(Math.PI * t) * Math.sin(Math.PI * a))); cl.push(p.x, p.y, p.z);   // shut: the cusps meet in the middle
+          uv.push(a, t);
+        }
+        for (let tq = 0; tq < Tn; tq++) for (let aq = 0; aq < A; aq++) { const q0 = base + tq * (A + 1) + aq; idx.push(q0, q0 + 1, q0 + A + 1, q0 + 1, q0 + A + 2, q0 + A + 1); }
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(cl, 3)); gc.setIndex(idx); gc.computeVertexNormals();
+      geo.morphAttributes.position = [gc.attributes.position]; geo.morphAttributes.normal = [gc.attributes.normal];
+      const mesh = new THREE.Mesh(geo, vMat); mesh.morphTargetInfluences = [0]; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh);
+      // the thickened ridge (agger) where the cusps attach
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(ra, 0.16, 8, 48), vMat); ring.applyMatrix4(new THREE.Matrix4().makeBasis(BB.X, BB.Y, BB.T).setPosition(BB.p)); ring.frustumCulled = false; scene.add(ring);
+      cullables.push({ obj: mesh, test: () => inVis(seg.k, sV - 70, sV + 70) }); cullables.push({ obj: ring, test: () => inVis(seg.k, sV - 70, sV + 70) });
+      C.updates.push((dt, t) => {
+        if (!mesh.visible) return;
+        const d = C.route.seg === seg.k ? C.route.s - sV : 1e9;
+        let c = 0.45 + 0.25 * Math.sin(t * 1.7 + vi);              // slow muscle-pump rhythm when you are far away
+        if (Math.abs(d) < 30) c = d < 0 ? c * sm(3, 14, -d) : Math.max(c * 0.3, 0.75 * sm(2, 12, d));   // pushed open as you come through, drifts shut behind you
+        mesh.morphTargetInfluences[0] = c;
+      });
+    }); });
   }
 
   /* ======================= 7. THE TOES: capillary squeeze, single file (the cells are in blood.js) ======================= */
