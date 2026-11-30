@@ -181,20 +181,51 @@ export function capNet(THREE, o = {}) {
   return finish(THREE, S, rgba, H, o.bump || 4);
 }
 
-/* Caustic ripple network (single channel in r), 256 tileable. */
+/* Soft fluid ripple (single channel in r), 256 tileable: blurred light filaments, never hard polygons. */
 export function caustic(THREE) {
-  const S = 256; seed(66);
-  const sites = makeSites(6, 6, 0.95);
-  const d = new Uint8Array(S * S * 4);
+  const S = 256, d = new Uint8Array(S * S * 4);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x / S, v = y / S;
-    const vo = voronoi(u, v, sites, 6, 6, 1, 1);
-    const c = Math.pow(1 - sm(0.0, 0.09, vo.f2 - vo.f1), 2.2);
-    const o4 = (y * S + x) * 4; d[o4] = d[o4 + 1] = d[o4 + 2] = c * 255; d[o4 + 3] = 255;
+    const wx = u + (tfbm(u * 3, v * 3, 3, 3, 4) - 0.5) * 0.35, wy = v + (tfbm(u * 3, v * 3, 3, 3, 9) - 0.5) * 0.35;
+    const n = tfbm(((wx % 1) + 1) % 1 * 4, ((wy % 1) + 1) % 1 * 4, 4, 2, 21);
+    const c = Math.pow(Math.max(0, 1 - Math.abs(n - 0.5) * 5.5), 2.0) * (0.55 + 0.45 * tfbm(u * 2, v * 2, 2, 2, 33));
+    const o4 = (y * S + x) * 4; d[o4] = d[o4 + 1] = d[o4 + 2] = Math.min(255, c * 255); d[o4 + 3] = 255;
   }
   const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
+}
+
+/* Close-up detail (256, tileable): fine fibres along u plus a soft grain. rg = normal xy, b = light/dark. Mipmaps fade it out with distance. */
+export function detail(THREE) {
+  const S = 256, H = new Float32Array(S * S), d = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = x / S, v = y / S;
+    H[y * S + x] = 0.55 * (0.6 * tfbm(u * 8, v * 8, 8, 3, 5) + 0.4 * tnoise(u * 32, v * 32, 32, 9)) + 0.45 * fib(u, v); }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const xl = (x - 1 + S) % S, xr = (x + 1) % S, yu = (y - 1 + S) % S, yd = (y + 1) % S;
+    const dx = (H[y * S + xr] - H[y * S + xl]) * 3, dy = (H[yd * S + x] - H[yu * S + x]) * 3, l = Math.sqrt(dx * dx + dy * dy + 1), o = (y * S + x) * 4;
+    d[o] = (-dx / l * 0.5 + 0.5) * 255; d[o + 1] = (-dy / l * 0.5 + 0.5) * 255; d[o + 2] = Math.min(255, Math.max(0, H[y * S + x] * 255)); d[o + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+// fibres: value noise stretched along u (period 4 along, 48 across), two octaves
+function fib(u, v) {
+  const n = (fx, fy, s) => { const x = u * fx, y = v * fy, xi = Math.floor(x), yi = Math.floor(y), tx = x - xi, ty = y - yi, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const h = (a, b) => hash2(((a % fx) + fx) % fx, ((b % fy) + fy) % fy, s); return h(xi, yi) * (1 - sx) * (1 - sy) + h(xi + 1, yi) * sx * (1 - sy) + h(xi, yi + 1) * (1 - sx) * sy + h(xi + 1, yi + 1) * sx * sy; };
+  return 0.6 * n(4, 48, 61) + 0.4 * n(8, 96, 67);
+}
+
+/* Baked tissue textures (tools-body/bake_tex.mjs -> assets/body). <name>_a = albedo + thickness, <name>_n = normal.xy + roughness + cavity (packed). */
+export async function loadBaked(THREE, name, o = {}) {
+  const url = n => new URL('../../../assets/body/' + n + '.png', import.meta.url).href;
+  const ld = new THREE.TextureLoader();
+  const [map, nmap] = await Promise.all([ld.loadAsync(url(name + '_a')), ld.loadAsync(url(name + '_n'))]);
+  [map, nmap].forEach(t => { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.wrapT = o.clampV ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = o.aniso || 4; t.needsUpdate = true; });
+  map.colorSpace = THREE.SRGBColorSpace; nmap.colorSpace = THREE.NoColorSpace; nmap.userData.pack = true;
+  return { map, nmap };
 }
 
 /* soft round sprite for motes / glows */
