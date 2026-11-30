@@ -99,7 +99,7 @@ mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPo
     im.onBeforeRender = (r, s, camera) => { cam.value.setFromMatrixPosition(camera.matrixWorld); };
     return im;
   };
-  return [mk(geoNear, 480, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1700, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
+  return [mk(geoNear, 360, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1400, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
 }
 
 // Packed nest soil. Baked set (tools-ant/soil_build.py): albedo*AO + height, tangent normal + gloss.
@@ -123,7 +123,7 @@ varying vec2 vSuv; varying float vWet; varying vec3 vW; varying vec3 vWN; unifor
   vec4 ts = mix(texture2D(uSoilA, vSuv), texture2D(uSoilA, pu), sK); sNt = mix(texture2D(uSoilN, vSuv), texture2D(uSoilN, pu), sK);`
     : `sK = 0.0; vec4 ts = texture2D(uSoilA, vSuv); sNt = texture2D(uSoilN, vSuv);`}
   float wet = clamp(vWet + (0.5 - ts.a) * 0.5, 0.0, 1.0);            // water sits in the low spots between grains first
-  diffuseColor.rgb *= ts.rgb * mix(1.12, 0.62, wet); sNt.a = mix(sNt.a * 0.5, 0.35 + 0.65 * sNt.a, wet); }`)
+  diffuseColor.rgb *= ts.rgb * mix(1.12, 0.5, wet); sNt.a = mix(sNt.a * 0.5, 0.35 + 0.65 * sNt.a, wet); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.97, 0.52, sNt.a * sNt.a);')
       .replace('#include <normal_fragment_maps>', `
 { vec2 nxy = (sNt.xy * 2.0 - 1.0) * 1.35;

@@ -16,7 +16,7 @@ export function mergeSimple(geos) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
 }
 // damp patches: soil air is close to 100 % humid, and water collects in blotches and in the deeper rooms
-const wetAt = (x, y, z) => Math.min(1, ss(0.5, 0.72, fbm3(x * 0.22 + 9, y * 0.45, z * 0.22, 3)) * 0.75 + ss(-3.5, -14, y) * 0.3);
+const wetAt = (x, y, z) => Math.min(1, ss(0.44, 0.66, fbm3(x * 0.22 + 9, y * 0.45, z * 0.22, 3)) * 0.8 + ss(-3.5, -14, y) * 0.3);
 
 export function buildUnderground(E) {
   const { scene, R, NS, PX, PY, PZ, SX, SZ, und, L, frameAt, mkF, stops, idxU, ground, EYE, pebMat, pebCols, soilTun, soilRoom, rootMat, beadMat } = E;
@@ -79,11 +79,21 @@ export function buildUnderground(E) {
   }
   const mouths = [];   // { x, z, rings: [{cx, cy, cz, tx, tz, sx, sz, upy}] } for cutting the ground open over a surfacing tunnel
   const crumbCols = [0x5a3d28, 0x6b4a30, 0x7a5638, 0x4a3020, 0x8a6a48, 0x3e2a1c].map(c => new THREE.Color(c));
-  const crumbGeo = PR.pebbleGeo(0, 11), wallPebGeo = PR.pebbleGeo(0, 9), beadGeo = new THREE.IcosahedronGeometry(1, 1);
+  const crumbGeo = PR.pebbleGeo(0, 11), wallPebGeo = PR.pebbleGeo(1, 9), beadGeo = new THREE.IcosahedronGeometry(1, 1);
   tunnels.forEach(tn => {
     const n = tn.rings.length, W = RAD + 1, pos = new Float32Array(n * W * 3), col = new Float32Array(n * W * 3), suv = new Float32Array(n * W * 2), wet = new Float32Array(n * W), cl = new Uint8Array(n * W), idx = [];
     const sAt = new Float32Array(n); for (let r = 1; r < n; r++) { const i = tn.rings[r], j = tn.rings[r - 1]; sAt[r] = sAt[r - 1] + Math.hypot(PX[i] - PX[j], PY[i] - PY[j], PZ[i] - PZ[j]); }
     const len = sAt[n - 1]; tn.len = len; const open = tn.open0 || tn.open1, mouth = open ? { rings: [] } : null;
+    // cut a ring off at the drawn ground: walking up each wall from the floor, the first vertex above ground is moved onto the
+    // ground line and everything above it collapses onto that point, so the rim of the open trench is a clean line, not a staircase
+    const AB = Math.round(RAD * 0.75);
+    const clipRing = base => { for (let side = 0; side < 2; side++) { let hit = -1, prev = base + AB;
+      for (let k = 1; k <= RAD / 2; k++) { const a = side ? (AB + k) % RAD : AB - k, o = base + a;
+        if (hit < 0) { const gy = ground(pos[o * 3], pos[o * 3 + 2]) + 0.03;
+          if (pos[o * 3 + 1] > gy) { const yb = pos[prev * 3 + 1], gb = ground(pos[prev * 3], pos[prev * 3 + 2]) + 0.03, den = (pos[o * 3 + 1] - yb) - (gy - gb), t = den > 1e-6 ? Math.min(1, Math.max(0, (gb - yb) / den)) : 1;
+            for (let c = 0; c < 3; c++) pos[o * 3 + c] = pos[prev * 3 + c] + (pos[o * 3 + c] - pos[prev * 3 + c]) * t; hit = o; cl[o] = 1; } else prev = o; }
+        else { pos[o * 3] = pos[hit * 3]; pos[o * 3 + 1] = pos[hit * 3 + 1]; pos[o * 3 + 2] = pos[hit * 3 + 2]; cl[o] = 1; }
+        if (a === 0) { const o2 = base + RAD; pos[o2 * 3] = pos[o * 3]; pos[o2 * 3 + 1] = pos[o * 3 + 1]; pos[o2 * 3 + 2] = pos[o * 3 + 2]; cl[o2] = cl[o]; } } } };
     tn.rings.forEach((i, r) => {
       const s = sAt[r]; frameAt(i / NS, f); const sx = SX[i], sz = SZ[i];
       // up vector perpendicular to the tangent: side x T
@@ -99,7 +109,6 @@ export function buildUnderground(E) {
         const d = 1 + ((nz - 0.5) * 0.36 + (n2 - 0.5) * 0.1) * (1 - fl) + ((nz - 0.5) * 0.05 + (n2 - 0.5) * 0.035) * fl; lx *= d; ly *= fl > 0.99 ? 1 + (n2 - 0.5) * 0.06 : d;
         const o = r * W + a;
         let x = cx + sx * lx + upx * ly, y = cy + upy * ly, z = cz + sz * lx + upz * ly;
-        if (fromMouth < 30) { const gy = ground(x, z) + 0.03; if (y > gy) { y = gy; cl[o] = 1; } }
         pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z;
         suv[o * 2] = s / 1.36; suv[o * 2 + 1] = a / RAD * TILES; wet[o] = wetAt(x, y, z) * (1 - dayK);
         // baked light and occlusion: pockets darker, a soft dark line in the corner where the wall meets the floor, roof a bit darker
@@ -110,6 +119,7 @@ export function buildUnderground(E) {
         col[o * 3] = colTmp.r; col[o * 3 + 1] = colTmp.g; col[o * 3 + 2] = colTmp.b;
         if (r < n - 1 && a < RAD) idx.push(o, o + W, o + 1, o + 1, o + W, o + W + 1);
       }
+      if (fromMouth < 30) clipRing(r * W);
     });
     let keep = idx; if (open) { keep = []; for (let t = 0; t < idx.length; t += 3) if (!(cl[idx[t]] && cl[idx[t + 1]] && cl[idx[t + 2]])) keep.push(idx[t], idx[t + 1], idx[t + 2]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aSuv', new THREE.BufferAttribute(suv, 2)); g.setAttribute('aWet', new THREE.BufferAttribute(wet, 1)); g.setIndex(keep); g.computeVertexNormals();
@@ -127,9 +137,9 @@ export function buildUnderground(E) {
       _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(pos[o * 3] + (pos[o * 3 + W * 3] - pos[o * 3]) * t + (R() - 0.5) * 0.08, pos[o * 3 + 1] + (pos[o * 3 + W * 3 + 1] - pos[o * 3 + 1]) * t + sz * 0.3, pos[o * 3 + 2] + (pos[o * 3 + W * 3 + 2] - pos[o * 3 + 2]) * t + (R() - 0.5) * 0.08), _q, _s.set(sz * (0.8 + R() * 0.5), sz * (0.6 + R() * 0.3), sz * (0.8 + R() * 0.5)));
       cm.setMatrixAt(q, _m); cm.setColorAt(q++, R() < 0.72 ? crumbCols[(R() * crumbCols.length) | 0] : colTmp.copy(pebCols[(R() * pebCols.length) | 0]).multiplyScalar(0.8)); }
     cm.count = q; grp.add(cm);
-    const np = Math.round(len * 1.1), pm = new THREE.InstancedMesh(wallPebGeo, pebMat, np); q = 0;
-    for (let c = 0; c < np; c++) { const vi = Math.floor(R() * (n - 1)) * W + Math.floor(R() * RAD); if (cl[vi]) continue; const sz = 0.05 + R() * R() * 0.2;
-      _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]), _q, _s.set(sz, sz * 0.8, sz)); pm.setMatrixAt(q, _m); pm.setColorAt(q++, colTmp.copy(pebCols[(R() * pebCols.length) | 0]).multiplyScalar(0.75)); }
+    const np = Math.round(len * 0.7), pm = new THREE.InstancedMesh(wallPebGeo, pebMat, np); q = 0;
+    for (let c = 0; c < np; c++) { const vi = Math.floor(R() * (n - 1)) * W + Math.floor(R() * RAD); if (cl[vi]) continue; const sz = 0.04 + R() * R() * 0.13;
+      _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]), _q, _s.set(sz, sz * 0.8, sz)); pm.setMatrixAt(q, _m); pm.setColorAt(q++, colTmp.copy(pebCols[(R() * pebCols.length) | 0]).lerp(crumbCols[2], 0.45)); }
     pm.count = q; grp.add(pm);
     // root hairs breaking through the roof, some with a bead of condensation in the damp, deep tunnels
     const roots = [], beads = [], topA = Math.round(RAD / 4);

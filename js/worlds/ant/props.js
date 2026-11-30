@@ -7,7 +7,7 @@ export function seedGeo() { // grass seed: plump teardrop with a groove
   for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = (z + 1) / 2; const k = 0.55 + 0.6 * Math.sin(Math.PI * Math.pow(t, 0.8)); x *= k; y *= k * (1 - 0.18 * Math.exp(-x * x * 40) * (y > 0 ? 1 : 0)); p.setXYZ(i, x * 0.11, y * 0.085, z * 0.2); }
   g.computeVertexNormals(); g.deleteAttribute('uv'); return g;
 }
-export function huskGeo() { const g = new THREE.SphereGeometry(1, 6, 4, 0, Math.PI); g.scale(0.12, 0.03, 0.22); g.deleteAttribute('uv'); return g; }
+export function huskGeo() { const g = new THREE.SphereGeometry(1, 5, 3, 0, Math.PI); g.scale(0.12, 0.03, 0.22); g.deleteAttribute('uv'); return g; }
 export function pebbleGeo(detail = 1, seed = 1) {
   const g = new THREE.IcosahedronGeometry(1, detail); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.78 + 0.42 * noise3(x * 1.7 + seed, y * 1.7, z * 1.7) + 0.08 * noise3(x * 5, y * 5, z * 5 + seed); p.setXYZ(i, x * k, y * k * 0.8, z * k); }
@@ -107,10 +107,10 @@ export function crumbGeo(seed = 1) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.7 + 0.5 * noise3(x * 2.3 + seed, y * 2.3, z * 2.3) + 0.14 * noise3(x * 6 + seed, y * 6, z * 6); p.setXYZ(i, x * k, y * k * 0.75, z * k); }
   g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
 }
-// a thin hanging rootlet with a few side hairs (never thinner than about a centimetre in the scene, so it cannot flicker)
+// a thin, kinked root hair hanging from the roof (dark and soil-stained; over a centimetre thick in the scene, so it cannot flicker)
 export function rootletGeo(p0, len, seed, R) {
   const pts = [p0.clone()]; let x = p0.x, y = p0.y, z = p0.z; const n = 5;
   for (let i = 1; i <= n; i++) { x += (R() - 0.5) * 0.16; z += (R() - 0.5) * 0.16; y -= len / n * (0.7 + R() * 0.6); pts.push(new THREE.Vector3(x, y, z)); }
-  const g = rootGeo(pts, 0.018 + R() * 0.01, 0.008, seed, 5), c = g.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] *= 0.72;   // soil-stained
+  const g = rootGeo(pts, 0.013 + R() * 0.006, 0.006, seed, 5), c = g.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] *= 0.34;   // fine, soil-stained
   return g;
 }

@@ -1,0 +1,102 @@
+[
+{
+"name": "s0",
+"js": "__liv.jump(0); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3800
+},
+{
+"name": "s1",
+"js": "__liv.jump(1); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3800
+},
+{
+"name": "s2",
+"js": "__liv.jump(2); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3800
+},
+{
+"name": "s3",
+"js": "__liv.jump(3); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3800
+},
+{
+"name": "s4",
+"js": "__liv.jump(4); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3800
+},
+{
+"name": "s5",
+"js": "__liv.jump(5); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3800
+},
+{
+"name": "s6",
+"js": "__liv.jump(6); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3800
+},
+{
+"name": "s6q",
+"js": "__ant.camera.rotation.set(-0.08,-1.15,0,'YXZ'); 1",
+"wait": 900
+},
+{
+"name": "e1",
+"js": "__liv.at(0.4); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "e2",
+"js": "__liv.at(0.404); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "e3",
+"js": "__liv.at(0.409); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "e4",
+"js": "__liv.at(0.416); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "e5",
+"js": "__liv.at(0.428); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "e5back",
+"js": "__ant.camera.rotation.set(0.3,3.1416,0,'YXZ'); 1",
+"wait": 900
+},
+{
+"name": "t1",
+"js": "__liv.at(0.54); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "q1",
+"js": "__liv.at(0.905); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "q2",
+"js": "__liv.at(0.94); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "x1",
+"js": "__liv.at(0.978); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "x2",
+"js": "__liv.at(0.992); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "x3",
+"js": "__liv.at(0.999); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+}
+]

@@ -1,5 +1,5 @@
 // Instanced ant crowds. Nothing here may pop or twitch (WORLD-API v3 flash-safety rules):
-//  - walkers are the mid mesh everywhere within 30 m and only become the far mesh beyond 34 m (with hysteresis);
+//  - walkers are the mid mesh everywhere within 30 m and only become the far mesh beyond 35 m (back to mid at 31 m);
 //  - ants standing at a stop get their mesh (hero or mid) once, when they are placed, and keep it;
 //  - real hair strands on passing walkers use a few slots that fade in and out, never switch;
 //  - every ant integrates its own leg phase, and speed, leg amplitude and antennation are eased, so a pause, a greeting
@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { instanceGeo } from './ant.js';
 
-const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _s = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _ry = new THREE.Matrix4(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _s = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2;
 
 export function makeTrack(points) { // points: array of [x,y,z]
@@ -43,10 +43,11 @@ export class Crowd {
   // max = [hero, mid, far] instance counts; hairSlots = fading hair coats for walkers that pass close by
   constructor(o) {
     const { geos, mat, loMat, midMat, hairMat, max = [0, 40, 150], farDist = 120, carry = [], shadow = 0.42, hairSlots = 0, hairGeo = null } = o;
-    this.group = new THREE.Group(); this.items = []; this.far2 = farDist * farDist; this.t = 0; this.rr = 0;
-    this.swapIn = 30 * 30; this.swapOut = 34 * 34;                    // mid <-> far mesh, never closer than 30 m
+    this.group = new THREE.Group(); this.items = []; this.setFar(farDist); this.t = 0; this.rr = 0;
+    this.swapIn = 31 * 31; this.swapOut = 35 * 35;                    // mid <-> far mesh, never closer than 30 m
     this.hairR = 3.4;
     this.sun = o.sun || null;   // Vector3 sun direction (surface) or null (shadow straight down)
+    this.sunYaw = 0; this.sunLen = 0.45;
     this.lods = [];
     [geos.lod0, geos.lod1, geos.lod2].forEach((g, k) => {
       if (!g || !max[k]) { this.lods.push(null); return; }
@@ -67,13 +68,15 @@ export class Crowd {
       const sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2);
       this.shadow = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial({ map: shadowTex(), color: 0x000000, transparent: true, opacity: shadow, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), nS);
       this.shadow.frustumCulled = false; this.shadow.count = 0; this.shadow.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(this.shadow);
-      if (this.sun) { const a = Math.atan2(-this.sun.x, -this.sun.z); this.sunQ = new THREE.Quaternion().setFromAxisAngle(UP, a); const h = Math.hypot(this.sun.x, this.sun.z); this.sunLen = Math.min(2.2, 0.3 / Math.max(0.15, this.sun.y / h)); }
+      if (this.sun) { this.sunYaw = Math.atan2(-this.sun.x, -this.sun.z); const h = Math.hypot(this.sun.x, this.sun.z); this.sunLen = Math.min(2.2, 0.3 / Math.max(0.15, this.sun.y / h)); }
     }
     this.carry = carry.map(c => { const n = c.max || 80, m = new THREE.InstancedMesh(c.geo, c.mat, n); m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       if (c.colors) { for (let i = 0; i < n; i++) m.setColorAt(i, c.colors[i % c.colors.length]); m.instanceColor.setUsage(THREE.DynamicDrawUsage); }
       this.group.add(m); return { mesh: m, off: c.off, colors: c.colors || null }; });
     this.cnt = new Int32Array(this.carry.length); this.nL = new Int32Array(3);
   }
+  // ants shrink away over the last 15 % of the draw distance instead of vanishing at it
+  setFar(m) { this.far = m; this.far2 = m * m; this.fade0 = m * 0.85; }
   walker(track, s, speed, o = {}) {
     this.items.push({ track, s, v: 0, v0: speed, carry: o.carry ?? -1, want: o.carry ?? -1, tint: (Math.random() * 97) | 0, scale: o.scale || 1, rate: 0, ph: Math.random() * TAU, amp: 0, meet: 0, ant: 2.2 + Math.random() * 1.6, mode: 0, lod: 1,
       pause: 0, next: 3 + Math.random() * 12, lat: 0, latT: 0, wob: 0.6 + Math.random() * 0.8, sd: Math.random() * 6.28, m: new THREE.Matrix4(), f: new THREE.Vector3(0, 0, 1), slot: -1, hk: 0 });
@@ -129,7 +132,7 @@ export class Crowd {
       if (it.rate) { it.ph += it.rate * dt; if (it.ph > TAU) it.ph -= TAU; }
       const e = it.m.elements, dx = e[12] - cam.x, dy = e[13] - cam.y, dz = e[14] - cam.z, d2 = dx * dx + dy * dy + dz * dz;
       // outside a 150 degree cone around the view direction (wider than any headset's field of view): not drawn, so nothing can be seen to appear
-      const behind = camF && d2 > 9 && dx * camF.x + dy * camF.y + dz * camF.z < Math.sqrt(d2) * 0.26 - 1.4;
+      const d = Math.sqrt(d2), behind = camF && d2 > 9 && dx * camF.x + dy * camF.y + dz * camF.z < d * 0.26 - 1.4;
       if (it.track) {
         if (it.lod === 1 && d2 > this.swapOut) it.lod = 2; else if (it.lod === 2 && d2 < this.swapIn) it.lod = 1;
         if (it.want !== it.carry && (behind || d2 > this.swapOut)) it.carry = it.want;   // change what it carries only out of sight
@@ -141,12 +144,17 @@ export class Crowd {
       if (d2 > this.far2 || behind) continue;
       let k = it.lod; if (!this.lods[k] || n[k] >= this.lods[k].instanceMatrix.count) { k = k === 2 ? 1 : 2; if (!this.lods[k] || n[k] >= this.lods[k].instanceMatrix.count) continue; }
       const mesh = this.lods[k], idx = n[k]++, an = mesh.geometry.attributes.aAnim.array;
-      mesh.setMatrixAt(idx, it.m); an[idx * 4] = it.amp; an[idx * 4 + 1] = it.ph; an[idx * 4 + 2] = it.ant; an[idx * 4 + 3] = it.meet;
-      if (it.carry >= 0) { const c = this.carry[it.carry], ci = cnt[it.carry]; if (ci < c.mesh.instanceMatrix.count) { _m.multiplyMatrices(it.m, c.off); c.mesh.setMatrixAt(ci, _m); if (c.colors) c.mesh.setColorAt(ci, c.colors[it.tint % c.colors.length]); cnt[it.carry]++; } }
+      let mm = it.m; if (d > this.fade0) { mm = _m2.copy(it.m).scale(_s.setScalar(Math.max(0.001, (this.far - d) / (this.far - this.fade0)))); }
+      mesh.setMatrixAt(idx, mm); an[idx * 4] = it.amp; an[idx * 4 + 1] = it.ph; an[idx * 4 + 2] = it.ant; an[idx * 4 + 3] = it.meet;
+      if (it.carry >= 0) { const c = this.carry[it.carry], ci = cnt[it.carry]; if (ci < c.mesh.instanceMatrix.count) { _m.multiplyMatrices(mm, c.off); c.mesh.setMatrixAt(ci, _m); if (c.colors) c.mesh.setColorAt(ci, c.colors[it.tint % c.colors.length]); cnt[it.carry]++; } }
       if (this.shadow && ns < this.shadow.instanceMatrix.count && d2 < 3600) {
-        const sc = it.scale;
-        if (this.sun && e[13] > -0.6) { _p.set(e[12] - this.sun.x * 0.45 * sc, e[13] + 0.015, e[14] - this.sun.z * 0.45 * sc); _s.set(0.85 * sc, 1, (1.3 + this.sunLen) * sc); _m.compose(_p, this.sunQ, _s); }
-        else { _m.copy(it.m); _m.scale(_s.set(0.95, 1, 1.75)); _m.elements[13] += 0.02; }
+        // a long sun shadow in the open that turns, step by step with depth, into a soft blob under the ant below ground;
+        // it lies in the ant's own plane (so it follows a slope) and shrinks away with distance instead of popping
+        const gs = this.sun ? Math.min(1, Math.max(0, (e[13] + 1.5) / 1.2)) : 0, sf = d > 48 ? Math.max(0.001, (60 - d) / 12) : 1;
+        _m.copy(mm);
+        if (gs > 0) { let da = this.sunYaw - Math.atan2(e[8], e[10]); if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI; _m.multiply(_ry.makeRotationY(da * gs)); }
+        _m.scale(_s.set((0.95 - 0.1 * gs) * sf, 1, (1.75 + (this.sunLen - 0.45) * gs) * sf)); const sc = it.scale * gs * 0.45;
+        if (gs > 0) { _m.elements[12] -= this.sun.x * sc; _m.elements[14] -= this.sun.z * sc; } _m.elements[13] += 0.02;
         this.shadow.setMatrixAt(ns++, _m);
       }
     }

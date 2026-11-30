@@ -1,7 +1,7 @@
 // Air effects for the ant world, all subtle and slow (flash safety: nothing here changes faster than a slow breath):
 //  motes  - drifting dust specks in sunlight / lantern light (one Points draw per volume)
 //  Puffs  - occasional small, soft dust puffs where ants dig or walk (one Points draw; GPU animated, sparse)
-//  haze   - a few very faint, far, slow veils of humid air in the deepest rooms (soil air is near 100 % humidity)
+// The faint humid haze of the deepest rooms is done with the scene fog in world.js (no transparent layers at all).
 import * as THREE from 'three';
 
 export function motes({ n, pick, size, color, sunlit, uTime, SUN, renderer, R }) {
@@ -48,15 +48,4 @@ export class Puffs {
   // a walking ant scuffs up a little dust here (reuses the oldest one-shot slot; no allocation)
   kick(x, y, z, strength) { if (!this.walkN) return; for (let k = 0; k < 3; k++) { const i = this.walk0 + this.rr; this.rr = (this.rr + 1) % this.walkN; this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z; this.a[i * 4] = this.uTime.value + k * 0.1; this.a[i * 4 + 1] = 0; this.a[i * 4 + 2] = Math.random(); this.a[i * 4 + 3] = strength; }
     this.geo.attributes.position.needsUpdate = true; this.geo.attributes.aP.needsUpdate = true; }
-}
-
-// faint veils of humid air, low over the floor of a deep room and well away from the rider's path
-export function haze({ spots, opacity = 0.05 }) {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(64, 32, 2, 64, 32, 62); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.setTransform(1, 0, 0, 0.5, 0, 16); g.fillStyle = gr; g.fillRect(0, 0, 128, 64);
-  const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: 0xd8c4a8, transparent: true, opacity, depthWrite: false, fog: false });
-  const grp = new THREE.Group(), list = [];
-  spots.forEach(s => { const sp = new THREE.Sprite(mat); sp.position.set(s[0], s[1], s[2]); sp.scale.set(s[3], s[3] * 0.38, 1); sp.renderOrder = 2; grp.add(sp); list.push({ sp, x: s[0], z: s[2], ph: s[0] * 1.3 + s[2] }); });
-  return { group: grp, update(t) { for (let i = 0; i < list.length; i++) { const h = list[i]; h.sp.position.x = h.x + Math.sin(t * 0.05 + h.ph) * 0.8; h.sp.position.z = h.z + Math.cos(t * 0.043 + h.ph) * 0.8; } } };
 }

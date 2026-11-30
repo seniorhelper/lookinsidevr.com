@@ -8,7 +8,7 @@ import { Crowd, makeTrack, shadowTex } from './crowd.js';
 import { rng, fbm3 } from './tex.js';
 import { buildGround, buildGrains, soilMaterial } from './ground.js';
 import { buildUnderground, mergeSimple, TUN } from './under.js';
-import { motes, Puffs, haze } from './fx.js';
+import { motes, Puffs } from './fx.js';
 import * as PR from './props.js';
 
 // the queen wears the worker's hair, reshaped like her body (swollen gaster, heavier mesosoma); mirrors qdeform() in ant_build.py
@@ -85,7 +85,7 @@ async function build(ctx) {
   const idxU = u => Math.floor(wrap(u) * NS) % NS;
   // DEPTH = how far the floor under the rider is below the mound surface; "und" = in a trench or tunnel
   const DEPTH = new Float32Array(NS), und = new Uint8Array(NS), DM = new Float32Array(NS), ENC = new Float32Array(NS), NARROW = new Float32Array(NS);
-  for (let i = 0; i < NS; i++) { DEPTH[i] = moundH(PX[i], PZ[i]) - (PY[i] - EYE); und[i] = DEPTH[i] > 0.25 ? 1 : 0; ENC[i] = ss(0.35, 1.9, DEPTH[i]); }
+  for (let i = 0; i < NS; i++) { DEPTH[i] = moundH(PX[i], PZ[i]) - (PY[i] - EYE); und[i] = DEPTH[i] > 0.25 ? 1 : 0; ENC[i] = ss(0.7, 2.6, DEPTH[i]); }
   { // DM = metres along the route to the nearest change between surface and underground (a tunnel mouth)
     const ds = L / NS; DM.fill(1e6);
     for (let pass = 0; pass < 2; pass++) { let d = 1e6; for (let q = 0; q < NS * 2; q++) { const i = pass ? (NS * 2 - 1 - q) % NS : q % NS, j = pass ? (i + 1) % NS : (i - 1 + NS) % NS; d = und[i] !== und[j] ? 0 : d + ds; if (d < DM[i]) DM[i] = d; } }
@@ -129,13 +129,14 @@ async function build(ctx) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 40, 20), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false }));
   sky.renderOrder = 1; sky.frustumCulled = false;
   progress(0.2);
-  const surface = new THREE.Group(); surface.add(sky); scene.add(surface);
+  // surface = sky + ground; surfFar = everything standing on it (hidden as soon as the roof has closed and the daylight has faded)
+  const surface = new THREE.Group(), surfFar = new THREE.Group(); surface.add(sky, surfFar); scene.add(surface);
 
   /* ---------- ground: gravel disc, low mound, carved trail. Coarse 200 m sheet + a fine patch over the mound and both tunnel mouths ---------- */
   const groundBase = (x, z) => { const r = Math.hypot(x, z), out = ss(20, 30, r); return moundH(x, z) + out * (fbm3(x * 0.045, 3, z * 0.045) * 2.2 - 1.1) + (fbm3(x * 0.35, 1, z * 0.35) - 0.5) * 0.1 * (0.4 + out); };
   const corridor = (x, z, h) => { const [d, i] = pathDist2D(x, z); const w = 1 - ss(1.5, 3.6, d); return lerp(h, PY[i] - EYE, w); };
   const ground = (x, z) => corridor(x, z, groundBase(x, z));
-  const GS = 200, GN = 120, G1 = GN + 1, PB = 6 * GS / GN, PN = 96, PC = 2 * PB / PN, PW = PN + 3;
+  const GS = 200, GN = 120, G1 = GN + 1, PB = 6 * GS / GN, PN = 72, PC = 2 * PB / PN, PW = PN + 3;
   const groundGeo = new THREE.PlaneGeometry(GS, GS, GN, GN); groundGeo.rotateX(-Math.PI / 2);
   { const p = groundGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i))); groundGeo.computeVertexNormals(); }
   const coarseH = (x, z) => {   // exact height of the coarse sheet's triangles (a,b,d / b,c,d split)
@@ -159,10 +160,11 @@ async function build(ctx) {
   /* ---------- shared materials, then the underground (the tunnels are cut off at the drawn ground, so they come first) ---------- */
   const pebMat = PR.rockMaterial(envMap);
   const pebCols = [0x9a9288, 0x8e7464, 0x726c66, 0x3e3935, 0x76503e, 0x8c8072, 0x5a4e46, 0xa0907a].map(c => new THREE.Color(c));
-  const rootMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMap, envMapIntensity: 0.2 });
-  const beadMat = new THREE.MeshStandardMaterial({ color: 0x6a5648, roughness: 0.1, metalness: 0, envMap, envMapIntensity: 0.9 });   // condensation: a dark lens with one soft glint
+  const rootMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMap, envMapIntensity: 0.1 });
+  const beadMat = new THREE.MeshStandardMaterial({ color: 0x6a5648, roughness: 0.1, metalness: 0, envMap, envMapIntensity: 0.15 });   // condensation: a dark lens with one soft glint
+  const soilTun = soilMaterial({ THREE, soilA, soilN, envMap, mode: 'uv' }), soilRoom = soilMaterial({ THREE, soilA, soilN, envMap, mode: 'room' });
   const U = buildUnderground({ scene, R, NS, PX, PY, PZ, SX, SZ, und, L, frameAt, mkF, stops, idxU, ground: surfH, EYE, pebMat, pebCols, rootMat, beadMat,
-    soilTun: soilMaterial({ THREE, soilA, soilN, envMap, mode: 'uv' }), soilRoom: soilMaterial({ THREE, soilA, soilN, envMap, mode: 'room' }) });
+    soilTun, soilRoom });
   const { chambers, tunnels, zoneGroups, floorAt, inside, chamberOf } = U;
   let patchGeo;
   { // coarse sheet: drop the cells the patch replaces. Patch: leave the ground open where a tunnel comes up through it
@@ -213,12 +215,12 @@ async function build(ctx) {
     const list = blades.filter(b => b.v === v && Math.hypot(b.x - DEW.x, b.z - DEW.z) > 4);
     const im = new THREE.InstancedMesh(PR.bladeGeo(bend, 8, v), bladeMat, list.length);
     list.forEach((b, i) => { _q.setFromEuler(_e.set((R() - 0.5) * 0.12, b.yaw, (R() - 0.5) * 0.12)); _m.compose(_v.set(b.x, surfH(b.x, b.z) - 0.3, b.z), _q, _s.set(b.w, b.h, b.h)); im.setMatrixAt(i, _m); im.setColorAt(i, bladeTint[(R() * bladeTint.length) | 0]); });
-    surface.add(im);
+    surfFar.add(im);
   });
   // nodding grass seed heads standing out of some clumps
   { const heads = blades.filter((b, i) => i % 11 === 0 && b.h > 18), im = new THREE.InstancedMesh(PR.seedHeadGeo(), bladeMat, heads.length);
     heads.forEach((b, i) => { _q.setFromEuler(_e.set((R() - 0.5) * 0.2, R() * 6.3, (R() - 0.5) * 0.2)); _m.compose(_v.set(b.x + 0.3, surfH(b.x, b.z) - 0.2, b.z), _q, _s.set(b.h * 1.1, b.h * 1.1, b.h * 1.1)); im.setMatrixAt(i, _m); im.setColorAt(i, bladeTint[4 + ((R() * 3) | 0)]); });
-    surface.add(im); }
+    surfFar.add(im); }
   progress(0.4);
 
   // pebbles: gravel disc + scattered outside (none in the mouths of the two tunnels)
@@ -231,12 +233,12 @@ async function build(ctx) {
   }
   { const im = new THREE.InstancedMesh(PR.pebbleGeo(0, 2), pebMat, pebbles.length);
     pebbles.forEach((p, i) => { _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(p.x, surfH(p.x, p.z) + p.sz * 0.35, p.z), _q, _s.set(p.sz * (0.8 + R() * 0.5), p.sz * (0.6 + R() * 0.4), p.sz * (0.8 + R() * 0.5))); im.setMatrixAt(i, _m); im.setColorAt(i, pebCols[(R() * pebCols.length) | 0]); });
-    surface.add(im); }
-  { const n = 1000, im = new THREE.InstancedMesh(PR.pebbleGeo(0, 5), pebMat, n);
+    surfFar.add(im); }
+  { const n = 700, im = new THREE.InstancedMesh(PR.pebbleGeo(0, 5), pebMat, n);
     for (let i = 0; i < n; i++) { const si = surfIdx[(R() * surfIdx.length) | 0], off = (R() - 0.5) * 2 * (1 + R() * 9), x = PX[si] + SX[si] * off + (R() - 0.5) * 2, z = PZ[si] + SZ[si] * off + (R() - 0.5) * 2;
       if (mouthNear(x, z) < 2.2) { i--; continue; } const sz = 0.035 + R() * R() * 0.09;
       _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(x, surfH(x, z) + sz * 0.3, z), _q, _s.set(sz, sz, sz)); im.setMatrixAt(i, _m); im.setColorAt(i, pebCols[(R() * pebCols.length) | 0]); }
-    surface.add(im); }
+    surfFar.add(im); }
   // seeds + husks lying around, and the midden (refuse pile) at the disc edge
   const seedGeo = PR.seedGeo(), huskGeo = PR.huskGeo();
   const seedMat = new THREE.MeshStandardMaterial({ roughness: 0.5, envMap, envMapIntensity: 0.7 });
@@ -246,11 +248,11 @@ async function build(ctx) {
   { const n = 420, im = new THREE.InstancedMesh(huskGeo, huskMat, n);
     for (let i = 0; i < n; i++) { const a = R() * 6.283, r = Math.pow(R(), 0.7) * 3.4, x = MID.x + Math.cos(a) * r, z = MID.z + Math.sin(a) * r * 0.8, hh = 0.9 * (1 - r / 3.4) * R();
       _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(x, surfH(x, z) + hh, z), _q, _s.setScalar(0.8 + R() * 0.8)); im.setMatrixAt(i, _m); im.setColorAt(i, seedCols[(R() * 6) | 0].clone().lerp(new THREE.Color(0xe8d8b8), 0.6)); }
-    surface.add(im); }
+    surfFar.add(im); }
   { const n = 160, im = new THREE.InstancedMesh(seedGeo, seedMat, n);
     for (let i = 0; i < n; i++) { const si = surfIdx[(R() * surfIdx.length) | 0], off = (R() < 0.5 ? -1 : 1) * (1.2 + R() * 6), x = PX[si] + SX[si] * off, z = PZ[si] + SZ[si] * off;
       _q.setFromEuler(_e.set(R() * 0.4, R() * 6, R() * 0.4)); _m.compose(_v.set(x, surfH(x, z) + 0.07, z), _q, _s.setScalar(0.9 + R() * 0.6)); im.setMatrixAt(i, _m); im.setColorAt(i, seedCols[(R() * 6) | 0]); }
-    surface.add(im); }
+    surfFar.add(im); }
 
   /* ---------- macro texture: disc, trails, baked long morning shadows ---------- */
   {
@@ -280,7 +282,7 @@ async function build(ctx) {
   const groundMat = GI.mat;
   surface.add(new THREE.Mesh(groundGeo, groundMat), new THREE.Mesh(patchGeo, groundMat));
   // real 3D sand grains around the rider (two rings, world-locked, sitting on the ground from the info texture)
-  const grains = buildGrains({ THREE, info: GI.info, envMap, R, geoNear: PR.pebbleGeo(1, 3), geoFar: PR.pebbleGeo(0, 7) }); grains.forEach(g => surface.add(g));
+  const grains = buildGrains({ THREE, info: GI.info, envMap, R, geoNear: PR.pebbleGeo(1, 3), geoFar: PR.pebbleGeo(0, 7) }); grains.forEach(g => surfFar.add(g));
 
   /* ---------- dew drop with lens-like refraction, sun glint and focused caustic ---------- */
   const dewMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...THREE.UniformsLib.fog, uSun: { value: SUN }, uSunI: sunU.uSunI, uTop: skyU.uTop, uHor: skyU.uHor, uLow: skyU.uLow, uSand: { value: new THREE.Color(0xc79a74) } }, fog: true,
@@ -302,18 +304,18 @@ async function build(ctx) {
       }`.replace(/#include <(\w+)>/g, '\n#include <$1>\n') });
   const drops = [{ p: DEW, r: 1.55 }];
   for (let i = 0; i < 14; i++) { const a = R() * 6.283, rr = 2.5 + R() * 9, x = DEW.x + Math.cos(a) * rr, z = DEW.z + Math.sin(a) * rr; if (pathDist2D(x, z)[0] < 1.6) continue; drops.push({ p: new THREE.Vector3(x, surfH(x, z), z), r: 0.12 + R() * R() * 0.5 }); }
-  { const g = new THREE.SphereGeometry(1, 28, 18); g.scale(1, 0.82, 1); const im = new THREE.InstancedMesh(g, dewMat, drops.length);
-    drops.forEach((d, i) => { _m.compose(_v.set(d.p.x, d.p.y + d.r * 0.7, d.p.z), _q.identity(), _s.setScalar(d.r)); im.setMatrixAt(i, _m); }); surface.add(im);
+  { const g = new THREE.SphereGeometry(1, 22, 14); g.scale(1, 0.82, 1); const im = new THREE.InstancedMesh(g, dewMat, drops.length);
+    drops.forEach((d, i) => { _m.compose(_v.set(d.p.x, d.p.y + d.r * 0.7, d.p.z), _q.identity(), _s.setScalar(d.r)); im.setMatrixAt(i, _m); }); surfFar.add(im);
     // caustic: sunlight focused by the drop onto the ground on the shady side
     const ct = document.createElement('canvas'); ct.width = ct.height = 64; const c2 = ct.getContext('2d'); const gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.25, 'rgba(255,220,160,0.5)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
     const cm = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ct), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
-    cm.rotation.x = -Math.PI / 2; cm.scale.set(2.4, 1.2, 1); cm.position.set(DEW.x - SUN.x * 2.6, DEW.y + 0.03, DEW.z - SUN.z * 2.6); cm.rotation.z = Math.atan2(SUN.z, SUN.x); surface.add(cm);
+    cm.rotation.x = -Math.PI / 2; cm.scale.set(2.4, 1.2, 1); cm.position.set(DEW.x - SUN.x * 2.6, DEW.y + 0.03, DEW.z - SUN.z * 2.6); cm.rotation.z = Math.atan2(SUN.z, SUN.x); surfFar.add(cm);
   }
   progress(0.5);
 
-  /* ---------- air: drifting motes, occasional dust puffs, a faint humid haze in the deepest rooms ---------- */
+  /* ---------- air: drifting motes and occasional dust puffs (the faint humid haze of the deepest rooms is a fog term, see update) ---------- */
   const moteO = { uTime, SUN, renderer, R };
-  surface.add(motes({ ...moteO, n: 700, pick: v => { const si = surfIdx[(R() * surfIdx.length) | 0]; v.set(PX[si] + (R() - 0.5) * 24, 0.3 + R() * R() * 9, PZ[si] + (R() - 0.5) * 24); }, size: 0.03, color: 0xfff0d0, sunlit: true }));
+  surfFar.add(motes({ ...moteO, n: 700, pick: v => { const si = surfIdx[(R() * surfIdx.length) | 0]; v.set(PX[si] + (R() - 0.5) * 24, 0.3 + R() * R() * 9, PZ[si] + (R() - 0.5) * 24); }, size: 0.03, color: 0xfff0d0, sunlit: true }));
   const puffs = new Puffs({ uTime, renderer }); scene.add(puffs.points);
   progress(0.65);
 
@@ -329,7 +331,7 @@ async function build(ctx) {
   const queenMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm, vertexColors: true, rimCol: 0xffc080, hero: 1 });
   const pupaMat = antMaterial({ ...mo, col: A.col, fold: 1, pale: 1, rimCol: 0xfff0d8 });
   const antMats = [antMat, antMatL1, antMatL2, queenMat, pupaMat];
-  const hairThin = thinHair(A.hair, 2);
+  const hairThin = thinHair(A.hair, 3);
   const crowdOpts = o => Object.assign({ geos: { lod1: A.lod1, lod2: A.lod2 }, mat: antMat, midMat: antMatL1, loMat: antMatL2, hairMat }, o);
   // carried items
   const off = (x, y, z, s, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz)), new THREE.Vector3(s, s, s));
@@ -339,7 +341,7 @@ async function build(ctx) {
   const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 40, off: off(0, 0.19, 0.72, 0.13), colors: pebCols };
   const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 40, off: off(0, 0.02, 0.76, 0.5, Math.PI / 2) };
   const carryHusk = { geo: huskGeo, mat: huskMat, max: 40, off: off(0, 0.18, 0.7, 1.0, Math.PI / 2, 0.6) };
-  const trail = new Crowd(crowdOpts({ max: [0, 60, 110], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN, hairSlots: 3, hairGeo: hairThin }));
+  const trail = new Crowd(crowdOpts({ max: [0, 44, 80], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN, hairSlots: 3, hairGeo: hairThin }));
   scene.add(trail.group);
   // one closed track = the whole route, in lanes; lanes are wide on the surface, draw together before a tunnel mouth and spread again in the chambers
   const laneW = (sw) => { const raw = new Float32Array(NS), w = new Float32Array(NS); for (let i = 0; i < NS; i++) { const inCh = und[i] && chambers.some(ch => inside(ch, PX[i], PY[i], PZ[i], 0.8)); raw[i] = lerp(sw, inCh ? 1.7 : 0.7, NARROW[i]); }
@@ -349,7 +351,7 @@ async function build(ctx) {
     pts.push([x, y + 0.012, z]); } pts.push(pts[0]); return makeTrack(pts); });
   const zoneOf = s => { const u = s / lanes[0].len; let best = 0, bd = 1e9; for (let k = 0; k < stops.length; k++) { const d = arcDist(u, stops[k].u); if (d < bd) { bd = d; best = k; } } return best; };
   const ZONE_CARRY = [3, 0, 0, 1, 0, 2, 2];   // husk to midden / seeds / seeds / pebbles from digging / seeds / larvae / larvae
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 150; i++) {
     const lane = lanes[(R() * 4) | 0], s = R() * lane.len, dirIn = R() < 0.55;
     trail.walker(lane, s, (dirIn ? 1 : -1) * (0.38 + R() * 0.32), { carry: R() < 0.55 ? ZONE_CARRY[zoneOf(s)] : -1 });
   }
@@ -358,10 +360,14 @@ async function build(ctx) {
   const trailUpdate = trail.update.bind(trail);
   trail.update = (dt, cam, camF) => { for (let i = 0; i < trail.items.length; i++) { const it = trail.items[i]; if (it.carrier) it.want = ZONE_CARRY[zoneOf(it.s)]; } trailUpdate(dt, cam, camF); };
   // patrollers and nest workers on the disc around the mound (outside the two tunnel mouths)
-  const disc = new Crowd(crowdOpts({ max: [0, 20, 20], farDist: 70, carry: [carryPeb], sun: SUN }));
-  for (let k = 0; k < 5; k++) { const rr = 8.8 + k * 1.9, pts = []; for (let a = 0; a <= 64; a++) { const t = a / 64 * 6.283, w = rr + Math.sin(t * 3 + k) * 1.0, x = Math.cos(t) * w, z = Math.sin(t) * w; pts.push([x, surfH(x, z) + 0.012, z]); }
-    const tr = makeTrack(pts); for (let j = 0; j < 4; j++) disc.walker(tr, R() * tr.len, (R() < 0.5 ? 1 : -1) * (0.3 + R() * 0.3), { carry: R() < 0.4 ? 0 : -1 }); }
-  surface.add(disc.group);
+  const disc = new Crowd(crowdOpts({ max: [0, 16, 16], farDist: 70, carry: [carryPeb], sun: SUN }));
+  // each track is an arc out and back that stops short of the way-out trench on the north side, so nobody walks across the open hole
+  const exitA = Math.atan2(-11, -1.4), gapA = 0.44, arcP = (t, w) => { const x = Math.cos(t) * w, z = Math.sin(t) * w; return [x, surfH(x, z) + 0.012, z]; };
+  for (let k = 0; k < 5; k++) { const rr = 8.8 + k * 1.9, pts = [], NA = 56, tA = a => exitA + gapA + a / NA * (Math.PI * 2 - 2 * gapA);
+    for (let a = 0; a <= NA; a++) pts.push(arcP(tA(a), rr + Math.sin(tA(a) * 3 + k) * 1.0));
+    for (let a = NA; a >= 0; a--) pts.push(arcP(tA(a), rr + 0.95 + Math.sin(tA(a) * 3 + k) * 1.0));
+    pts.push(pts[0]); const tr = makeTrack(pts); for (let j = 0; j < 3; j++) disc.walker(tr, R() * tr.len, (R() < 0.5 ? 1 : -1) * (0.3 + R() * 0.3), { carry: R() < 0.4 ? 0 : -1 }); }
+  surfFar.add(disc.group);
   const crowds = [trail, disc];
 
   // the guide: Ruby walks a few metres ahead on the route and turns to face you at each stop
@@ -376,9 +382,9 @@ async function build(ctx) {
   const stopP = k => { const i = idxU(stops[k].u); return { x: PX[i], y: PY[i], z: PZ[i], sx: SX[i], sz: SZ[i], tx: SZ[i], tz: -SX[i] }; };
   // ants that stay put. The (up to three) nearest to the rider's path are hero ants with real hair; that choice is made once, here.
   function statics(k, list, o = {}) { const n = list.length; let cr;
-    if (o.geos) cr = new Crowd({ geos: o.geos, mat: o.mat, midMat: o.mat, max: [0, n, 0], farDist: 36, shadow: 0.3 });
+    if (o.geos) cr = new Crowd({ geos: o.geos, mat: o.mat, midMat: o.mat, max: [0, n, 0], farDist: 34, shadow: 0.3 });
     else { const near = list.map(a => ({ a, d: pathDist2Dk(a.p.x, a.p.z, k)[0] })).sort((p, q) => p.d - q.d).slice(0, 3).filter(e => e.d < 4.2); near.forEach(e => { e.a.hero = 1; });
-      cr = new Crowd(crowdOpts({ geos: { lod0: A.lod0, lod1: A.lod1, hair: A.hair }, max: [near.length, n, 0], farDist: 36 })); }
+      cr = new Crowd(crowdOpts({ geos: { lod0: A.lod0, lod1: A.lod1, hair: A.hair }, max: [near.length, n, 0], farDist: 34 })); }
     list.forEach(a => cr.still(a.p, a.yaw, a)); zoneGroups[k].add(cr.group); crowds.push(cr); cr.zone = k; return cr; }
   const finds = [];   // things the rider can find by looking: [zone (0 = surface), x, y, z, key, radius]
   const dustO = (k, n, pick, size, color) => zoneGroups[k].add(motes({ ...moteO, n, pick, size, color, sunlit: false }));
@@ -420,7 +426,6 @@ async function build(ctx) {
     const lm = new THREE.InstancedMesh(larvaGeo, larvaMat, larvae.length); larvae.forEach((l, i) => { _q.setFromEuler(_e.set(0, l.yaw, (R() - 0.5) * 0.5)); _m.compose(l.p, _q, _s.setScalar(l.s)); lm.setMatrixAt(i, _m); }); zoneGroups[5].add(lm); { const [lx, lz] = P(3.6, -3.4); finds.push([5, lx, floorAt(ch, lx, lz) + 0.3, lz, 'larva', 1.6]); }
     const pupae = []; for (let i = 0; i < 12; i++) { const [x, z] = P(-4.4 + (i % 2) * 0.7, 3.8 + Math.floor(i / 2) * -0.75 - 4.4); pupae.push({ p: place(ch, x, z, 0.08), yaw: Math.atan2(sp.sx, sp.sz) + (R() - 0.5) * 0.4, roll: Math.PI / 2 * (R() < 0.5 ? 1 : -1) * 0.9, ant: 0, scale: 0.9 }); }
     statics(5, pupae, { mat: pupaMat, geos: { lod1: A.lod1 } }); { const [px, pz] = P(-4.1, -2.4); finds.push([5, px, floorAt(ch, px, pz) + 0.3, pz, 'pupa', 1.8]); }
-    { const [h1x, h1z] = P(6.4, 0.5), [h2x, h2z] = P(-6.6, 1.5), fy = ch.floor + 0.7; var haze5 = haze({ spots: [[h1x, fy, h1z, 7], [h2x, fy + 0.2, h2z, 8]], opacity: 0.045 }); zoneGroups[5].add(haze5.group); }
     const nurses = []; [...eggPiles, P(3.6, -3.4), P(-3.8, 2.8), P(4.6, 4.4), P(-4.4, 0)].forEach(([x, z], j) => { for (let i = 0; i < 2; i++) { const a = R() * 6.283, rr = 1.6 + R() * 0.6, nx = x + Math.cos(a) * rr, nz = z + Math.sin(a) * rr; if (pathDist2Dk(nx, nz, 5)[0] < 1.4) continue; nurses.push({ p: place(ch, nx, nz), yaw: Math.atan2(x - nx, z - nz), pitch: -0.2, ant: 2.5 + R() * 2 }); } });
     statics(5, nurses); }
   // stop 6: the queen's chamber — big, warm, quiet; attendants groom her; a heap of eggs at her side
@@ -438,7 +443,6 @@ async function build(ctx) {
     const em = new THREE.InstancedMesh(eggGeo, eggMat, eggs.length); eggs.forEach((e, i) => { _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(...e), _q, _s.setScalar(0.9 + R() * 0.3)); em.setMatrixAt(i, _m); }); zoneGroups[6].add(em);
     dustO(6, 200, v => v.set(qx + (R() - 0.5) * 16, floorAt(ch, qx, qz) + 0.4 + R() * 3.2, qz + (R() - 0.5) * 16), 0.022, 0xffc98a);
     finds.push([6, qx, floorAt(ch, qx, qz) + 0.6, qz, 'queen', 2.2], [6, ex, floorAt(ch, ex, ez) + 0.3, ez, 'egg', 1.2]);
-    { const hx = qx + Math.sin(qyaw + 1.6) * 5.5, hz = qz + Math.cos(qyaw + 1.6) * 5.5, h2x = qx - Math.sin(qyaw) * 6.5, h2z = qz - Math.cos(qyaw) * 6.5, fy = ch.floor + 0.8; var haze6 = haze({ spots: [[hx, fy, hz, 9], [h2x, fy + 0.3, h2z, 10], [qx, fy + 1.4, qz, 11]], opacity: 0.05 }); zoneGroups[6].add(haze6.group); }
     // soft warm halo around the queen (fake bloom; small and dim)
     const ct = document.createElement('canvas'); ct.width = ct.height = 64; const c2 = ct.getContext('2d'); const gr = c2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,120,0.9)'); gr.addColorStop(1, 'rgba(255,160,80,0)'); c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
     queenGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(ct), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.22 }));
@@ -458,14 +462,14 @@ async function build(ctx) {
 
   /* ---------- culling: the surface set and the underground sets are never drawn together except around a tunnel mouth ---------- */
   const nearMouth = 30, surfOn = u => { const i = idxU(u); return !und[i] || DM[i] < nearMouth; }, underOn = u => { const i = idxU(u); return und[i] || DM[i] < nearMouth; };
-  const cullables = [{ obj: surface, test: surfOn }];
-  [3, 4, 5, 6].forEach(k => cullables.push({ obj: zoneGroups[k], test: u => underOn(u) && arcDist(u, stops[k].u) < (und[idxU(u)] ? 52 : 24) }));
-  tunnels.forEach(tn => { const a = tn.u0, b = tn.u1; cullables.push({ obj: tn.group, test: u => { if (!underOn(u)) return false; let d = wrap(u) - a; if (d < -0.5) d += 1; return d * L > -52 && (d - (b - a)) * L < 52; } }); });
+  const cullables = [{ obj: surface, test: surfOn }, { obj: surfFar, test: u => ENC[idxU(u)] < 0.999 }];
+  [3, 4, 5, 6].forEach(k => cullables.push({ obj: zoneGroups[k], test: u => und[idxU(u)] === 1 && arcDist(u, stops[k].u) < 30 }));
+  tunnels.forEach(tn => { const a = tn.u0, b = tn.u1; cullables.push({ obj: tn.group, test: u => { if (!underOn(u)) return false; let d = wrap(u) - a; if (d < -0.5) d += 1; return d * L > -42 && (d - (b - a)) * L < 42; } }); });
   cullables.forEach(c => { c.obj.visible = c.test(0); });
 
   /* ---------- per-frame ---------- */
   const camW = new THREE.Vector3(), camF = new THREE.Vector3(), gp = mkF(), gFwd = new THREE.Vector3(), gTo = new THREE.Vector3(), gPos = new THREE.Vector3(), gM = new THREE.Matrix4(), gR = new THREE.Vector3(), gU = new THREE.Vector3();
-  const UPY = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2; let gFace = 0, gWalk = 0, gAmp = 0, lastK = -1, kickT = 2, kickI = 0;
+  const UPY = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2, SUNYAW = Math.atan2(-SUN.x, -SUN.z); let gFace = 0, gWalk = 0, gAmp = 0, gAhead = 4.2, lastK = -1, kickT = 2, kickI = 0;
   const fogC = new THREE.Color(), PUFF_S = new THREE.Color(0.95, 0.84, 0.66), PUFF_U = new THREE.Color(0.42, 0.31, 0.22);
   function update(dt, t, u, riderVel, state) {
     camera.getWorldPosition(camW); camera.getWorldDirection(camF);
@@ -482,18 +486,19 @@ async function build(ctx) {
       lantern.intensity = 5.5 * k * TM;
       for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(0.7, 0.1, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.35, k); }
       queenMat.userData.U.uRim.value = lerp(0.6, 1.4, k);
-      trail.far2 = lerp(70, 30, ss(0, 0.35, k)) ** 2;
+      trail.setFar(lerp(70, 30, ss(0, 0.35, k)));
       puffs.light.value.copy(PUFF_S).lerp(PUFF_U, k);
+      // no sky in the reflections once the roof has closed
+      pebMat.envMapIntensity = lerp(0.3, 0.04, k); soilTun.envMapIntensity = soilRoom.envMapIntensity = lerp(0.12, 0.02, k); rootMat.envMapIntensity = lerp(0.1, 0.02, k);
     }
-    for (let i = 0; i < crowds.length; i++) { const c = crowds[i]; if (c.zone && !zoneGroups[c.zone].visible) continue; if (c === disc && !surface.visible) continue; c.update(dt, camW, camF); }
+    for (let i = 0; i < crowds.length; i++) { const c = crowds[i]; if (c.zone && !zoneGroups[c.zone].visible) continue; if (c === disc && !(surface.visible && surfFar.visible)) continue; c.update(dt, camW, camF); }
     // now and then a walking ant a few metres ahead scuffs up a little dust (dry ground only: the surface and the upper tunnels)
     kickT -= dt;
     if (kickT < 0) { kickT = 1.4 + Math.random() * 2.2; for (let q = 0; q < 24; q++) { kickI = (kickI + 7) % trail.items.length; const it = trail.items[kickI], e = it.m.elements, dx = e[12] - camW.x, dy = e[13] - camW.y, dz = e[14] - camW.z, d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < 9 || d2 > 200 || e[13] < -7 || Math.abs(it.v) < 0.2 || dx * camF.x + dz * camF.z < 0) continue; puffs.kick(e[12], e[13] + 0.06, e[14], 0.14); break; } }
-    if (haze5.group.parent.visible) haze5.update(t); if (haze6.group.parent.visible) haze6.update(t);
     // guide (window.__antHold freezes it for QA close-ups)
     if (window.__antHold) return;
-    const ahead = state === 'intro' ? 4.2 : 3.6;
+    gAhead += ((state === 'intro' ? 4.2 : 3.6) - gAhead) * Math.min(1, dt * 1.5); const ahead = gAhead;   // eased: Ruby never jumps
     frameAt(u + ahead / L, gp);
     gPos.copy(gp.pos); gPos.y -= EYE;
     const wantFace = (state === 'stop' || state === 'intro') ? 1 : 0; gFace += (wantFace - gFace) * Math.min(1, dt * 1.4);
@@ -507,12 +512,12 @@ async function build(ctx) {
     gR.crossVectors(UPY, gFwd).normalize(); gU.crossVectors(gFwd, gR).normalize();
     gM.makeBasis(gR, gU, gFwd); gM.setPosition(gPos); guide.setMatrixAt(0, gM); guide.instanceMatrix.needsUpdate = true;
     const gs = ss(0.9, 0.3, encAt(u + ahead / L));   // sun shadow in the open, a soft blob under her once the roof closes
-    guideSh.position.set(gPos.x - SUN.x * 0.45 * gs, gPos.y + 0.02, gPos.z - SUN.z * 0.45 * gs); guideSh.rotation.y = gs > 0.5 ? Math.atan2(-SUN.x, -SUN.z) : Math.atan2(gFwd.x, gFwd.z); guideSh.scale.set(lerp(0.95, 0.85, gs), 1, lerp(1.75, 2.6, gs));
+    guideSh.position.set(gPos.x - SUN.x * 0.45 * gs, gPos.y + 0.02, gPos.z - SUN.z * 0.45 * gs); { const a0 = Math.atan2(gFwd.x, gFwd.z); let da = SUNYAW - a0; if (da > Math.PI) da -= TAU; else if (da < -Math.PI) da += TAU; guideSh.rotation.y = a0 + da * gs; } guideSh.scale.set(lerp(0.95, 0.85, gs), 1, lerp(1.75, 2.6, gs));
   }
   progress(1);
   const ms = performance.now() - T0;
-  SHARED = { A, antMat, hairMat, hairAv: thinHair(A.hair, 3) };
-  window.__ant = { TT, buildMs: ms, chambers, tunnels: tunnels.length, update, guide, trail, crowds, camera, scene, renderer, THREE, A, avatar: () => avatar(ctx), tris: { lod0: A.lod0.index.count / 3, hair: A.hair.index.count / 3, lod1: A.lod1.index.count / 3, lod2: A.lod2.index.count / 3 } };
+  SHARED = { A, antMat, hairMat, hairAv: hairThin };
+  window.__ant = { TT, buildMs: ms, chambers, tunnels: tunnels.length, update, guide, trail, crowds, camera, scene, renderer, THREE, A, enc: encAt, avatar: () => avatar(ctx), tris: { lod0: A.lod0.index.count / 3, hair: A.hair.index.count / 3, lod1: A.lod1.index.count / 3, lod2: A.lod2.index.count / 3 } };
   return { update, cullables };
 }
 

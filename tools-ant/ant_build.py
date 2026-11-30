@@ -722,7 +722,7 @@ def reference_render(HI, strands, path, cam_loc, cam_look, lens=55):
 # ------------------------------------------------------------------ main
 HI, LO, L2, hiP = build_and_bake()
 n0 = export_mesh(LO, os.path.join(OUT, 'ant_lod0.bin'))
-LOD1 = decimated(LO, 3200 / n0, 'LOD1'); export_mesh(LOD1, os.path.join(OUT, 'ant_lod1.bin'))
+LOD1 = decimated(LO, 2100 / n0, 'LOD1'); export_mesh(LOD1, os.path.join(OUT, 'ant_lod1.bin'))
 export_mesh(L2, os.path.join(OUT, 'ant_lod2.bin'))
 Q = queen_from(LO, hiP); export_mesh(Q, os.path.join(OUT, 'queen_lod0.bin'), extra_color=True)
 strands = make_hairs(hiP); export_hairs(strands, os.path.join(OUT, 'ant_hair.bin')); log('hair strands', len(strands))

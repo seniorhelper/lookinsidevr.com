@@ -50,7 +50,7 @@ def stamp(cx, cy, rx, ry, rot, z_rel, hmax, col, gloss, power=0.5, lumpy=0.0, ri
     H[iy[m], ix[m]] = h[m]; C[iy[m], ix[m]] = col[None, :] * shade[m][:, None]; G[iy[m], ix[m]] = gloss
 
 MINERALS = [  # linear albedo, gloss, weight
-    (lin(176, 168, 154), 0.62, 9), (lin(198, 192, 180), 0.7, 5),      # quartz, milky quartz
+    (lin(160, 152, 140), 0.6, 9), (lin(178, 172, 160), 0.66, 4),      # quartz, milky quartz
     (lin(178, 134, 112), 0.42, 5), (lin(190, 164, 126), 0.38, 5),     # pink feldspar, cream feldspar
     (lin(52, 48, 46), 0.5, 4), (lin(84, 74, 66), 0.4, 3),             # dark mafic grains
     (lin(160, 100, 58), 0.3, 4), (lin(132, 84, 52), 0.25, 3),         # iron-stained
@@ -77,7 +77,7 @@ for i in range(7):
     r = 18 + rng.random() * 20; k = rng.choice([0, 2, 4, 5, 6]); c = MINERALS[k][0] * (0.7 + rng.random() * 0.3) * 0.5 + SOIL * 0.6
     stamp(rng.random() * S, rng.random() * S, r * (1 + rng.random() * 0.5), r, rng.random() * math.pi, -r * 0.45, r * 0.75, c, 0.3, power=0.42, lumpy=0.1, rim=0.3, ang=0.25)
 # ---- small grains scattered over everything (the loose top layer)
-for i in range(2600):
+for i in range(2000):
     r = 1.8 + rng.random() ** 2 * 3.2; k = rng.choice(len(MINERALS), p=MW); dirty = rng.random() * 0.6
     c = MINERALS[k][0] * (1 - dirty) + SOIL * 1.15 * dirty
     stamp(rng.random() * S, rng.random() * S, r * (1 + rng.random() * 0.4), r, rng.random() * math.pi, -r * 0.2, r * 0.8, c * (0.85 + rng.random() * 0.3), MINERALS[k][1] * (1 - 0.5 * dirty), ang=0.2)
