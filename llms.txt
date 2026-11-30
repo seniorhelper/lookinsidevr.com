@@ -1,23 +1,28 @@
 # LookInsideVR
 
-> Seated, hands-free virtual reality field trips for Meta Quest that run in the web browser. Riders become a tiny traveler inside a system and stop to learn verified facts.
+> Free-while-in-beta virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone and an ant colony. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. No install, no account, no ads, no tracking scripts.
 
-LookInsideVR is headquartered in Denver, Colorado. Contact: 1-800-481-8638.
+LookInsideVR is headquartered in Denver, Colorado. Contact for schools: 1-800-481-8638.
 
-## Worlds
-- [The Human Body](https://www.lookinsidevr.com/human-body/): Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Seated, hands-free VR for Meta Quest, with 31 fact-checked lessons.
-- [Inside a Tree](https://www.lookinsidevr.com/inside-a-tree/): Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds. Seated, hands-free VR science for Meta Quest.
-- [Inside a Volcano](https://www.lookinsidevr.com/inside-a-volcano/): Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock. Seated VR earth science for Meta Quest.
-- [Inside a Smartphone](https://www.lookinsidevr.com/inside-a-smartphone/): Become an electric signal and ride from the battery across the circuit board, through the processor and memory, onto the screen and out the antenna. VR tech science for Meta Quest.
-- [Inside an Ant Colony](https://www.lookinsidevr.com/inside-an-ant-colony/): Follow a red harvester ant into its underground colony: the seed field, the nest tunnels, the seed granary, the nursery and the queen. Seated, hands-free VR life science for Meta Quest.
+## Rides (open now, free while in beta)
+- [The Human Body](https://www.lookinsidevr.com/human-body/): Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Quest, phone or PC.
+- [Inside a Tree](https://www.lookinsidevr.com/inside-a-tree/): Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds.
+- [Inside a Volcano](https://www.lookinsidevr.com/inside-a-volcano/): Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock.
+- [Inside a Smartphone](https://www.lookinsidevr.com/inside-a-smartphone/): Become an electric signal and ride from the battery across the circuit board, through the processor, onto the screen and out the antenna.
+- [Inside an Ant Colony](https://www.lookinsidevr.com/inside-an-ant-colony/): Follow a red harvester ant into her underground colony: seed field, tunnels, granary, nursery and queen. VR or screen.
+
+## Coming soon (no release dates)
+- [Inside the Old West, Inside the Time of the Dinosaurs, Inside a Blue Whale](https://www.lookinsidevr.com/coming-soon/): teaser facts with sources.
+
+## About
+- [Mission and Blueprints](https://www.lookinsidevr.com/mission/): what we promise and how each world is built, with sources.
+- [School programs](https://www.lookinsidevr.com/schools/): classroom use, NGSS alignment, inquiry form.
 
 ## Key facts about the experience
-- Runs in the Meta Quest Browser (WebXR) and in any modern browser on screen. No install.
-- Hands-free: gaze at a button about one second to select; pinch or trigger optional.
-- Seated recliner design with comfort settings: 3 speeds, comfort frame, turn smoothing, fewer particles, narration, auto-continue.
-- No flashing lights in any world.
+- Two modes on every ride: Explore (calm, no score) and Mission (find-it targets, short quizzes, score and a badge). Progress is saved only in the visitor's own browser.
+- A "see yourself" view (Behind me) shows the rider travelling through the world.
+- Hands-free: look at a button for about one second to select it; pinch or trigger optional.
+- Seated design with comfort settings: three speeds, comfort frame, smoothed turns.
+- No flashing or strobing lights in any ride.
 - All 3D models, art, characters and sounds are original.
-- Aligned to NGSS: MS-LS1-3, HS-LS1-2; MS-LS1-6, MS-ESS2-4; MS-ESS2-1, MS-ESS2-2, MS-ESS3-2; MS-PS4-3, HS-PS4-2; 3-LS2-1, 4-LS1-1, MS-LS2-2.
-
-## For schools
-- [School programs](https://www.lookinsidevr.com/schools/)
+- NGSS alignment: MS-LS1-3, HS-LS1-2 (body); MS-LS1-6, MS-ESS2-4 (tree); MS-ESS2-1, MS-ESS2-2, MS-ESS3-2 (volcano); MS-PS4-3, HS-PS4-2 (smartphone); 3-LS2-1, 4-LS1-1, MS-LS2-2 (ant colony).
