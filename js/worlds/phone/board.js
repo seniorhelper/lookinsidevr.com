@@ -1,6 +1,6 @@
 // The logic board "city": solder mask, traces, vias, silkscreen, parts at true relative size, chips, shield cans.
 import * as THREE from 'three';
-import { rng, noise2, lin, GB, rbox, addGeo, vmat, boardPatch, BOARD_U, canvas, ctex, weaveCanvas, brushedCanvas, speckleCanvas, polyFill, rectFill, boxBlur } from './lib.js';
+import { rng, noise2, lin, GB, rbox, addGeo, vmat, boardPatch, wpPatch, BOARD_U, canvas, ctex, weaveCanvas, brushedCanvas, speckleCanvas, polyFill, rectFill, boxBlur, peelNormalCanvas, VNOISE } from './lib.js';
 import { BOARD, PKG, PMIC, MEM, FRAME } from './layout.js';
 
 const TW = 2048, TH = Math.round(2048 * (BOARD.z1 - BOARD.z0) / (BOARD.x1 - BOARD.x0));
@@ -10,7 +10,7 @@ const tx = x => (x - BOARD.x0) / BW * TW, tz = z => (z - BOARD.z0) / BD * TH, ts
 const LABELS = ['R12', 'C47', 'U3', 'L5', 'R230', 'C103', 'Q2', 'D1', 'TP4', 'J2', 'FB1', 'Y1', 'C9', 'R8', 'C88', 'U12',
   'L21', 'R47', 'C210', 'U7', 'TP11', 'C5', 'R101', 'L2', 'C33', 'R6', 'U1', 'C140', 'R19', 'SH1', 'J7', 'C61',
   '103', '472', 'R47', '2R2', '1R0', '4R7', '220', '101', '330', '0R0', 'R10', '4R7', '1R5', '68', '100', '222',
-  '+', '1', 'GND', 'VBAT', 'ANT', 'C77', 'R3', 'U9', 'L8', 'C4', 'R55', 'TP2', 'D3', 'C19', 'C2', ''];
+  '+', '1', 'GND', 'VBAT', 'ANT', 'C77', 'R3', 'U9', '107', '226', '476', 'TP2', 'D3', 'C19', 'C2', ''];
 export const CELL_SOLID = 63;
 function labelAtlas() {
   const [c, x] = canvas(2048, 1024); x.clearRect(0, 0, 2048, 1024);
@@ -64,16 +64,21 @@ export function buildBoard(ctx, E) {
   [[58, 70, 46, 34, 3.6], [-58, -52, 42, 30, 3.6], [100, 36, 26, 22, 3.3], [-40, 60, 22, 26, 3.4], [40, -62, 30, 20, 3.6], [-140, 40, 26, 40, 3.6], [-30, 110, 20, 16, 3.2], [118, -70, 18, 26, 3.4], [-130, -40, 30, 26, 3.6]]
     .forEach(c => { for (let t = 0; t < 6; t++) if (tryCan(c[0] + (R() - 0.5) * t * 6, c[1] + (R() - 0.5) * t * 6, c[2], c[3], c[4])) break; });
   // board-to-board connector (battery connector) with a flex cable
-  const CON = { x: 116, z: 14, sx: 7, sz: 26, h: 2.4 }; feat(CON.x - CON.sx / 2, CON.z - CON.sz / 2, CON.x + CON.sx / 2, CON.z + CON.sz / 2, 0, CON.h + 1.0, 0.3, 1);
+  const CON = { x: 88, z: -4, sx: 7, sz: 22, h: 2.4 }; feat(CON.x - CON.sx / 2, CON.z - CON.sz / 2, CON.x + CON.sx / 2, CON.z + CON.sz / 2, 0, CON.h + 1.0, 0.3, 1);
+  // camera module (seen from above while you climb the antenna frame) and its flex connector
+  const CAM = { x: 18, z: 104, s: 22, h: 10, r: 7.2 }; feat(CAM.x - CAM.s / 2, CAM.z - CAM.s / 2, CAM.x + CAM.s / 2, CAM.z + CAM.s / 2, 0, CAM.h + 2.4, 0.25, 1.2);
+  const CCON = { x: 18, z: 84, sx: 12, sz: 4.5, h: 1.6 }; feat(CCON.x - 6, CCON.z - 2.3, CCON.x + 6, CCON.z + 2.3, 0, 1.6, 0.3, 0.8); occSet(CCON.x - 4, CCON.z, CCON.x + 4, CAM.z - CAM.s / 2);
+  out.CAM = CAM; out.CON = CON; out.CCON = CCON;
   // crystal near the processor
-  const XT = { x: 30, z: 18, sx: 6, sz: 4.8, h: 2.4 }; feat(XT.x - 3, XT.z - 2.4, XT.x + 3, XT.z + 2.4, 0, 2.4, 0.3, 0.6);
+  const XT = { x: 30, z: 18, sx: 6, sz: 4.8, h: 2.4 }; out.XT = XT; feat(XT.x - 3, XT.z - 2.4, XT.x + 3, XT.z + 2.4, 0, 2.4, 0.3, 0.6);
 
   /* ---------- small parts ---------- */
   // type: 0 resistor, 1 capacitor, 2 inductor.  size = length (m). dims are multiples of length.
   const TYPES = [
     { t: 0, L: 1.2, w: 0.5, h: 0.35, p: 10 }, { t: 0, L: 1.8, w: 0.5, h: 0.35, p: 16 }, { t: 0, L: 3.0, w: 0.5, h: 0.35, p: 9 },
     { t: 1, L: 1.8, w: 0.5, h: 0.5, p: 16 }, { t: 1, L: 3.0, w: 0.5, h: 0.5, p: 18 }, { t: 1, L: 4.8, w: 0.5, h: 0.5, p: 8 }, { t: 1, L: 6.0, w: 0.62, h: 0.62, p: 3 },
-    { t: 2, L: 6.0, w: 0.8, h: 0.5, p: 3 }, { t: 2, L: 4.8, w: 0.5, h: 0.5, p: 2.5 }];
+    { t: 2, L: 6.0, w: 0.8, h: 0.5, p: 3 }, { t: 2, L: 4.8, w: 0.5, h: 0.5, p: 2.5 },
+    { t: 3, L: 6.0, w: 0.55, h: 0.42, p: 1.6 }, { t: 3, L: 8.4, w: 0.55, h: 0.42, p: 0.8 }];   // tantalum capacitors (laser-marked, polarity bar)
   const tsum = TYPES.reduce((a, b) => a + b.p, 0);
   const pickType = () => { let r = R() * tsum; for (const t of TYPES) { r -= t.p; if (r <= 0) return t; } return TYPES[0]; };
   const parts = out.parts;
@@ -109,48 +114,51 @@ export function buildBoard(ctx, E) {
   for (let i = 0; i < 9000 && parts.length < 1750; i++) place(pickType(), BOARD.x0 + R() * BW, BOARD.z0 + R() * BD, R() < 0.5 ? 1 : 0);
 
   /* ---------- part geometry (unit length along x, bottom at y=0) ---------- */
-  const C_TIN = lin('#c9ccd0'), C_BLACK = lin('#141414'), C_ALU = lin('#e6e1d6'), C_CER = lin('#b89566'), C_IND = lin('#3c3c3f'), C_GOLD = lin('#f0c060');
+  const C_TIN = lin('#c9ccd0'), C_BLACK = lin('#141414'), C_ALU = lin('#e6e1d6'), C_CER = lin('#b89566'), C_IND = lin('#3c3c3f'), C_GOLD = lin('#f0c060'), C_TAN = lin('#c98f2c'), C_TANB = lin('#5a3410'), C_FIL = lin('#8e9298');
   const MR_TIN = [1, 0.2], MR_CER = [0, 0.42];
   const ao = (y, H, k = 0.4) => 0.45 + 0.55 * Math.min(1, Math.max(0, y / (H * k)));
   function partGeo(t, far) {
-    const gb = new GB(), w = t.w, h = t.h, cap = t.t === 1 ? 0.18 : 0.13;
-    rbox(gb, { c: [0, h / 2, 0], s: [1, h, w], r: far ? 0 : Math.min(0.06, h * 0.18), cuts: [[-0.5 + cap, 0.5 - cap], far ? [] : t.t === 0 ? [h * 0.72 - h / 2] : t.t === 2 ? [h * 0.3 - h / 2] : [], []],
+    const gb = new GB(), w = t.w, h = t.h, cap = t.t === 1 ? 0.18 : t.t === 3 ? 0.08 : 0.13;
+    rbox(gb, { c: [0, h / 2, 0], s: [1, h, w], r: far ? 0 : Math.min(0.06, h * 0.18), cuts: [[-0.5 + cap, 0.5 - cap, ...(t.t === 3 ? [-0.3, -0.18] : [])], far ? [] : t.t === 0 ? [h * 0.72 - h / 2] : t.t >= 2 ? [h * 0.3 - h / 2] : [], []],
       col: (x, y) => { const yy = y + h / 2; const end = Math.abs(x) > 0.5 - cap - 0.005; let c;
-        if (t.t === 2) c = (end && yy < h * 0.3) ? C_TIN : C_IND;
+        if (t.t === 3) c = (end && yy < h * 0.3) ? C_TIN : (x > -0.31 && x < -0.17 && yy > h * 0.6) ? C_TANB : C_TAN;
+        else if (t.t === 2) c = (end && yy < h * 0.3) ? C_TIN : C_IND;
         else if (end) c = C_TIN; else if (t.t === 0) c = yy > h * 0.7 ? C_BLACK : C_ALU; else c = C_CER;
         const a = ao(yy, h); return [c[0] * a, c[1] * a, c[2] * a]; },
-      mr: (x, y) => { const yy = y + h / 2; const end = Math.abs(x) > 0.5 - cap - 0.005; if (t.t === 2) return (end && yy < h * 0.3) ? MR_TIN : [0, 0.78]; if (end) return MR_TIN; return t.t === 0 ? (yy > h * 0.7 ? [0, 0.5] : [0, 0.6]) : MR_CER; } });
+      mr: (x, y) => { const yy = y + h / 2; const end = Math.abs(x) > 0.5 - cap - 0.005; if (t.t === 3) return (end && yy < h * 0.3) ? MR_TIN : [0, 0.5]; if (t.t === 2) return (end && yy < h * 0.3) ? MR_TIN : [0, 0.78]; if (end) return MR_TIN; return t.t === 0 ? (yy > h * 0.7 ? [0, 0.5] : [0, 0.6]) : MR_CER; } });
     return gb.build();
   }
   function filletGeo() {   // concave solder meniscus: x 0..1 outward, y 0..1 up, z -0.5..0.5
     const gb = new GB(), S = 6, prof = [];
     for (let k = 0; k <= S; k++) { const t = k / S; const x = t, y = Math.pow(1 - t, 2.2); const dx = 1, dy = -2.2 * Math.pow(1 - t, 1.2); const l = Math.hypot(dx, dy); prof.push([x, y, -dy / l, dx / l]); }
     const ZS = [-0.5, -0.38, -0.2, 0, 0.2, 0.38, 0.5], n = prof.length; const base = gb.vc;
-    for (const z of ZS) { const tp = 1 - Math.pow(Math.abs(z) * 2, 3) * 0.75; for (const p of prof) gb.v(p[0] * tp, p[1] * (0.35 + 0.65 * tp), z, p[2], p[3], z * 0.6, C_TIN, 0, 0, [1, 0.12]); }
+    for (const z of ZS) { const tp = 1 - Math.pow(Math.abs(z) * 2, 3) * 0.75; for (const p of prof) gb.v(p[0] * tp, p[1] * (0.35 + 0.65 * tp), z, p[2], p[3], z * 0.6, C_FIL, 0, 0, [1, 0.24]); }
     for (let zi = 0; zi < ZS.length - 1; zi++) for (let k = 0; k < n - 1; k++) { const a = base + zi * n + k; gb.quad(a, a + n, a + n + 1, a + 1); }
-    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]); for (const p of prof) gb.v(p[0] * 0.25, p[1] * 0.5125, z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]);
+    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_FIL, 0, 0, [1, 0.26]); for (const p of prof) gb.v(p[0] * 0.25, p[1] * 0.5125, z, 0, 0, s, C_FIL, 0, 0, [1, 0.26]);
       for (let k = 0; k < n - 1; k++) { if (s > 0) gb.i.push(b, b + 1 + k + 1, b + 1 + k); else gb.i.push(b, b + 1 + k, b + 1 + k + 1); } }
     return gb.build();
   }
-  const partMat = vmat({ inst: true, env: 1.0 });
+  // solder and tin: a soft, slightly grainy sheen (fades out with distance so it never sparkles)
+  const partMat = vmat({ inst: true, env: 1.0, patch: sh => { wpPatch(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + VNOISE)
+    .replace('float roughnessFactor = max(vMR.y, 0.04);', 'float roughnessFactor = max(vMR.y, 0.04); { float g_ = vnoise(vWP * 5.0) * 0.6 + vnoise(vWP * 13.0) * 0.4; roughnessFactor += vMR.x * (g_ - 0.35) * 0.16 * (1.0 - smoothstep(4.0, 14.0, length(vViewPosition))); }'); } });
   const m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), ps = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
-  const byType = [[], [], []]; parts.forEach(p => byType[p.ty.t].push(p));
-  const unit = [{ t: 0, w: 0.5, h: 0.35 }, { t: 1, w: 0.5, h: 0.5 }, { t: 2, w: 0.8, h: 0.5 }];
+  const byType = [[], [], [], []]; parts.forEach(p => byType[p.ty.t].push(p));
+  const unit = [{ t: 0, w: 0.5, h: 0.35 }, { t: 1, w: 0.5, h: 0.5 }, { t: 2, w: 0.8, h: 0.5 }, { t: 3, w: 0.55, h: 0.42 }];
   const instTint = (n, fn) => { const a = new Float32Array(n * 3), l = new Float32Array(n); for (let i = 0; i < n; i++) { const c = fn(i); a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; l[i] = c[3] ?? 1; } return [a, l]; };
   const CERS = ['#b89566', '#a87e50', '#c4a473', '#8f6c45', '#9a8f80', '#b49a76'].map(lin);
-  for (let t = 0; t < 6; t++) {
-    const far = t >= 3, list = byType[t % 3].filter(p => p.near !== far); if (!list.length) continue; const g = partGeo(unit[t % 3], far);
-    const [tint, lit] = instTint(list.length, i => { if (t % 3 === 1) { const c = CERS[Math.floor(R() * CERS.length)]; const k = 1 / lin('#b89566')[0]; return [c[0] / CERS[0][0], c[1] / CERS[0][1], c[2] / CERS[0][2]]; } const v = 0.9 + R() * 0.2; return [v, v, v]; });
+  for (let t = 0; t < 8; t++) {
+    const far = t >= 4, list = byType[t % 4].filter(p => p.near !== far); if (!list.length) continue; const g = partGeo(unit[t % 4], far);
+    const [tint, lit] = instTint(list.length, i => { if (t % 4 === 1) { const c = CERS[Math.floor(R() * CERS.length)]; const k = 1 / lin('#b89566')[0]; return [c[0] / CERS[0][0], c[1] / CERS[0][1], c[2] / CERS[0][2]]; } const v = 0.9 + R() * 0.2; return [v, v, v]; });
     g.setAttribute('aTint', new T.InstancedBufferAttribute(tint, 3)); g.setAttribute('aLit', new T.InstancedBufferAttribute(lit, 1));
     const im = new T.InstancedMesh(g, partMat, list.length);
-    list.forEach((p, i) => { const s = p.ty.L; q.setFromAxisAngle(UP, p.rot ? Math.PI / 2 : 0); sc.set(s, s * p.ty.h / unit[t % 3].h, s * p.ty.w / unit[t % 3].w); ps.set(p.x, 0.04, p.z); m4.compose(ps, q, sc); im.setMatrixAt(i, m4); });
+    list.forEach((p, i) => { const s = p.ty.L; q.setFromAxisAngle(UP, p.rot ? Math.PI / 2 : 0); sc.set(s, s * p.ty.h / unit[t % 4].h, s * p.ty.w / unit[t % 4].w); ps.set(p.x, 0.04, p.z); m4.compose(ps, q, sc); im.setMatrixAt(i, m4); });
     add(im, 'parts' + t);
   }
   // solder fillets (two per part) + pads
   { const near = parts.filter(p => p.near); const g = filletGeo(); const n = near.length * 2; const [tint, lit] = instTint(n, () => [1, 1, 1, 1]);
     g.setAttribute('aTint', new T.InstancedBufferAttribute(tint, 3)); g.setAttribute('aLit', new T.InstancedBufferAttribute(lit, 1));
     const im = new T.InstancedMesh(g, partMat, n); let k = 0;
-    for (const p of near) { const Lh = p.ty.L / 2, W = p.ty.L * p.ty.w, H = p.ty.L * p.ty.h, hc = Math.min(1.3, H * (p.ty.t === 2 ? 0.28 : 0.42)), ext = Math.max(0.12, Math.min(0.85, hc * 0.85));
+    for (const p of near) { const Lh = p.ty.L / 2, W = p.ty.L * p.ty.w, H = p.ty.L * p.ty.h, hc = Math.min(1.3, H * (p.ty.t >= 2 ? 0.28 : 0.42)), ext = Math.max(0.12, Math.min(0.85, hc * 0.85));
       for (const sgn of [1, -1]) { const ang = (p.rot ? Math.PI / 2 : 0) + (sgn < 0 ? Math.PI : 0); q.setFromAxisAngle(UP, -ang + (p.rot ? Math.PI : 0));
         const dx = p.rot ? 0 : sgn * Lh, dz = p.rot ? -sgn * Lh : 0;
         // local +x of the fillet must point away from the part
@@ -172,12 +180,12 @@ export function buildBoard(ctx, E) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vec2((mod(aCell, 8.0) + uv.x) / 8.0, 1.0 - (floor(aCell / 8.0) + 1.0 - uv.y) / 8.0);');
   };
-  { const marks = parts.filter(p => p.near && ((p.ty.t === 0 && p.ty.L >= 1.8) || p.ty.t === 2));
+  { const marks = parts.filter(p => p.near && ((p.ty.t === 0 && p.ty.L >= 1.8) || p.ty.t >= 2));
     const g = new T.PlaneGeometry(1, 0.5); g.rotateX(-Math.PI / 2); const cells = new Float32Array(marks.length);
-    const mat = new T.MeshStandardMaterial({ map: atlas, color: 0xe9e5da, roughness: 0.65, metalness: 0, alphaTest: 0.45 });
+    const mat = new T.MeshStandardMaterial({ map: atlas, color: 0xe9e5da, roughness: 0.65, metalness: 0, alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     mat.onBeforeCompile = atlasPatch; mat.customProgramCacheKey = () => 'phone-mark';
     const im = new T.InstancedMesh(g, mat, marks.length);
-    marks.forEach((p, i) => { cells[i] = 32 + Math.floor(R() * 16); const s = p.ty.L * 0.62; q.setFromAxisAngle(UP, p.rot ? Math.PI / 2 : 0); sc.set(s, 1, s); ps.set(p.x, p.H + 0.045, p.z); m4.compose(ps, q, sc); im.setMatrixAt(i, m4); });
+    marks.forEach((p, i) => { cells[i] = p.ty.t === 3 ? 56 + Math.floor(R() * 3) : 32 + Math.floor(R() * 16); const s = p.ty.L * 0.62; q.setFromAxisAngle(UP, p.rot ? Math.PI / 2 : 0); sc.set(s, 1, s); ps.set(p.x, p.H + 0.045, p.z); m4.compose(ps, q, sc); im.setMatrixAt(i, m4); });
     g.setAttribute('aCell', new T.InstancedBufferAttribute(cells, 1)); add(im, 'marks'); }
 
   /* ---------- traces: copper under the mask, routed at 45 degrees ---------- */
@@ -216,10 +224,10 @@ export function buildBoard(ctx, E) {
         let tx_ = c[0] - a[0], tz_ = c[1] - a[1]; const l = Math.hypot(tx_, tz_) || 1; tx_ /= l; tz_ /= l; const nx = -tz_, nz = tx_;
         if (i > 0) s += Math.hypot(b[0] - a[0], b[1] - a[1]);
         const base = gb.vc;
-        gb.v(b[0] + nx * (hw + 0.05), 0.003, b[1] + nz * (hw + 0.05), nx * 0.35, 0.94, nz * 0.35, C, 0, 0, MR);
+        gb.v(b[0] + nx * (hw + 0.05), 0.006, b[1] + nz * (hw + 0.05), nx * 0.35, 0.94, nz * 0.35, C, 0, 0, MR);
         gb.v(b[0] + nx * hw, h, b[1] + nz * hw, nx * 0.08, 0.997, nz * 0.08, C, 0, 0, MR);
         gb.v(b[0] - nx * hw, h, b[1] - nz * hw, -nx * 0.08, 0.997, -nz * 0.08, C, 0, 0, MR);
-        gb.v(b[0] - nx * (hw + 0.05), 0.003, b[1] - nz * (hw + 0.05), -nx * 0.35, 0.94, -nz * 0.35, C, 0, 0, MR);
+        gb.v(b[0] - nx * (hw + 0.05), 0.006, b[1] - nz * (hw + 0.05), -nx * 0.35, 0.94, -nz * 0.35, C, 0, 0, MR);
         for (let k = 0; k < 4; k++) sA.push(s + tr.ph * 40, tr.pulse);
         if (i > 0) { const p0 = base - 4; for (let k = 0; k < 3; k++) gb.quad(p0 + k, base + k, base + k + 1, p0 + k + 1); }
       }
@@ -227,7 +235,7 @@ export function buildBoard(ctx, E) {
     }
     // small round pads where traces end
     const g = gb.build({ aS: { a: sA, n: 2 } });
-    const traceMat = vmat({ clearcoat: 0.8, ccr: 0.1, env: 0.55, patch: sh => {
+    const traceMat = vmat({ clearcoat: 0.8, ccr: 0.1, env: 0.55, params: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, patch: sh => {
       sh.uniforms.uPulseCol = { value: new T.Color(0x5fe8ff) };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aS; varying vec2 vS;').replace('#include <color_vertex>', '#include <color_vertex>\nvS = aS;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vS; uniform vec3 uPulseCol;')
@@ -272,10 +280,10 @@ export function buildBoard(ctx, E) {
     for (let i = 0; i < 70; i++) { const j = Math.floor(R() * NS); if (PY[j] > 8 || PY[j] < 0) continue; const x = PX[j] + (R() - 0.5) * 30, z = PZ[j] + (R() - 0.5) * 30; if (occTest(x - 3, z - 1.5, x + 3, z + 1.5)) continue; occSet(x - 3, z - 1.5, x + 3, z + 1.5); lab(x, z, 2.4 + R() * 2.5, R() < 0.3 ? Math.PI / 2 : 0, Math.floor(R() * 32)); }
     [[18, 40, 'VBAT'], [-140, 120, 'ANT'], [96, -16, 'GND']].forEach(([x, z, s]) => lab(x, z, 7, 0, LABELS.indexOf(s)));
     const g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); const cells = new Float32Array(items.length);
-    const mat = new T.MeshStandardMaterial({ map: atlas, color: 0xf0eee4, roughness: 0.8, metalness: 0, alphaTest: 0.45 });
+    const mat = new T.MeshStandardMaterial({ map: atlas, color: 0xf0eee4, roughness: 0.8, metalness: 0, alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -3 });
     mat.onBeforeCompile = sh => { atlasPatch(sh); boardPatch(sh); }; mat.customProgramCacheKey = () => 'phone-silk';
     const im = new T.InstancedMesh(g, mat, items.length);
-    items.forEach((it, i) => { cells[i] = it[5]; q.setFromAxisAngle(UP, it[4]); sc.set(it[2], 1, it[3]); ps.set(it[0], 0.012, it[1]); m4.compose(ps, q, sc); im.setMatrixAt(i, m4); });
+    items.forEach((it, i) => { cells[i] = it[5]; q.setFromAxisAngle(UP, it[4]); sc.set(it[2], 1, it[3]); ps.set(it[0], 0.016, it[1]); m4.compose(ps, q, sc); im.setMatrixAt(i, m4); });
     g.setAttribute('aCell', new T.InstancedBufferAttribute(cells, 1)); add(im, 'silk'); }
 
   /* ---------- chips: processor, power chip, memory; balls; connector; crystal (one merged mesh) ---------- */
@@ -288,7 +296,7 @@ export function buildBoard(ctx, E) {
     // mould cap with speckle (uv in metres)
     rbox(moldGB, { c: [P.x, ys + P.mold / 2, P.z], s: [s - 1.2, P.mold, s - 1.2], r: 0.25, col: [1, 1, 1], mr: [0, 1] });
     // laser-marked top
-    const y = yt + 0.004, a = topGB.vc, hh = (s - 1.6) / 2;
+    const y = yt + 0.01, a = topGB.vc, hh = (s - 1.6) / 2;
     topGB.v(P.x - hh, y, P.z + hh, 0, 1, 0, [1, 1, 1], 0, topV[0], [0, 1]); topGB.v(P.x + hh, y, P.z + hh, 0, 1, 0, [1, 1, 1], 1, topV[0], [0, 1]);
     topGB.v(P.x + hh, y, P.z - hh, 0, 1, 0, [1, 1, 1], 1, topV[1], [0, 1]); topGB.v(P.x - hh, y, P.z - hh, 0, 1, 0, [1, 1, 1], 0, topV[1], [0, 1]); topGB.quad(a, a + 1, a + 2, a + 3);
     for (let j = 0; j < nx; j++) for (let i = 0; i < nx; i++) {
@@ -329,7 +337,7 @@ export function buildBoard(ctx, E) {
     x.beginPath(); x.arc(70, 70, 26, 0, 7); x.fill();
     x.font = '700 120px "Courier New", monospace'; x.fillText('LXV 9120', 110, 230); x.font = '700 78px "Courier New", monospace'; x.fillText('SoC  3nm  8-CORE', 110, 340); x.fillText('2646 KR  A0', 110, 440);
     x.font = '700 64px "Courier New", monospace'; x.fillText('PM-4B  2641', 110, 700); x.fillText('VBUCK x6', 110, 790); x.beginPath(); x.arc(70, 600, 18, 0, 7); x.fill();
-    const t = ctex(c, { wrap: false }); const mat = new T.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0 }); const g = topGB.build(); add(new T.Mesh(g, mat), 'chipTops'); }
+    const t = ctex(c, { wrap: false }); const mat = new T.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); const g = topGB.build(); add(new T.Mesh(g, mat), 'chipTops'); }
 
   /* ---------- shield cans: nickel-silver, stamped holes, brushed ---------- */
   { const gb = new GB(); const C = [1, 1, 1], MR = [1, 1];
@@ -370,6 +378,18 @@ export function buildBoard(ctx, E) {
       polyFill(Pb, TW, TH, [[tx(cx - w / 2 + ch), tz(cz - d / 2)], [tx(cx + w / 2), tz(cz - d / 2)], [tx(cx + w / 2), tz(cz + d / 2 - ch)], [tx(cx + w / 2 - ch), tz(cz + d / 2)], [tx(cx - w / 2), tz(cz + d / 2)], [tx(cx - w / 2), tz(cz - d / 2 + ch)]], 1, 1); }
     for (const p of parts) rectFill(Pb, TW, TH, tx(p.x - p.Lx / 2 - 0.5), tz(p.z - p.Lz / 2 - 0.5), tx(p.x + p.Lx / 2 + 0.5), tz(p.z + p.Lz / 2 + 0.5), 0, 1);
     boxBlur(Pb, TW, TH, 1, 1);
+    // second layer (half res): R = flux residue around hand-soldered and reflowed joints, G = fine dust and lint
+    { const W2 = TW >> 1, H2 = TH >> 1, Fb = new Float32Array(W2 * H2), Db = new Float32Array(W2 * H2); const t2x = x => tx(x) / 2, t2z = z => tz(z) / 2;
+      const blob = (x, z, r, v) => { const pts = []; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283 + R(); const rr = r * (0.7 + R() * 0.5); pts.push([t2x(x + Math.cos(a) * rr), t2z(z + Math.sin(a) * rr)]); } polyFill(Fb, W2, H2, pts, v, 2); };
+      for (const p of parts) { if (!p.near || R() < 0.35) continue; const Lh = p.ty.L / 2, w = p.ty.L * p.ty.w; const v = 0.35 + R() * 0.65;
+        for (const sgn of [1, -1]) { const ex = p.rot ? p.x : p.x + sgn * (Lh + 0.2), ez = p.rot ? p.z - sgn * (Lh + 0.2) : p.z; blob(ex, ez, Math.max(0.5, w * 0.6), v); } }
+      for (let i = 0; i < 26; i++) { const j = Math.floor(R() * NS); if (PY[j] > 8 || PY[j] < 0) continue; blob(PX[j] + (R() - 0.5) * 40, PZ[j] + (R() - 0.5) * 40, 2 + R() * 5, 0.25 + R() * 0.35); }
+      boxBlur(Fb, W2, H2, 2, 2);
+      for (let i = 0; i < 26000; i++) { const x = Math.floor(R() * W2), y = Math.floor(R() * H2); const v = 0.25 + R() * 0.75 * (0.4 + N2(x * 0.02, y * 0.02)); Db[y * W2 + x] = Math.max(Db[y * W2 + x], v); if (R() < 0.3 && x + 1 < W2) Db[y * W2 + x + 1] = Math.max(Db[y * W2 + x + 1], v * 0.6); }
+      for (let i = 0; i < 90; i++) { let x = R() * W2, y = R() * H2, a = R() * 6.283; const n = 12 + Math.floor(R() * 40); for (let k = 0; k < n; k++) { a += (R() - 0.5) * 0.5; x += Math.cos(a); y += Math.sin(a); const xi = Math.floor(x), yi = Math.floor(y); if (xi < 0 || yi < 0 || xi >= W2 || yi >= H2) break; Db[yi * W2 + xi] = Math.max(Db[yi * W2 + xi], 0.55); } }
+      const d2 = new Uint8Array(W2 * H2 * 4); for (let i = 0; i < W2 * H2; i++) { d2[i * 4] = Math.min(1, Fb[i]) * 255; d2[i * 4 + 1] = Math.min(1, Db[i]) * 255; d2[i * 4 + 3] = 255; }
+      const t2 = new T.DataTexture(d2, W2, H2, T.RGBAFormat); t2.generateMipmaps = true; t2.minFilter = T.LinearMipmapLinearFilter; t2.magFilter = T.LinearFilter; t2.anisotropy = 4; t2.needsUpdate = true;
+      BOARD_U.uBoardTex2.value = t2; }
     const data = new Uint8Array(NPX * 4); const NW = TW >> 3, NH = (TH >> 3) + 1, NV = new Float32Array((NW + 2) * (NH + 2));
     for (let j = 0; j <= NH; j++) for (let i = 0; i <= NW; i++) NV[j * (NW + 1) + i] = N2(i * 0.096, j * 0.096) * 0.6 + N2(i * 0.4, j * 0.4) * 0.4;
     for (let j = 0; j < TH; j++) { const jj = j >> 3, fj = (j & 7) / 8; for (let i = 0; i < TW; i++) { const o = j * TW + i, ii = i >> 3, fi = (i & 7) / 8; const r0 = jj * (NW + 1) + ii;
@@ -386,9 +406,15 @@ export function buildBoard(ctx, E) {
     const holes = [PKG.hole, PMIC.hole];
     const xs = [BOARD.x0, BOARD.x1, ...holes.flatMap(h => [h[0], h[1]])].sort((a, b) => a - b), zs = [BOARD.z0, BOARD.z1, ...holes.flatMap(h => [h[2], h[3]])].sort((a, b) => a - b);
     for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2; if (holes.some(h => cx > h[0] && cx < h[1] && cz > h[2] && cz < h[3])) continue; if (xs[i + 1] - xs[i] < 0.01 || zs[j + 1] - zs[j] < 0.01) continue; rect(xs[i], zs[j], xs[i + 1], zs[j + 1]); }
-    const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: wcol, roughness: 0.75, roughnessMap: weave, bumpMap: weave, bumpScale: 0.05, clearcoat: 0.65, clearcoatRoughness: 0.13, metalness: 0, envMapIntensity: 0.5 });
+    const peel = ctex(peelNormalCanvas(256), { srgb: false }); peel.repeat.set(0.55, 0.55); peel.anisotropy = 4;
+    const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: wcol, roughness: 0.75, roughnessMap: weave, bumpMap: weave, bumpScale: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.12,
+      clearcoatNormalMap: peel, clearcoatNormalScale: new T.Vector2(0.035, 0.035), metalness: 0, envMapIntensity: 0.5 });
     mat.onBeforeCompile = sh => { boardPatch(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  diffuseColor.rgb *= mix(vec3(0.020, 0.090, 0.040), vec3(0.060, 0.125, 0.036), bt_.b) * (0.8 + 0.4 * bt_.a);`); };
+  diffuseColor.rgb *= mix(vec3(0.020, 0.090, 0.040), vec3(0.060, 0.125, 0.036), bt_.b) * (0.8 + 0.4 * bt_.a);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.15, 0.03) * (0.6 + 0.4 * bt_.a), bd_.r * 0.55);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.19, 0.17), bd_.g * 0.7);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.3, bd_.r * 0.6); roughnessFactor = mix(roughnessFactor, 1.0, bd_.g);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.clearcoat *= 1.0 - bd_.g * 0.85;'); };
     mat.customProgramCacheKey = () => 'phone-board';
     const g = gb.build(); g.deleteAttribute('aMR'); g.deleteAttribute('color'); add(new T.Mesh(g, mat), 'board');
     // board edge (FR-4 layers) on the east side, seen from the battery
