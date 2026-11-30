@@ -1,11 +1,8 @@
 # Volcano world: requests for the engine (js/app.js)
 
-1. **`particles: []` crashes the engine** (app.js ~line 249: `WORLD.particles[0].type` for the "my cell" marker).
-   Workaround in world.js: one tiny 8-ember particle set. Please guard `d0` (skip myCell when there are no particles).
-2. **Tone mapping:** the volcano sets `renderer.toneMapping = ACESFilmicToneMapping` (exposure 1.05) in `build()`.
-   UI panels (MeshBasic/Shader with `toneMapped` default true) will get slightly dimmer. Suggest `toneMapped:false` on UI materials.
-3. **Fog colour:** world.js drives `scene.fog.color`, `scene.fog.density` and `scene.background` every frame (mood keyframes along the ride).
-   If the engine ever resets these per frame, please skip that when `ownsScene` is true.
-4. **Stops are evenly spaced in arc length** (`u = (i + 0.5) / n`). The volcano path was hand-tuned so each stop lands in its set
-   (`tools/pathcheck.mjs`). A per-stop `u` override from the world (e.g. `stops[i].u`) would make this much easier.
-5. Camera `far = 400` limits the crater vista; the world fits inside it (sky dome r=370). A world-settable far would help.
+Status 2026-11-30 (v3). Earlier requests (empty particles, `stops[i].u`, `far`) were done by the engine in v2.
+
+1. **Fog colour:** world.js drives `scene.fog.color`, `scene.fog.density` and `scene.background` every frame (mood keyframes along the ride). Please keep never resetting them per frame when `ownsScene` is true.
+2. **Avatar not checked in the real "Behind me" view:** the volcano worktree's `js/app.js` has no v3 view switch yet. The pod (`avatar.js`, 3 draws, about 6.4k triangles) was rendered on its own only. Origin = rider's eyes, -Z forward; hull centre 0.45 m below the eyes. Please check it in the boom view, especially in the lava tube (lowest ceiling) and the vent tunnel, and set `scale` / `boom` if the boom pokes through.
+3. **Targets:** registered through `ctx.game.target` (guarded) with Object3D anchors inside culled groups and short `range` values (12-25 m in caves, 45-90 m for the lava lake, fountain and ocean entry, which are open). Please confirm `range` and `radius` are read per target.
+4. **`ctx.onQuality`:** not used yet. If the governor steps down here, the cheapest cut is the steam sprites (one instanced draw, about 600 octagon quads).
