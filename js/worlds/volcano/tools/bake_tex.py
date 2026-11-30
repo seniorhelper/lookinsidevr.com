@@ -27,6 +27,12 @@ def fbm(P, oct, seed, gain=0.5):
     for o in range(oct): s += a * pnoise(P << o, seed + o * 17); n += a; a *= gain
     return s / n
 
+def vnoise(u, v):
+    """non-periodic value noise of arbitrary coordinates (used inside plates, where the tile seam never shows)"""
+    xi = np.floor(u); yi = np.floor(v); xf = u - xi; yf = v - yi; xf = xf * xf * (3 - 2 * xf); yf = yf * yf * (3 - 2 * yf)
+    def hsh(x, y): return np.modf(np.sin(x * 127.1 + y * 311.7) * 43758.5453)[0] % 1.0
+    return (hsh(xi, yi) * (1 - xf) + hsh(xi + 1, yi) * xf) * (1 - yf) + (hsh(xi, yi + 1) * (1 - xf) + hsh(xi + 1, yi + 1) * xf) * yf
+
 def wrapd(d): return d - np.round(d)          # shortest signed distance on the unit torus
 
 def normal_from(h, strength):
@@ -80,10 +86,27 @@ def crust():
     # per plate: ropy pahoehoe folds (curved, piled toward the downstream edge), a slight tilt, a thick upturned lip
     dxp = wrapd(wx - sx[idx]); dyp = wrapd(wy - sy[idx]); ang = (rs.rand(n) * 6.283)[idx]
     a = dxp * np.cos(ang) + dyp * np.sin(ang); b = -dxp * np.sin(ang) + dyp * np.cos(ang); size = sr[idx]
-    ropy = (rs.rand(n) ** 0.6)[idx]; freq = (150 + rs.rand(n) * 170)[idx]; curv = (2 + rs.rand(n) * 7)[idx] / np.maximum(size, 0.03)
-    phase = (a + curv * b * b * 0.5 + (fbm(6, 3, 21) - 0.5) * 0.06) * freq
-    env = np.clip(0.25 + a / np.maximum(size, 0.03) * 1.1, 0, 1) * ropy
-    ropes = (0.5 + 0.5 * np.sin(phase)) ** 0.75 * env
+    # fine wrinkled skin: short crinkles across the flow (ridged noise stretched along the plate's own axis), never long contours
+    off = (rs.rand(n) * 500)[idx]
+    wr = 1 - np.abs(vnoise(a * 260 + off, b * 70 + off * 0.7) * 2 - 1); wr2 = 1 - np.abs(vnoise(a * 520 - off, b * 150 + off) * 2 - 1)
+    crinkle = (wr ** 3 * 0.65 + wr2 ** 3 * 0.35) * np.clip(vnoise(a * 40 + off, b * 40) * 1.6 - 0.2, 0.25, 1)
+    # ropy folds only as short arcs piled against the downstream lip, broken up by noise
+    ropy = (rs.rand(n) ** 0.6)[idx]; curv = (2 + rs.rand(n) * 7)[idx] / np.maximum(size, 0.03)
+    phase = (a + curv * b * b * 0.5) * (300 + 200 * ropy)
+    lipband = np.clip((a / np.maximum(size, 0.03) - 0.35) * 3, 0, 1) * np.clip(sdf * 6, 0, 1)
+    ropes = (0.5 + 0.5 * np.sin(phase)) ** 1.5 * lipband * ropy * (vnoise(a * 60 + off, b * 25) > 0.45)
+    # vesicles (gas pits, some with a raised rim) and a few blisters, some burst open
+    ves = np.zeros((S, S))
+    for k in range(9000):
+        cx, cy, rr = rs.randint(S), rs.randint(S), 1.2 + rs.rand() ** 2 * 3.2
+        R = int(rr * 2) + 2; ys_, xs_ = np.mgrid[-R:R + 1, -R:R + 1]; d = np.hypot(xs_, ys_) / rr
+        ves[np.ix_((cy + np.arange(-R, R + 1)) % S, (cx + np.arange(-R, R + 1)) % S)] += -np.clip(1 - d * d, 0, 1) * 0.9 + 0.25 * np.exp(-((d - 1.15) / 0.25) ** 2)
+    for k in range(700):
+        cx, cy, rr = rs.randint(S), rs.randint(S), 3 + rs.rand() * 6
+        R = int(rr * 1.5) + 2; ys_, xs_ = np.mgrid[-R:R + 1, -R:R + 1]; d = np.hypot(xs_, ys_) / rr
+        bl = np.sqrt(np.clip(1 - d * d, 0, 1)) * 0.6 - (rs.rand() < 0.35) * np.clip(1 - (d / 0.45) ** 2, 0, 1) * 0.9
+        ves[np.ix_((cy + np.arange(-R, R + 1)) % S, (cx + np.arange(-R, R + 1)) % S)] += bl
+    ves *= np.clip(sdf * 4, 0, 1)
     tilt = (a / np.maximum(size, 0.03)) * (rs.rand(n) * 0.5)[idx]
     lip = np.exp(-((sdf - 0.22) / 0.14) ** 2) * 0.55 * (0.5 + pid)
     seam = -1.1 * (1 - np.clip(sdf / 0.1, 0, 1)) ** 2
@@ -92,7 +115,7 @@ def crust():
     g1, g2, _ = voronoi(wx + (fbm(20, 2, 31) - 0.5) * 0.01, wy + (fbm(20, 2, 32) - 0.5) * 0.01, cx.ravel(), cy.ravel(), np.zeros(cs * cs))
     fine = np.clip((g2 - g1) / 0.004, 0, 1); fineK = (fbm(4, 2, 41) > 0.5) * np.clip((sdf - 0.3) * 3, 0, 1)
     grit = fbm(48, 3, 51) - 0.5
-    h = 0.5 + 0.22 * ropes + 0.1 * tilt + 0.2 * lip + 0.3 * seam - 0.12 * (1 - fine) * fineK + 0.05 * grit + 0.1 * (fbm(8, 2, 61) - 0.5)
+    h = 0.5 + 0.07 * crinkle + 0.1 * ropes + 0.1 * tilt + 0.2 * lip + 0.3 * seam - 0.12 * (1 - fine) * fineK + 0.05 * grit + 0.1 * (fbm(8, 2, 61) - 0.5) + 0.12 * ves
     h = np.clip(h, 0, 1)
     nx, ny, _ = normal_from(blur(h, 1), 5.5 * S / 1024 * 4)
     save('crust_a.png', sdf, pid, h)
@@ -127,16 +150,19 @@ def wall():
     hb = blur(h, 1); nx, ny, _ = normal_from(hb, 9.0)
     ao = np.clip(0.7 + (h - blur(h, 10)) * 1.8 + (h - blur(h, 3)) * 1.0, 0.25, 1)
     # albedo (sRGB-encoded values): grey-black dense basalt, rusty clinker, brick-red baked contacts, pale ash dust on rubble
-    tone = 0.75 + 0.5 * lr[li, 2]
-    g = (0.17 + 0.07 * fbm(30, 3, 151)) * tone
-    coreC = np.stack([g * 1.02, g * 0.98, g * 0.97], -1)
-    ox = np.clip(lr[li, 0] * 1.3 - 0.45, 0, 0.7)[..., None]
-    rubC = (1 - ox) * np.stack([0.2 + 0.1 * clink, 0.17 + 0.08 * clink, 0.15 + 0.07 * clink], -1) + ox * np.stack([0.23 + 0.1 * clink, 0.16 + 0.06 * clink, 0.12 + 0.04 * clink], -1)
+    tone = 0.8 + 0.4 * lr[li, 2]
+    g = (0.115 + 0.06 * fbm(30, 3, 151)) * tone
+    coreC = np.stack([g * 0.99, g * 1.0, g * 1.04], -1)                      # dense basalt: dark, faintly blue-grey
+    rubC = np.stack([0.075 + 0.07 * clink, 0.072 + 0.066 * clink, 0.072 + 0.064 * clink], -1)   # clinker: near black
     col = coreC * core[..., None] + rubC * (1 - core[..., None])
-    bake = np.exp(-(dm / 0.006) ** 2)[..., None] * (0.1 + 0.4 * (lr[li, 1] > 0.6))[..., None] * np.clip(fbm(6, 2, 181) * 2.4 - 0.6, 0, 1)[..., None]
-    col = col * (1 - bake) + bake * np.stack([0.25 + 0.06 * rub, 0.18 + 0.03 * rub, 0.15 + 0 * rub], -1)
-    stain = (np.clip(pnoise(9, 163) * 2 - 1.2, 0, 1) * (0.4 + 0.6 * fbm(60, 2, 164)))[..., None]
-    col = col * (1 - 0.45 * stain) + 0.45 * stain * np.array([0.5, 0.46, 0.36])
+    # thin oxidised (red-brown) crust on top of some flows, just under the contact with the flow above
+    topd = (1 - t) * thick; ox = (lr[li, 1] > 0.5) * np.exp(-(topd / 0.007) ** 2) * np.clip(fbm(6, 2, 181) * 2.2 - 0.4, 0, 1)
+    ox = ox[..., None] * 0.85
+    col = col * (1 - ox) + ox * np.stack([0.27 + 0.06 * rub, 0.13 + 0.03 * rub, 0.08 + 0 * rub], -1)
+    # pale grey-yellow sulfur / ash staining that streaks down the face in places
+    streak = np.clip(pnoise(9, 163) * 2.2 - 1.15, 0, 1) * np.clip(blur(fbm(40, 2, 164), 1) * 1.2, 0, 1) * (0.6 + 0.4 * np.roll(fbm(3, 2, 165), 0, 0))
+    stain = (streak * (0.5 + 0.5 * pnoise(64, 166)))[..., None]
+    col = col * (1 - 0.6 * stain) + 0.6 * stain * np.array([0.5, 0.48, 0.36])
     col *= (0.6 + 0.4 * ao)[..., None] * (0.82 + 0.18 * fbm(3, 3, 191))[..., None] / 0.9
     rough = np.clip(0.9 - 0.32 * core * joint * (0.5 + 0.5 * fbm(16, 2, 171)) + 0.08 * (1 - core), 0.4, 1)
     crack = core * (1 - joint) + (1 - core) * np.clip(1 - clink * 2.2, 0, 1) * 0.6
