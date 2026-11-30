@@ -380,11 +380,11 @@ async function build(ctx) {
   progress(0.8);
   /* ---------- chamber sets ---------- */
   const stopP = k => { const i = idxU(stops[k].u); return { x: PX[i], y: PY[i], z: PZ[i], sx: SX[i], sz: SZ[i], tx: SZ[i], tz: -SX[i] }; };
-  // ants that stay put. The (up to three) nearest to the rider's path are hero ants with real hair; that choice is made once, here.
+  // ants that stay put. The (up to two) nearest to the rider's path are hero ants with real hair; that choice is made once, here.
   function statics(k, list, o = {}) { const n = list.length; let cr;
     if (o.geos) cr = new Crowd({ geos: o.geos, mat: o.mat, midMat: o.mat, max: [0, n, 0], farDist: 34, shadow: 0.3 });
-    else { const near = list.map(a => ({ a, d: pathDist2Dk(a.p.x, a.p.z, k)[0] })).sort((p, q) => p.d - q.d).slice(0, 3).filter(e => e.d < 4.2); near.forEach(e => { e.a.hero = 1; });
-      cr = new Crowd(crowdOpts({ geos: { lod0: A.lod0, lod1: A.lod1, hair: A.hair }, max: [near.length, n, 0], farDist: 34 })); }
+    else { const near = list.map(a => ({ a, d: pathDist2Dk(a.p.x, a.p.z, k)[0] })).sort((p, q) => p.d - q.d).slice(0, 2).filter(e => e.d < 4.2); near.forEach(e => { e.a.hero = 1; });
+      cr = new Crowd(crowdOpts({ geos: { lod0: A.lod0, lod1: A.lod1, hair: hairThin }, max: [near.length, n, 0], farDist: 34 })); }
     list.forEach(a => cr.still(a.p, a.yaw, a)); zoneGroups[k].add(cr.group); crowds.push(cr); cr.zone = k; return cr; }
   const finds = [];   // things the rider can find by looking: [zone (0 = surface), x, y, z, key, radius]
   const dustO = (k, n, pick, size, color) => zoneGroups[k].add(motes({ ...moteO, n, pick, size, color, sunlit: false }));
