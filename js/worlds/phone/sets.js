@@ -227,9 +227,9 @@ export function buildSets(ctx, E, B) {
         float dd = (abs(cf.x) + abs(cf.y)) - (cp > 0.5 ? 0.26 : 0.3);
         float aa = px * 1.2 + 0.02;
         float G = 1.0 - smoothstep(-aa, aa, gd), RB = 1.0 - smoothstep(-aa, aa, dd);
-        vec3 sub = vec3(1.0, 0.07, 0.04) * img.r * RB * (1.0 - cp) * 2.6 + vec3(0.06, 0.25, 1.0) * img.b * RB * cp * 2.4 + vec3(0.12, 1.0, 0.2) * img.g * G * 2.2;
+        vec3 sub = vec3(1.0, 0.07, 0.04) * img.r * RB * (1.0 - cp) * 1.7 + vec3(0.06, 0.25, 1.0) * img.b * RB * cp * 1.6 + vec3(0.12, 1.0, 0.2) * img.g * G * 1.4;
         vec3 avg = img * vec3(0.62, 0.55, 0.6) * 0.85;
-        vec3 col = mix(sub, avg, smoothstep(0.3, 0.85, px)) + vec3(0.006, 0.007, 0.01);
+        vec3 col = mix(sub, avg * 0.75, smoothstep(0.18, 0.6, px)) + img * 0.035;   // soft glow between subpixels, earlier fade to the average: calmer pattern
         float fo = 1.0 - exp(-uFogD * uFogD * vD * vD); col = mix(col, uFogC, fo);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>

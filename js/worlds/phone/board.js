@@ -114,7 +114,7 @@ export function buildBoard(ctx, E) {
   for (let i = 0; i < 9000 && parts.length < 1750; i++) place(pickType(), BOARD.x0 + R() * BW, BOARD.z0 + R() * BD, R() < 0.5 ? 1 : 0);
 
   /* ---------- part geometry (unit length along x, bottom at y=0) ---------- */
-  const C_TIN = lin('#c9ccd0'), C_BLACK = lin('#141414'), C_ALU = lin('#e6e1d6'), C_CER = lin('#b89566'), C_IND = lin('#3c3c3f'), C_GOLD = lin('#f0c060'), C_TAN = lin('#c98f2c'), C_TANB = lin('#5a3410');
+  const C_TIN = lin('#c9ccd0'), C_BLACK = lin('#141414'), C_ALU = lin('#e6e1d6'), C_CER = lin('#b89566'), C_IND = lin('#3c3c3f'), C_GOLD = lin('#f0c060'), C_TAN = lin('#c98f2c'), C_TANB = lin('#5a3410'), C_FIL = lin('#8e9298');
   const MR_TIN = [1, 0.2], MR_CER = [0, 0.42];
   const ao = (y, H, k = 0.4) => 0.45 + 0.55 * Math.min(1, Math.max(0, y / (H * k)));
   function partGeo(t, far) {
@@ -132,9 +132,9 @@ export function buildBoard(ctx, E) {
     const gb = new GB(), S = 6, prof = [];
     for (let k = 0; k <= S; k++) { const t = k / S; const x = t, y = Math.pow(1 - t, 2.2); const dx = 1, dy = -2.2 * Math.pow(1 - t, 1.2); const l = Math.hypot(dx, dy); prof.push([x, y, -dy / l, dx / l]); }
     const ZS = [-0.5, -0.38, -0.2, 0, 0.2, 0.38, 0.5], n = prof.length; const base = gb.vc;
-    for (const z of ZS) { const tp = 1 - Math.pow(Math.abs(z) * 2, 3) * 0.75; for (const p of prof) gb.v(p[0] * tp, p[1] * (0.35 + 0.65 * tp), z, p[2], p[3], z * 0.6, C_TIN, 0, 0, [1, 0.12]); }
+    for (const z of ZS) { const tp = 1 - Math.pow(Math.abs(z) * 2, 3) * 0.75; for (const p of prof) gb.v(p[0] * tp, p[1] * (0.35 + 0.65 * tp), z, p[2], p[3], z * 0.6, C_FIL, 0, 0, [1, 0.24]); }
     for (let zi = 0; zi < ZS.length - 1; zi++) for (let k = 0; k < n - 1; k++) { const a = base + zi * n + k; gb.quad(a, a + n, a + n + 1, a + 1); }
-    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]); for (const p of prof) gb.v(p[0] * 0.25, p[1] * 0.5125, z, 0, 0, s, C_TIN, 0, 0, [1, 0.15]);
+    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_FIL, 0, 0, [1, 0.26]); for (const p of prof) gb.v(p[0] * 0.25, p[1] * 0.5125, z, 0, 0, s, C_FIL, 0, 0, [1, 0.26]);
       for (let k = 0; k < n - 1; k++) { if (s > 0) gb.i.push(b, b + 1 + k + 1, b + 1 + k); else gb.i.push(b, b + 1 + k, b + 1 + k + 1); } }
     return gb.build();
   }
@@ -406,9 +406,9 @@ export function buildBoard(ctx, E) {
     const holes = [PKG.hole, PMIC.hole];
     const xs = [BOARD.x0, BOARD.x1, ...holes.flatMap(h => [h[0], h[1]])].sort((a, b) => a - b), zs = [BOARD.z0, BOARD.z1, ...holes.flatMap(h => [h[2], h[3]])].sort((a, b) => a - b);
     for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2; if (holes.some(h => cx > h[0] && cx < h[1] && cz > h[2] && cz < h[3])) continue; if (xs[i + 1] - xs[i] < 0.01 || zs[j + 1] - zs[j] < 0.01) continue; rect(xs[i], zs[j], xs[i + 1], zs[j + 1]); }
-    const peel = ctex(peelNormalCanvas(256), { srgb: false }); peel.repeat.set(0.3, 0.3); peel.anisotropy = 4;
+    const peel = ctex(peelNormalCanvas(256), { srgb: false }); peel.repeat.set(0.55, 0.55); peel.anisotropy = 4;
     const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: wcol, roughness: 0.75, roughnessMap: weave, bumpMap: weave, bumpScale: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.12,
-      clearcoatNormalMap: peel, clearcoatNormalScale: new T.Vector2(0.14, 0.14), metalness: 0, envMapIntensity: 0.5 });
+      clearcoatNormalMap: peel, clearcoatNormalScale: new T.Vector2(0.035, 0.035), metalness: 0, envMapIntensity: 0.5 });
     mat.onBeforeCompile = sh => { boardPatch(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   diffuseColor.rgb *= mix(vec3(0.020, 0.090, 0.040), vec3(0.060, 0.125, 0.036), bt_.b) * (0.8 + 0.4 * bt_.a);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.15, 0.03) * (0.6 + 0.4 * bt_.a), bd_.r * 0.55);

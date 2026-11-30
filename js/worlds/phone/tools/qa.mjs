@@ -3,7 +3,7 @@
 // usage: node js/worlds/phone/tools/qa.mjs <outDir> [width height] [extraQuery] [rootDir]
 //   env PHONE_SHOTS="stops,u:0.12,u:0.3"   (default: every stop + set transitions)
 import { spawn } from 'node:child_process';
-import { openSync, closeSync, writeSync, unlinkSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { openSync, closeSync, writeSync, unlinkSync, existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,7 +24,7 @@ async function getLock() {
 }
 await getLock();
 let server = null, b = null, p_ = null; const log = [];
-const done = () => { try { b && b.close(); } catch (e) {} try { server && server.kill(); } catch (e) {} try { if (existsSync(LOCK)) unlinkSync(LOCK); } catch (e) {} };
+const done = () => { try { b && b.close(); } catch (e) {} try { server && server.kill(); } catch (e) {} try { if (existsSync(LOCK) && readFileSync(LOCK, 'utf8').trim() === 'phone') unlinkSync(LOCK); } catch (e) {} };   // only ever remove our own lock
 process.on('exit', done); process.on('SIGINT', () => { done(); process.exit(1); });
 try {
   server = spawn('python', ['-m', 'http.server', String(PORT), '--directory', ROOT], { stdio: 'ignore' });
@@ -38,14 +38,15 @@ try {
   await p.eval(`(function(){ __liv.hideUI(); const o = document.getElementById('overlay'); if (o) o.hidden = true; __liv.set('speed', 0); return 1; })()`);
   const want = (process.env.PHONE_SHOTS || 'stops,u:0.02,u:0.075,u:0.135,u:0.36,u:0.475,u:0.6,u:0.7,u:0.94').split(',');
   const nStops = await p.eval('__liv.stops.length');
-  const jobs = []; for (const w of want) { if (w === 'stops') for (let i = 0; i < nStops; i++) jobs.push({ stop: i }); else if (w.startsWith('u:')) jobs.push({ u: +w.slice(2) }); }
+  const jobs = []; for (const w of want) { if (w === 'stops') for (let i = 0; i < nStops; i++) jobs.push({ stop: i }); else if (w.startsWith('u:')) { const [, u, y, pt] = w.split(':'); jobs.push({ u: +u, look: y !== undefined ? [+y, +(pt || 0)] : null }); } }
+  const step = (pr, ms = 120000) => Promise.race([pr, wait(ms).then(() => { throw new Error('step timed out (Chrome stuck?)'); })]);
   for (const j of jobs) {
     if (j.stop !== undefined) await p.eval(`(function(){ __liv.jump(${j.stop}); __liv.hideUI(); return 1; })()`);
     else await p.eval(`(function(){ __liv.at(${j.u}); __liv.hideUI(); return 1; })()`);
     await wait(+(process.env.PHONE_WAIT || 6000));
-    const look = process.env.PHONE_LOOK; if (look) { const [y, pt] = look.split(':').map(Number); await p.eval(`__liv.look(${y}, ${pt})`); await wait(2500); }
-    const name = j.stop !== undefined ? `stop${j.stop}` : `u${String(j.u).replace('.', '_')}`;
-    await p.shot(join(OUT, name + '.png'));
+    if (j.look) { await p.eval(`__liv.look(${j.look[0]}, ${j.look[1]})`); await wait(2500); }
+    const name = j.stop !== undefined ? `stop${j.stop}` : `u${String(j.u).replace('.', '_')}` + (j.look ? '_look' : '');
+    await step(p.shot(join(OUT, name + '.png')));
     log.push(name + ' ' + JSON.stringify(await p.eval('__liv.info()')) + ' fps ' + Math.round(await p.eval('__liv.fps')));
   }
   if (process.env.PHONE_EVAL) log.push('eval ' + JSON.stringify(await p.eval(process.env.PHONE_EVAL)));
