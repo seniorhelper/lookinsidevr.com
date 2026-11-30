@@ -12,19 +12,20 @@ const ROOT = resolve(process.argv[6] || join(HERE, '..', '..', '..', '..'));
 const { launch, wait } = await import('file:///' + join(resolve(HERE, '..', '..', '..', '..'), 'tools', 'cdp.mjs').replace(/\\/g, '/'));
 const OUT = process.argv[2] || 'shots'; mkdirSync(OUT, { recursive: true });
 const W = +(process.argv[3] || 800), H = +(process.argv[4] || 500), EXTRA = process.argv[5] || '';
-const LOCK = 'C:\\Users\\zachw\\Sites\\lookinsidevr-wt\\CHROME-LOCK', PORT = 8776, CDP = 9796;
+const LOCKS = ['C:/Users/zachw/Sites/lookinsidevr-wt/CHROME-LOCK', 'C:/Users/zachw/Sites/lookinsidevr-wt/CHROME-LOCK-2'];
+const ME = process.env.PHONE_LOCK_NAME || 'phone2', PORT = +(process.env.PHONE_PORT || 8781), CDP = +(process.env.PHONE_CDP || 9801); let LOCK = null;
 
 async function getLock() {
   const t0 = Date.now();
   for (;;) {
-    try { const fd = openSync(LOCK, 'wx'); writeSync(fd, 'phone'); closeSync(fd); return; } catch (e) {}
+    for (const L of LOCKS) { try { const fd = openSync(L, 'wx'); writeSync(fd, ME); closeSync(fd); LOCK = L; return; } catch (e) {} }
     if (Date.now() - t0 > 20 * 60 * 1000) throw new Error('Chrome lock busy for 20 min');
     await wait(60000);
   }
 }
 await getLock();
 let server = null, b = null, p_ = null; const log = [];
-const done = () => { try { b && b.close(); } catch (e) {} try { server && server.kill(); } catch (e) {} try { if (existsSync(LOCK) && readFileSync(LOCK, 'utf8').trim() === 'phone') unlinkSync(LOCK); } catch (e) {} };   // only ever remove our own lock
+const done = () => { try { b && b.close(); } catch (e) {} try { server && server.kill(); } catch (e) {} try { if (LOCK && existsSync(LOCK) && readFileSync(LOCK, 'utf8').trim() === ME) unlinkSync(LOCK); } catch (e) {} };   // only ever remove our own lock
 process.on('exit', done); process.on('SIGINT', () => { done(); process.exit(1); });
 try {
   server = spawn('python', ['-m', 'http.server', String(PORT), '--directory', ROOT], { stdio: 'ignore' });

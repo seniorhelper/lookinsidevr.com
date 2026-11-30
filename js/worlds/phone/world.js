@@ -107,22 +107,22 @@ export default {
 
     /* ---------- moods: fog, light and sky per set, blended along the route ---------- */
     const MOODS = {
-      board:   { fog: '#2a1e17', fd: 0.0135, sun: '#ffb06a', si: 3.6, sd: [-1, 0.2, 0.45], hs: '#7f97c2', hg: '#1f150c', hi: 0.5, ex: 0.95, top: '#0b1222', hor: '#6e3c22', bot: '#1a130d', glow: 1, dust: '#ffd2a0', da: 1, ga: 1, env: 0 },
-      under:   { fog: '#1c130d', fd: 0.026, sun: '#ffb46e', si: 1.2, sd: [-1, 0.2, 0.45], hs: '#4a5670', hg: '#120c08', hi: 0.25, ex: 1.2, top: '#120d0a', hor: '#2c1c12', bot: '#0c0806', glow: 0.15, dust: '#ffc890', da: 0.5, ga: 0.6, env: 0 },
-      die:     { fog: '#0a1030', fd: 0.014, sun: '#e2ecff', si: 3.6, sd: [0.45, 0.6, 0.35], hs: '#9a8cff', hg: '#101a30', hi: 1.1, ex: 1.25, top: '#04071a', hor: '#0b1338', bot: '#0b1338', glow: 0, dust: '#a8c8ff', da: 0.7, ga: 1, env: 1 },
-      antenna: { fog: '#30241e', fd: 0.012, sun: '#ffbd80', si: 3.4, sd: [-1, 0.2, 0.45], hs: '#8aa0c8', hg: '#1f150c', hi: 0.55, ex: 0.95, top: '#161c2c', hor: '#7e4a30', bot: '#1f160f', glow: 1, dust: '#ffd2a0', da: 1, ga: 1, env: 0 },
+      board:   { fog: '#17130f', fd: 0.0135, sun: '#ffdcb4', si: 3.8, sd: [-1, 0.2, 0.45], hs: '#6c6a66', hg: '#1a140e', hi: 0.45, ex: 0.95, top: '#050506', hor: '#17130f', bot: '#100c09', glow: 1, dust: '#ffe2c0', da: 1, ga: 1, env: 0 },
+      under:   { fog: '#16110d', fd: 0.026, sun: '#ffd8b0', si: 1.2, sd: [-1, 0.2, 0.45], hs: '#4a5670', hg: '#120c08', hi: 0.25, ex: 1.2, top: '#120d0a', hor: '#2c1c12', bot: '#0c0806', glow: 0.15, dust: '#ffc890', da: 0.5, ga: 0.6, env: 0 },
+      die:     { fog: '#101114', fd: 0.012, sun: '#fff4e6', si: 2.4, sd: [-0.75, 0.55, 0.3], hs: '#c4c8d0', hg: '#202226', hi: 0.7, ex: 1.15, top: '#060708', hor: '#101114', bot: '#101114', glow: 0, dust: '#e8e4dc', da: 0.35, ga: 1, env: 2 },
+      antenna: { fog: '#1c1712', fd: 0.012, sun: '#ffdcb4', si: 3.6, sd: [-1, 0.2, 0.45], hs: '#727070', hg: '#1a140e', hi: 0.5, ex: 0.95, top: '#060607', hor: '#1c1712', bot: '#120e0b', glow: 1, dust: '#ffd2a0', da: 1, ga: 1, env: 0 },
       screen:  { fog: '#05060d', fd: 0.0105, sun: '#aab8ff', si: 0.5, sd: [0.2, 0.9, 0.1], hs: '#6070a0', hg: '#05060d', hi: 0.25, ex: 1.0, top: '#020308', hor: '#05060d', bot: '#05060d', glow: 0, dust: '#b8c4ff', da: 0.35, ga: 0.4, env: 1 },
-      battery: { fog: '#05161b', fd: 0.016, sun: '#ffe2c0', si: 2.6, sd: [0.5, 0.35, 0.8], hs: '#7fb8c8', hg: '#3a8a96', hi: 0.9, ex: 1.15, top: '#020608', hor: '#040c10', bot: '#040c10', glow: 0, dust: '#8ff5e8', da: 0.55, ga: 0.6, env: 1 },
-      slot:    { fog: '#04141a', fd: 0.014, sun: '#a8f0ff', si: 2.4, sd: [0.12, -0.42, 0.9], hs: '#5aa8b8', hg: '#2a6a78', hi: 0.8, ex: 1.15, top: '#020608', hor: '#04141a', bot: '#04141a', glow: 0, dust: '#8ff5e8', da: 0.5, ga: 0.5, env: 1 },
+      battery: { fog: '#0c0d0e', fd: 0.016, sun: '#ffe2c0', si: 2.6, sd: [0.5, 0.35, 0.8], hs: '#a8acb0', hg: '#3a3c40', hi: 0.8, ex: 1.15, top: '#040405', hor: '#0c0d0e', bot: '#0c0d0e', glow: 0, dust: '#e0e4e8', da: 0.4, ga: 0.6, env: 1 },
+      slot:    { fog: '#0a0b0c', fd: 0.014, sun: '#ffe6cc', si: 2.2, sd: [0.12, -0.42, 0.9], hs: '#9a9ea4', hg: '#4a4c50', hi: 0.6, ex: 1.15, top: '#030304', hor: '#0a0b0c', bot: '#0a0b0c', glow: 0, dust: '#d8dce0', da: 0.3, ga: 0.5, env: 1 },
     };
     const FIELDS = ['fog3', 'fd', 'sun3', 'si', 'sd3', 'hs3', 'hg3', 'hi', 'ex', 'top3', 'hor3', 'bot3', 'glow', 'dust3', 'da', 'ga', 'env'];
     const vec = m => { const o = []; for (const f of FIELDS) { const k = f.replace('3', ''); const v = f === 'fd' ? m.fd / WS : m[k]; if (f.endsWith('3')) { if (typeof v === 'string') o.push(...lin(v)); else { const l = Math.hypot(...v); o.push(v[0] / l, v[1] / l, v[2] / l); } } else o.push(v); } return o; };
     const MV = {}; for (const k in MOODS) MV[k] = vec(MOODS[k]); const NF = MV.board.length;
-    const NB = 1024, LUT = new Float32Array(NB * NF); const W = WAYPOINTS, wu = route.wu;
+    const NB = 1024, LUT = new Float32Array(NB * NF), ENVI = new Uint8Array(NB); const W = WAYPOINTS, wu = route.wu;
     const order = W.map((w, i) => i).sort((a, b) => wu[a] - wu[b]);
     for (let b = 0; b < NB; b++) { const u = b / NB; let j = order.length - 1; for (let k = 0; k < order.length; k++) if (wu[order[k]] > u) { j = k - 1; break; }
       const ia = order[(j + order.length) % order.length], ib = order[(j + 1) % order.length]; let ua = wu[ia], ub = wu[ib]; let uu = u; if (ub < ua) { ub += 1; if (uu < ua) uu += 1; }
-      let f = (uu - ua) / Math.max(1e-6, ub - ua); f = f * f * (3 - 2 * f); const A = MV[W[ia].m], Bm = MV[W[ib].m];
+      let f = (uu - ua) / Math.max(1e-6, ub - ua); f = f * f * (3 - 2 * f); const A = MV[W[ia].m], Bm = MV[W[ib].m]; ENVI[b] = MOODS[f < 0.5 ? W[ia].m : W[ib].m].env;
       for (let k = 0; k < NF; k++) LUT[b * NF + k] = A[k] + (Bm[k] - A[k]) * f; }
     const sunBoard = new T.Vector3(...MOODS.board.sd).normalize();
 
@@ -137,11 +137,17 @@ export default {
       return s;
     }
     const sp = sunBoard.clone().multiplyScalar(40);
-    const warmEnv = pmrem.fromScene(envScene('#4a5c80', '#8a6450', '#1a140f', [
-      { pos: [sp.x, sp.y + 2, sp.z], w: 34, h: 10, c: '#ffc080', i: 14 }, { pos: [0, 45, 0], w: 50, h: 50, c: '#9fb6ff', i: 1.4 }, { pos: [30, 14, -30], w: 8, h: 40, c: '#ffffff', i: 3 }, { pos: [-20, 8, -42], w: 30, h: 4, c: '#ffe2c0', i: 4 }, { pos: [-sp.x * 0.9, 16, -sp.z * 0.9], w: 44, h: 7, c: '#9cc0ff', i: 7 }]), 0.02).texture;
-    const coolEnv = pmrem.fromScene(envScene('#2a2660', '#5a6ad0', '#0a0c18', [
-      { pos: [-10, 30, -30], w: 60, h: 3, c: '#ffffff', i: 8 }, { pos: [20, 28, 30], w: 60, h: 3, c: '#bfe0ff', i: 8 },
-      { pos: [14, 40, 10], w: 30, h: 30, c: '#cfe0ff', i: 6 }, { pos: [-40, 12, 0], w: 6, h: 40, c: '#ff7ad9', i: 5 }, { pos: [40, 10, -20], w: 6, h: 40, c: '#5ffff0', i: 5 }, { pos: [0, 6, 45], w: 40, h: 5, c: '#ffd080', i: 4 }]), 0.02).texture;
+    const warmEnv = pmrem.fromScene(envScene('#141312', '#3a2f26', '#0e0b09', [
+      { pos: [sp.x, sp.y + 2, sp.z], w: 40, h: 9, c: '#ffe0bc', i: 14 }, { pos: [0, 45, 0], w: 50, h: 50, c: '#9a9894', i: 0.5 }, { pos: [30, 14, -30], w: 8, h: 30, c: '#f4f0ea', i: 1.6 }, { pos: [-20, 8, -42], w: 30, h: 4, c: '#ffe2c0', i: 2.5 }, { pos: [-sp.x * 0.9, 16, -sp.z * 0.9], w: 44, h: 6, c: '#cfd2d6', i: 1.8 }]), 0.02).texture;
+    const coolEnv = pmrem.fromScene(envScene('#1a1b1d', '#4a4d52', '#0c0c0d', [
+      { pos: [-10, 30, -30], w: 60, h: 3, c: '#ffffff', i: 6 }, { pos: [20, 28, 30], w: 60, h: 3, c: '#eef2f6', i: 6 },
+      { pos: [14, 40, 10], w: 30, h: 30, c: '#e6e9ee', i: 4 }, { pos: [-40, 12, 0], w: 6, h: 40, c: '#f2efe8', i: 3 }, { pos: [40, 10, -20], w: 6, h: 40, c: '#e8ecf0', i: 3 }, { pos: [0, 6, 45], w: 40, h: 5, c: '#ffe8cc', i: 3 }]), 0.02).texture;
+    // the die: a bright microscope key light low on one side (its mirror image is the glare across the silicon), soft ring light above
+    const kd = new T.Vector3(...MOODS.die.sd).normalize().multiplyScalar(40);
+    const dieEnv = pmrem.fromScene(envScene('#16171a', '#2c2e33', '#0d0e10', [
+      { pos: [kd.x, kd.y, kd.z], w: 22, h: 14, c: '#fff6ea', i: 6 }, { pos: [0, 46, 0], w: 40, h: 40, c: '#dfe3ea', i: 2.2 },
+      { pos: [-kd.x, 12, -kd.z], w: 40, h: 8, c: '#cdd3dc', i: 1.6 }, { pos: [kd.z * 1.2, 10, -kd.x * 1.2], w: 10, h: 26, c: '#f0ece4', i: 2.2 }]), 0.02).texture;
+    const ENVS = [warmEnv, coolEnv, dieEnv];
     scene.environment = warmEnv; let envNow = 0; prog(0.15); const tEnv = performance.now() - t0;
 
     const sun = new T.DirectionalLight(0xffb46e, 3.4); sun.position.copy(sunBoard).multiplyScalar(100); scene.add(sun);
@@ -208,7 +214,7 @@ export default {
       set3(hemi.color, 11); set3(hemi.groundColor, 14); hemi.intensity = cur[17]; renderer.toneMappingExposure = cur[18];
       set3(U.sky.uTop.value, 19); set3(U.sky.uHor.value, 22); set3(U.sky.uBot.value, 25); U.sky.uGlow.value = cur[28]; U.sky.uSun.value.copy(E.sunDirU.value); set3(U.sky.uSunC.value, 4); U.sky.uSunC.value.multiplyScalar(0.25);
       set3(U.dust.uCol.value, 29); U.dust.uAmt.value = cur[32] * 0.5; set3(U.gl.uCol.value, 4); U.gl.uAmt.value = cur[33];
-      const want = cur[34] > 0.5 ? 1 : 0; if (want !== envNow) { envNow = want; scene.environment = want ? coolEnv : warmEnv; }
+      const want = ENVI[i]; if (want !== envNow) { envNow = want; scene.environment = ENVS[want]; }
     }
     /* ---------- find targets (v3 game layer): markers parented to the culled set meshes, so hidden sets are not pickable ---------- */
     const byName = n => meshes.find(m => m.name === n);

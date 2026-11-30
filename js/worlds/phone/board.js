@@ -114,8 +114,8 @@ export function buildBoard(ctx, E) {
   for (let i = 0; i < 9000 && parts.length < 1750; i++) place(pickType(), BOARD.x0 + R() * BW, BOARD.z0 + R() * BD, R() < 0.5 ? 1 : 0);
 
   /* ---------- part geometry (unit length along x, bottom at y=0) ---------- */
-  const C_TIN = lin('#c9ccd0'), C_BLACK = lin('#141414'), C_ALU = lin('#e6e1d6'), C_CER = lin('#b89566'), C_IND = lin('#3c3c3f'), C_GOLD = lin('#f0c060'), C_TAN = lin('#c98f2c'), C_TANB = lin('#5a3410'), C_FIL = lin('#8e9298');
-  const MR_TIN = [1, 0.2], MR_CER = [0, 0.42];
+  const C_TIN = lin('#b4b7ba'), C_BLACK = lin('#141414'), C_ALU = lin('#e6e1d6'), C_CER = lin('#b89566'), C_IND = lin('#3c3c3f'), C_GOLD = lin('#f0c060'), C_TAN = lin('#c98f2c'), C_TANB = lin('#5a3410'), C_FIL = lin('#7c7f83');
+  const MR_TIN = [1, 0.34], MR_CER = [0, 0.42];
   const ao = (y, H, k = 0.4) => 0.45 + 0.55 * Math.min(1, Math.max(0, y / (H * k)));
   function partGeo(t, far) {
     const gb = new GB(), w = t.w, h = t.h, cap = t.t === 1 ? 0.18 : t.t === 3 ? 0.08 : 0.13;
@@ -132,9 +132,9 @@ export function buildBoard(ctx, E) {
     const gb = new GB(), S = 6, prof = [];
     for (let k = 0; k <= S; k++) { const t = k / S; const x = t, y = Math.pow(1 - t, 2.2); const dx = 1, dy = -2.2 * Math.pow(1 - t, 1.2); const l = Math.hypot(dx, dy); prof.push([x, y, -dy / l, dx / l]); }
     const ZS = [-0.5, -0.38, -0.2, 0, 0.2, 0.38, 0.5], n = prof.length; const base = gb.vc;
-    for (const z of ZS) { const tp = 1 - Math.pow(Math.abs(z) * 2, 3) * 0.75; for (const p of prof) gb.v(p[0] * tp, p[1] * (0.35 + 0.65 * tp), z, p[2], p[3], z * 0.6, C_FIL, 0, 0, [1, 0.24]); }
+    for (const z of ZS) { const tp = 1 - Math.pow(Math.abs(z) * 2, 4) * 0.6; for (const p of prof) gb.v(p[0] * tp, p[1] * (0.6 + 0.4 * tp), z, p[2], p[3], z * 0.25, C_FIL, 0, 0, [1, 0.42]); }
     for (let zi = 0; zi < ZS.length - 1; zi++) for (let k = 0; k < n - 1; k++) { const a = base + zi * n + k; gb.quad(a, a + n, a + n + 1, a + 1); }
-    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_FIL, 0, 0, [1, 0.26]); for (const p of prof) gb.v(p[0] * 0.25, p[1] * 0.5125, z, 0, 0, s, C_FIL, 0, 0, [1, 0.26]);
+    for (const [z, s] of [[-0.5, -1], [0.5, 1]]) { const b = gb.vc; gb.v(0, 0, z, 0, 0, s, C_FIL, 0, 0, [1, 0.42]); for (const p of prof) gb.v(p[0] * 0.4, p[1] * 0.64, z, 0, 0, s, C_FIL, 0, 0, [1, 0.42]);
       for (let k = 0; k < n - 1; k++) { if (s > 0) gb.i.push(b, b + 1 + k + 1, b + 1 + k); else gb.i.push(b, b + 1 + k, b + 1 + k + 1); } }
     return gb.build();
   }
@@ -158,7 +158,7 @@ export function buildBoard(ctx, E) {
   { const near = parts.filter(p => p.near); const g = filletGeo(); const n = near.length * 2; const [tint, lit] = instTint(n, () => [1, 1, 1, 1]);
     g.setAttribute('aTint', new T.InstancedBufferAttribute(tint, 3)); g.setAttribute('aLit', new T.InstancedBufferAttribute(lit, 1));
     const im = new T.InstancedMesh(g, partMat, n); let k = 0;
-    for (const p of near) { const Lh = p.ty.L / 2, W = p.ty.L * p.ty.w, H = p.ty.L * p.ty.h, hc = Math.min(1.3, H * (p.ty.t >= 2 ? 0.28 : 0.42)), ext = Math.max(0.12, Math.min(0.85, hc * 0.85));
+    for (const p of near) { const Lh = p.ty.L / 2, W = p.ty.L * p.ty.w, H = p.ty.L * p.ty.h, hc = Math.min(0.9, H * (p.ty.t >= 2 ? 0.22 : 0.3)), ext = Math.max(0.1, Math.min(0.6, hc * 0.7));
       for (const sgn of [1, -1]) { const ang = (p.rot ? Math.PI / 2 : 0) + (sgn < 0 ? Math.PI : 0); q.setFromAxisAngle(UP, -ang + (p.rot ? Math.PI : 0));
         const dx = p.rot ? 0 : sgn * Lh, dz = p.rot ? -sgn * Lh : 0;
         // local +x of the fillet must point away from the part
@@ -320,8 +320,8 @@ export function buildBoard(ctx, E) {
   // crystal: ceramic base, seam-welded metal lid
   { const c = XT; rbox(misc, { c: [c.x, 0.4, c.z], s: [c.sx, 0.8, c.sz], r: 0.1, col: C_CRY, mr: [0, 0.6] }); rbox(misc, { c: [c.x, 1.6, c.z], s: [c.sx - 0.5, 1.6, c.sz - 0.5], r: 0.3, col: C_TIN, mr: [1, 0.3] }); }
   // balls
-  { const gb = new GB(); const sg = new T.SphereGeometry(1, 10, 7); addGeo(gb, sg, null, C_TIN, [1, 0.16]); const g = gb.build();
-    const [tint, lit] = instTint(balls.length, i => [1, 1, 1, balls[i][4]]); g.setAttribute('aTint', new T.InstancedBufferAttribute(tint, 3)); g.setAttribute('aLit', new T.InstancedBufferAttribute(lit, 1));
+  { const gb = new GB(); const sg = new T.SphereGeometry(1, 10, 7); addGeo(gb, sg, null, C_TIN, [1, 0.3]); const g = gb.build();
+    const [tint, lit] = instTint(balls.length, i => [1, 1, 1, 0.5 + 0.5 * balls[i][4]]); g.setAttribute('aTint', new T.InstancedBufferAttribute(tint, 3)); g.setAttribute('aLit', new T.InstancedBufferAttribute(lit, 1));
     const im = new T.InstancedMesh(g, partMat, balls.length);
     balls.forEach((b, i) => { sc.set(b[3], b[2] * 0.52, b[3]); ps.set(b[0], b[2] / 2, b[1]); q.identity(); m4.compose(ps, q, sc); im.setMatrixAt(i, m4); if (b[4] > 0.6 && R() < 0.4) out.glints.push([b[0], b[2] * 0.8, b[1], 0, 1, 0]); });
     add(im, 'balls'); out.balls = balls; }
@@ -406,9 +406,9 @@ export function buildBoard(ctx, E) {
     const holes = [PKG.hole, PMIC.hole];
     const xs = [BOARD.x0, BOARD.x1, ...holes.flatMap(h => [h[0], h[1]])].sort((a, b) => a - b), zs = [BOARD.z0, BOARD.z1, ...holes.flatMap(h => [h[2], h[3]])].sort((a, b) => a - b);
     for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) { const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2; if (holes.some(h => cx > h[0] && cx < h[1] && cz > h[2] && cz < h[3])) continue; if (xs[i + 1] - xs[i] < 0.01 || zs[j + 1] - zs[j] < 0.01) continue; rect(xs[i], zs[j], xs[i + 1], zs[j + 1]); }
-    const peel = ctex(peelNormalCanvas(256), { srgb: false }); peel.repeat.set(0.55, 0.55); peel.anisotropy = 4;
-    const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: wcol, roughness: 0.75, roughnessMap: weave, bumpMap: weave, bumpScale: 0.05, clearcoat: 0.7, clearcoatRoughness: 0.12,
-      clearcoatNormalMap: peel, clearcoatNormalScale: new T.Vector2(0.035, 0.035), metalness: 0, envMapIntensity: 0.5 });
+    const peel = ctex(peelNormalCanvas(256), { srgb: false }); peel.repeat.set(2.2, 2.2); peel.anisotropy = 4;
+    const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: wcol, roughness: 0.75, roughnessMap: weave, bumpMap: weave, bumpScale: 0.008, clearcoat: 0.6, clearcoatRoughness: 0.2,
+      clearcoatNormalMap: peel, clearcoatNormalScale: new T.Vector2(0.01, 0.01), metalness: 0, envMapIntensity: 0.5 });
     mat.onBeforeCompile = sh => { boardPatch(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   diffuseColor.rgb *= mix(vec3(0.020, 0.090, 0.040), vec3(0.060, 0.125, 0.036), bt_.b) * (0.8 + 0.4 * bt_.a);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.15, 0.03) * (0.6 + 0.4 * bt_.a), bd_.r * 0.55);
