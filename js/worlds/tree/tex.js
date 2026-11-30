@@ -54,12 +54,13 @@ function dataTex(data, w, h, srgb, repeat = true) {
   t.needsUpdate = true; return t;
 }
 // fill(u, v, out[r,g,b,height]) for every pixel -> { map, normal }
-function paint(w, h, fill, nStrength = 2, repeat = true) { const _t = performance.now(); try { return paint0(w, h, fill, nStrength, repeat); } finally { if (globalThis.__texlog) console.log(w, h, Math.round(performance.now() - _t)); } }
-function paint0(w, h, fill, nStrength = 2, repeat = true) {
-  const col = new Uint8Array(w * h * 4), hgt = new Float32Array(w * h), o = [0, 0, 0, 0];
+// o[4] (optional) = emissive mask; pass emis = true to also get an { emis } texture
+function paint(w, h, fill, nStrength = 2, repeat = true, emis = false) {
+  const col = new Uint8Array(w * h * 4), hgt = new Float32Array(w * h), o = [0, 0, 0, 0, 0], em = emis ? new Uint8Array(w * h * 4) : null;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    fill(x / w, y / h, o); const i = y * w + x;
+    o[4] = 0; fill(x / w, y / h, o); const i = y * w + x;
     col[i * 4] = clamp(o[0]) * 255; col[i * 4 + 1] = clamp(o[1]) * 255; col[i * 4 + 2] = clamp(o[2]) * 255; col[i * 4 + 3] = 255; hgt[i] = o[3];
+    if (em) { const e = clamp(o[4]) * 255; em[i * 4] = e; em[i * 4 + 1] = e * 0.82; em[i * 4 + 2] = e * 0.55; em[i * 4 + 3] = 255; }
   }
   const nrm = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -69,7 +70,9 @@ function paint0(w, h, fill, nStrength = 2, repeat = true) {
     const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
     nrm[i] = (-dx / l * 0.5 + 0.5) * 255; nrm[i + 1] = (-dy / l * 0.5 + 0.5) * 255; nrm[i + 2] = (1 / l * 0.5 + 0.5) * 255; nrm[i + 3] = 255;
   }
-  return { map: dataTex(col, w, h, true, repeat), normal: dataTex(nrm, w, h, false, repeat) };
+  const out = { map: dataTex(col, w, h, true, repeat), normal: dataTex(nrm, w, h, false, repeat) };
+  if (em) out.emis = dataTex(em, w, h, true, repeat);
+  return out;
 }
 
 export function makeTextures() {
@@ -86,12 +89,13 @@ export function makeTextures() {
   }, 3);
   // pebble / sand grain mineral
   T.pebble = paint(512, 512, (u, v, o) => {
-    const n = fbm(u, v, 4, 4, 5, 21), m = fbm(u, v, 32, 32, 2, 23), sp = hash(Math.floor(u * 512), Math.floor(v * 512), 9);
-    let k = 0.55 + 0.6 * n; let r = 0.55 * k, g = 0.5 * k, b = 0.44 * k;
-    if (m > 0.8) { r *= 0.7; g *= 0.68; b *= 0.66; }                 // dark mica flecks
-    if (sp > 0.992) { r = g = b = 0.95; }                           // glints
-    o[0] = r; o[1] = g; o[2] = b; o[3] = n * 0.8 + m * 0.4;
-  }, 2.5);
+    const n = fbm(u, v, 4, 4, 3, 21), gr = voronoi(u, v, 48, 48, 23, 0.9), sp = hash(Math.floor(u * 512), Math.floor(v * 512), 9);
+    const k = (0.82 + 0.22 * n) * (0.9 + 0.2 * gr.id) * (0.92 + 0.08 * sstep(0.0, 0.2, gr.f2 - gr.f1));
+    let r = 0.62 * k, g = 0.6 * k, b = 0.56 * k;
+    if (gr.id > 0.9) { r *= 0.55; g *= 0.53; b *= 0.52; }            // dark mineral specks
+    if (sp > 0.996) { r = g = b = 0.9; }                           // tiny glints, kept rare
+    o[0] = r; o[1] = g; o[2] = b; o[3] = n * 0.5 + gr.id * 0.15 + sstep(0.0, 0.2, gr.f2 - gr.f1) * 0.1;
+  }, 1.8);
   // root skin: long epidermal cells running along the root (v = along)
   T.root = paint(512, 512, (u, v, o) => {
     const c = voronoi(u, v, 10, 40, 41, 0.7); const e = sstep(0.0, 0.12, c.f2 - c.f1);
@@ -108,8 +112,8 @@ export function makeTextures() {
     const fine = fbm(u, v, 48, 96, 3, 65), flake = fbm(u, v, 16, 32, 3, 67);
     let hgt = ridge * (1 - crack * 0.55) * (0.75 + 0.25 * flake) + fine * 0.12;
     let r = mix(0.12, 0.42, hgt), g = mix(0.09, 0.35, hgt), b = mix(0.07, 0.29, hgt);
-    const lich = sstep(0.58, 0.66, fbm(u, v, 12, 24, 3, 69)) * sstep(0.55, 0.8, hgt);
-    r = mix(r, 0.66 + fine * 0.15, lich); g = mix(g, 0.72 + fine * 0.12, lich); b = mix(b, 0.6, lich);
+    const lich = sstep(0.63, 0.7, fbm(u, v, 12, 24, 3, 69)) * sstep(0.55, 0.8, hgt);
+    r = mix(r, 0.46 + fine * 0.12, lich); g = mix(g, 0.52 + fine * 0.1, lich); b = mix(b, 0.42, lich);
     const moss = sstep(0.5, 0.6, fbm(u, v, 8, 16, 3, 71)) * (1 - sstep(0.25, 0.5, hgt));
     r = mix(r, 0.22 + fine * 0.1, moss); g = mix(g, 0.38 + fine * 0.15, moss); b = mix(b, 0.08, moss);
     o[0] = r; o[1] = g; o[2] = b; o[3] = hgt + lich * 0.05 + moss * 0.1;
@@ -135,13 +139,14 @@ export function makeTextures() {
     const dots = sstep(0.68, 0.74, d);
     o[0] = 0.85 + n * 0.15 - dots * 0.1; o[1] = 0.9 + n * 0.1; o[2] = 0.8 + n * 0.1 - dots * 0.15; o[3] = n * 0.6 + dots * 0.4;
   }, 2);
-  // chlorenchyma surface: pale translucent green wall with chloroplast lozenges pressed against it
+  // chlorenchyma surface: thin pale wall with chloroplasts packed tight against it (lens-shaped, each with a soft highlight)
   T.chloro = paint(512, 512, (u, v, o) => {
-    const c = voronoi(u, v, 22, 22, 131, 0.95); const d = Math.hypot(c.cx * 1.0, c.cy * 1.7);
-    const plast = 1 - sstep(0.36, 0.5, d); const n = fbm(u, v, 6, 6, 3, 133);
-    let r = 0.78 + n * 0.08, g = 0.86 + n * 0.06, b = 0.55 + n * 0.08;
-    r = mix(r, 0.42 + c.id * 0.12, plast); g = mix(g, 0.7 + c.id * 0.1, plast); b = mix(b, 0.22 + c.id * 0.06, plast);
-    o[0] = r; o[1] = g; o[2] = b; o[3] = plast * (1 - d * 2) + n * 0.2;
+    const c = voronoi(u, v, 10, 10, 131, 0.8); const d = Math.hypot(c.cx * 1.0, c.cy * 1.5);
+    const plast = 1 - sstep(0.34, 0.46, d); const n = fbm(u, v, 6, 6, 3, 133);
+    const dome = plast * Math.sqrt(Math.max(0, 1 - (d / 0.46) ** 2)); const hl = sstep(0.55, 0.95, dome) * sstep(0, 0.2, -c.cy);
+    let r = 0.70 + n * 0.08, g = 0.84 + n * 0.06, b = 0.50 + n * 0.08;
+    r = mix(r, 0.16 + c.id * 0.1 + hl * 0.25, plast); g = mix(g, 0.50 + c.id * 0.14 + hl * 0.3, plast); b = mix(b, 0.10 + c.id * 0.05 + hl * 0.12, plast);
+    o[0] = r; o[1] = g; o[2] = b; o[3] = dome * 0.9 + n * 0.15;
   }, 4);
   // canopy leaf: u across blade, v base->tip; midrib, secondary veins, fine net
   T.leaf = paint(512, 1024, (u, v, o) => {
@@ -157,11 +162,46 @@ export function makeTextures() {
     const edge = sstep(0.85, 1.0, x); r = mix(r, 0.35, edge * 0.4); g = mix(g, 0.45, edge * 0.3);
     o[0] = r; o[1] = g; o[2] = b; o[3] = vein * 0.6 - net * 0.1 + n * 0.15;
   }, 3, false);
-  // moss: dense fuzzy leaflets
+  // vessel wall seen from inside: wet cellulose with crowded alternate bordered pits (domed borders, slanted slit
+  // apertures). Light coming through the thin pit membranes is the emissive mask. Microfibrils run as fine diagonal streaks.
+  T.pitwall = paint(512, 512, (u, v, o) => {
+    const NX = 5, NY = 8, row = Math.floor(v * NY), cx = u * NX + (row % 2) * 0.5;
+    const fx = cx - Math.floor(cx) - 0.5, fy = v * NY - row - 0.5;
+    const jit = hash(Math.floor(cx) % NX, row, 7) - 0.5;
+    const d = Math.hypot(fx / (0.43 + jit * 0.04), fy / (0.40 - jit * 0.03));
+    const ca = 0.82, sa = 0.57; const ax = fx * ca + fy * sa, ay = -fx * sa + fy * ca;
+    const ap = Math.hypot(ax / 0.25, ay / 0.06);
+    const fib = 0.5 + 0.5 * Math.sin((u * 64 + v * 40) * Math.PI * 2 + fbm(u, v, 8, 8, 2, 141) * 6);
+    const n = fbm(u, v, 8, 8, 3, 143), wet = fbm(u, v, 4, 4, 2, 145);
+    const field = sstep(0.6, 0.68, fbm(u, v, 4, 8, 3, 147));          // pit-free strips, like real walls
+    const dd = d + field * 2;
+    const border = dd < 1 ? Math.sqrt(1 - dd * dd) : 0, rim = sstep(0.82, 0.97, dd) * (1 - sstep(0.97, 1.1, dd));
+    const hole = (1 - sstep(0.7, 1.0, ap)) * (1 - field);
+    let k = 0.82 + 0.1 * fib + 0.12 * n - rim * 0.25;
+    let r = 0.80 * k, g = 0.66 * k, b = 0.42 * k;
+    const dk = 0.78 + 0.34 * wet; r *= dk; g *= dk * (0.96 + 0.06 * n); b *= dk * (0.9 + 0.15 * wet);
+    r = mix(r, 0.55, hole); g = mix(g, 0.36, hole); b = mix(b, 0.16, hole);
+    o[0] = r; o[1] = g; o[2] = b; o[3] = border * 0.55 - hole * 0.35 + fib * 0.04 + n * 0.08;
+    o[4] = hole * 0.9 + border * 0.18;
+  }, 3, true, true);
+  // growth-ring wall face (tangential section of wood): long axial fibres, wide earlywood vessels, spindle-shaped rays
+  T.tang = paint(512, 512, (u, v, o) => {
+    const c = voronoi(u, v, 22, 5, 151, 0.7); const wall = 1 - sstep(0.03, 0.09, c.f2 - c.f1);
+    const RX = 6, RY = 4, rrow = Math.floor(v * RY), rx = u * RX + (rrow % 2) * 0.5, rfx = rx - Math.floor(rx) - 0.5, rfy = v * RY - rrow - 0.5;
+    const spin = Math.abs(rfx) / 0.11 + (rfy / 0.36) ** 2; const ray = 1 - sstep(0.8, 1.0, spin);
+    const rc = voronoi(u, v, 36, 16, 153, 0.8); const rwall = 1 - sstep(0.04, 0.14, rc.f2 - rc.f1);
+    const n = fbm(u, v, 4, 8, 3, 155);
+    const lum = 0.42 + 0.2 * c.id, k = 0.85 + 0.25 * n;
+    let r = mix(lum * 0.95, 0.86, wall) * k, g = mix(lum * 0.62, 0.71, wall) * k, b = mix(lum * 0.32, 0.47, wall) * k;
+    const rl = mix(0.5, 0.82, rwall); r = mix(r, rl * 0.98 * k, ray); g = mix(g, rl * 0.7 * k, ray); b = mix(b, rl * 0.48 * k, ray);
+    o[0] = r; o[1] = g; o[2] = b; o[3] = mix(wall * 0.9 - (1 - wall) * 0.2, rwall * 0.7 + 0.2, ray) + n * 0.1;
+  }, 3.5);
+  // moss: a carpet of tiny leafy shoots seen from above - star-shaped tips, dark gaps between shoots
   T.moss = paint(256, 256, (u, v, o) => {
-    const c = voronoi(u, v, 40, 40, 121, 1.0); const tip = 1 - c.f1 * 1.4; const n = fbm(u, v, 6, 6, 3, 123);
-    o[0] = 0.18 + tip * 0.2 + n * 0.1; o[1] = 0.32 + tip * 0.35 + n * 0.1; o[2] = 0.05 + tip * 0.06; o[3] = tip;
-  }, 4);
+    const c = voronoi(u, v, 26, 26, 121, 1.0); const a = Math.atan2(c.cy, c.cx), st = 0.7 + 0.3 * Math.cos(a * 5 + c.id * 6.28);
+    const tip = Math.max(0, 1 - c.f1 / (0.62 * st)); const n = fbm(u, v, 6, 6, 3, 123);
+    o[0] = 0.06 + tip * 0.32 + n * 0.06; o[1] = 0.10 + tip * 0.48 + n * 0.08; o[2] = 0.02 + tip * 0.08; o[3] = tip;
+  }, 5);
   // butterfly wing (canvas 2D, small)
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
   g.fillStyle = '#e8731c'; g.beginPath(); g.moveTo(8, 128); g.bezierCurveTo(60, 0, 250, 0, 248, 70); g.bezierCurveTo(250, 150, 170, 140, 150, 160);

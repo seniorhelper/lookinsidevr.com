@@ -33,7 +33,7 @@ export function buildCanopy(W) {
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 uSun; uniform vec3 uFogC; uniform float uFogK; varying vec3 vD;
 void main(){ vec3 d = normalize(vD); float y = d.y;
-  vec3 zen = vec3(0.12, 0.36, 0.82), hor = vec3(0.74, 0.82, 0.88), gnd = vec3(0.42, 0.52, 0.36);
+  vec3 zen = vec3(0.10, 0.30, 0.74), hor = vec3(0.52, 0.66, 0.82), gnd = vec3(0.22, 0.30, 0.18);
   vec3 c = y > 0.0 ? mix(hor, zen, pow(y, 0.55)) : mix(hor, gnd, pow(-y, 0.4));
   float sd = max(0.0, dot(d, normalize(uSun)));
   c += vec3(1.0, 0.85, 0.6) * pow(sd, 6.0) * 0.6 + vec3(1.0, 0.95, 0.85) * pow(sd, 400.0) * 6.0;
@@ -94,14 +94,21 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
   }
   leaves.count = lk; g.add(leaves);
   // distant foliage: clusters of simple leaves (layers of canopy fading into the haze)
-  const NF = 2400; const far = new THREE.InstancedMesh(leafGeometry(2, 4), leafMat, NF); let fk = 0;
+  const farC = []; const NF = 4200; const far = new THREE.InstancedMesh(leafGeometry(2, 4), leafMat, NF); let fk = 0;
   for (let c = 0; c < 110 && fk < NF; c++) {
     const u = u0 + (u1 - u0 + 0.05) * rnd(); frameAt(u, f); const a = rnd() * 6.28, d = rr(28, 130);
     const cc = f.pos.clone().add(new THREE.Vector3(Math.cos(a) * d, rr(-35, 22), Math.sin(a) * d)); if (dist(cc, u0 - 0.05, 1) < 22) continue;
-    const R = rr(4, 8);
-    for (let k = 0; k < 34 && fk < NF; k++) { const v = new THREE.Vector3(rr(-1, 1), rr(-0.6, 1), rr(-1, 1)).normalize(); p.copy(cc).addScaledVector(v, R * Math.cbrt(rnd())); addLeaf(far, p, v.add(new THREE.Vector3(0, 0.4, 0)).normalize(), rr(2.5, 4.5), fk++); }
+    const R = rr(6, 11); farC.push(cc);
+    for (let k = 0; k < 60 && fk < NF; k++) { const v = new THREE.Vector3(rr(-1, 1), rr(-0.6, 1), rr(-1, 1)).normalize(); p.copy(cc).addScaledVector(v, R * Math.cbrt(rnd())); addLeaf(far, p, v.add(new THREE.Vector3(0, 0.4, 0)).normalize(), rr(2.5, 4.5), fk++); }
   }
   far.count = fk; g.add(far);
+  // every distant leaf cluster hangs on its own branch reaching back to a trunk (no floating clumps)
+  const farBr = [];
+  for (const cc of farC) { const back = trunkPos.clone().setY(cc.y - rr(6, 14)).sub(cc); const len = Math.min(45, back.length()); back.normalize();
+    const pts = [cc.clone()]; const d = back.clone(), c = cc.clone(); for (let k = 1; k <= 6; k++) { d.x += rr(-0.15, 0.15); d.y += rr(-0.08, 0.04); d.z += rr(-0.15, 0.15); d.normalize(); c.addScaledVector(d, len / 6); pts.push(c.clone()); }
+    if (pts.some(v => dist(v, u0 - 0.04, u1 + 0.04) < 5)) continue;
+    farBr.push(taperTube(pts, t => 0.12 + 0.4 * t, 5, { uRep: 1, vScale: 3, step: 2.5 })); }
+  if (farBr.length) g.add(new THREE.Mesh(merge(farBr), barkMat));
   // --- god rays through the canopy, pollen and dust in the sun
   for (let i = 0; i < 6; i++) {
     const u = u0 + 0.01 + (u1 - u0 - 0.02) * (i + 0.5) / 6; frameAt(u, f); const lat = new THREE.Vector3().crossVectors(f.T, Y).normalize();
@@ -118,6 +125,7 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
   const wL = new THREE.Mesh(wg, wingMat), wR = new THREE.Mesh(wg, wingMat); wR.scale.x = -1; wL.userData.dynamic = wR.userData.dynamic = true;
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.5, 3, 6), new THREE.MeshStandardMaterial({ color: 0x20160c, roughness: 0.6 })); body.rotation.x = Math.PI / 2;
   bf.add(wL, wR, body); g.add(bf);
+  W.targets.push([bf, { tag: 'life', label: 'Butterfly', fact: 'Butterflies sip sugary nectar from flowers through a long, straw-like mouthpart called a proboscis.', radius: 1.2 }]);
   frameAt(U.canopyMid - 8 / L, f); const bfC = f.pos.clone().add(new THREE.Vector3(0, 1.5, 0)).addScaledVector(new THREE.Vector3().crossVectors(f.T, Y).normalize(), 5.5);
   const bfP = new THREE.Vector3(), bfN = new THREE.Vector3();
   const bfAt = (t, out) => out.set(bfC.x + Math.sin(t * 0.17) * 7, bfC.y + Math.sin(t * 0.29) * 2 + Math.sin(t * 1.3) * 0.25, bfC.z + Math.cos(t * 0.13) * 6);
@@ -126,11 +134,12 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
   const cg = new THREE.Group(); cg.name = 'clouds';
   const ccv = document.createElement('canvas'); ccv.width = ccv.height = 256; const cx2 = ccv.getContext('2d');
   for (let i = 0; i < 26; i++) { const x = 128 + rr(-70, 70), y = 140 + rr(-40, 40) - Math.abs(x - 128) * 0.15, r = rr(30, 62); const gr = cx2.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, 'rgba(255,255,255,0.5)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx2.fillStyle = gr; cx2.fillRect(0, 0, 256, 256); }
+    const sh = Math.round(255 - Math.max(0, y - 130) * 1.1);   // lower puffs are in their own shadow
+    gr.addColorStop(0, `rgba(${sh},${sh},${Math.min(255, sh + 8)},0.55)`); gr.addColorStop(0.6, `rgba(${sh},${sh},${Math.min(255, sh + 8)},0.24)`); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx2.fillStyle = gr; cx2.fillRect(0, 0, 256, 256); }
   const cloudTex = new THREE.CanvasTexture(ccv); cloudTex.colorSpace = THREE.SRGBColorSpace;
   frameAt(U.stop5, f); const c5 = f.pos.clone();
-  for (let cl = 0; cl < 40; cl++) {
-    const a = rnd() * 6.28, d = rr(35, 160); p.copy(c5).add(new THREE.Vector3(Math.cos(a) * d, cl < 14 ? rr(-40, -12) : rr(-10, 35), Math.sin(a) * d));
+  for (let cl = 0; cl < 24; cl++) {
+    const a = rnd() * 6.28, d = rr(35, 160); p.copy(c5).add(new THREE.Vector3(Math.cos(a) * d, cl < 8 ? rr(-40, -12) : rr(-6, 35), Math.sin(a) * d));
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, color: new THREE.Color().setHSL(0.11, 0.35, rr(0.9, 0.99)), transparent: true, depthWrite: false, fog: true, rotation: rr(-0.2, 0.2) }));
     sp.position.copy(p); const sz = rr(40, 95); sp.scale.set(sz, sz * 0.62, 1); cg.add(sp);
   }
@@ -141,15 +150,17 @@ void main(){ vec3 d = normalize(vD); float y = d.y;
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uC: { value: new THREE.Vector3() } }]),
     vertexShader: `#include <common>
 #include <fog_pars_vertex>
-uniform float uTime; uniform vec3 uC;
+uniform float uTime; uniform vec3 uC; varying float vFade;
 void main(){ vec3 o = instanceMatrix[3].xyz; vec3 B = vec3(24.0, 30.0, 24.0);
   vec3 w = mod(o - vec3(0.0, uTime * (9.0 + fract(o.x * 7.1) * 4.0), 0.0) - uC + B * 0.5, B) - B * 0.5 + uC;
+  vec3 e = abs(w - uC) / (B * 0.5); vFade = 1.0 - smoothstep(0.6, 0.95, max(max(e.x, e.y), e.z));
   vec4 mvPosition = viewMatrix * vec4(w + position, 1.0); gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`,
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
-void main(){ gl_FragColor = vec4(0.85, 0.9, 1.0, 0.35);
+varying float vFade;
+void main(){ gl_FragColor = vec4(0.85, 0.9, 1.0, 0.35 * vFade);
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`, transparent: true, depthWrite: false, fog: true
@@ -166,7 +177,7 @@ void main(){ gl_FragColor = vec4(0.85, 0.9, 1.0, 0.35);
       if (skyG.visible) { const fo = W.scene.fog; sky.material.uniforms.uFogC.value.copy(fo.color); sky.material.uniforms.uFogK.value = Math.min(1, Math.max(0, (fo.density - 0.009) / 0.03)); sky.position.copy(cam); sunGlow.position.copy(cam).addScaledVector(SUN, 300); }
       if (g.visible) {
         bfAt(t, bfP); bfAt(t + 0.1, bfN); bf.position.copy(bfP); bf.lookAt(bfN);
-        const fl = Math.sin(t * 11) * 0.9 + 0.2; wL.rotation.z = fl; wR.rotation.z = -fl;
+        const fl = Math.sin(t * 8) * 0.85 + 0.2; wL.rotation.z = fl; wR.rotation.z = -fl;
       }
       if (rg.visible) rainMat.uniforms.uC.value.copy(cam);
     }

@@ -5,14 +5,16 @@ import * as THREE from 'three';
 import { rnd, rr, merge, smoothIco, lumpy, translucent, particles, shaft, glowSprite, n3 } from '../util.js';
 import { pipeMaterial } from './xylem.js';
 
-function annulus(rIn, rOut, thick, seg = 64) {
+function annulus(rIn, rOut, thick, seg = 64, D = null, tile = 6) {
   // thick disc with a rounded hole, axis = +Y
   const pr = [], lip = thick / 2;
   pr.push(new THREE.Vector2(rOut, -lip));
   for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + i / 8 * Math.PI; pr.push(new THREE.Vector2(rIn + lip - Math.cos(a) * lip, Math.sin(a) * lip)); }
   pr.push(new THREE.Vector2(rOut, lip));
   const g = new THREE.LatheGeometry(pr.reverse(), seg); const uv = g.attributes.uv, P = g.attributes.position;
-  for (let i = 0; i < uv.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i); const r = Math.hypot(x, z); uv.setXY(i, x / 6 + y * 0.05, z / 6 + (r < rIn + thick ? y / 6 : 0)); }
+  for (let i = 0; i < uv.count; i++) { const x = P.getX(i), z = P.getZ(i), y = P.getY(i); const r = Math.hypot(x, z); const lip = r < rIn + thick ? y / tile : 0;
+    // with D (the heading the ring is turned to face), v follows world vertical so wood fibres stand upright
+    if (D) uv.setXY(i, (x * D.z - z * D.x) / tile + y * 0.05, -(x * D.x + z * D.z) / tile + lip); else uv.setXY(i, x / tile + y * 0.05, z / tile + lip); }
   return g;
 }
 
@@ -27,8 +29,14 @@ export function buildBark(W) {
   const rayLen = MARKS.stop2.s - MARKS.rayIn.s;          // ~62 m
 
   // --- ray parenchyma: plump brick cells lining the passage (alive, so they glow softly)
-  const rayMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.cell.map, normalMap: T.cell.normal, color: 0xf0dcb0, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3, envMapIntensity: 1 }), { color: 0xffc27a, base: 0.1, rim: 0.45, back: 0.3, sunDir, key: 'ray' });
-  const brick = new THREE.CapsuleGeometry(1, 2.6, 4, 12); const bricks = new THREE.InstancedMesh(brick, rayMat, 200); let bk = 0;
+  // ray cells are brick-shaped with pitted walls; light through the pits gives them their warm inner glow
+  const rMap = T.pitwall.map.clone(), rNrm = T.pitwall.normal.clone(), rEm = T.pitwall.emis.clone(); [rMap, rNrm, rEm].forEach(t => { t.repeat.set(1, 2); t.needsUpdate = true; });
+  const rayMat = translucent(new THREE.MeshStandardMaterial({ map: rMap, normalMap: rNrm, normalScale: new THREE.Vector2(0.6, 0.6), emissiveMap: rEm, emissive: 0xffa850, emissiveIntensity: 0.45,
+    color: 0xf4dcb0, roughness: 0.38, envMapIntensity: 1 }), { color: 0xffc27a, base: 0.06, rim: 0.35, back: 0.3, sunDir, key: 'ray' });
+  const brick = new THREE.BoxGeometry(2, 4.6, 2, 3, 6, 3); { const P = brick.attributes.position, v = new THREE.Vector3();   // rounded brick (superellipsoid)
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const x = v.x, y = v.y / 2.3, z = v.z; const n4 = Math.pow(x ** 4 + y ** 4 + z ** 4, 0.25), ni = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+      const k = ni / n4; P.setXYZ(i, x * k, v.y * k, z * k); } brick.computeVertexNormals(); }
+  const bricks = new THREE.InstancedMesh(brick, rayMat, 200); let bk = 0;
   for (let sA = -4; sA < rayLen - 10 && bk < 200; sA += 4.7) {
     for (let j = 0; j < 12; j++) {
       const a = j / 12 * Math.PI * 2 + (Math.round(sA / 4.7) % 2) * 0.26, r = rr(3.9, 4.3), sz = rr(1.0, 1.25);
@@ -40,15 +48,19 @@ export function buildBark(W) {
 
   // --- growth rings: each year = a wide pale earlywood wall then a thin dark latewood wall
   const ringStart = 10, years = 6, yearW = 6.2;
-  const earlyMat = new THREE.MeshPhysicalMaterial({ map: T.wood.map, normalMap: T.wood.normal, color: 0xe6c38a, roughness: 0.5, clearcoat: 0.25, envMapIntensity: 0.9, side: THREE.DoubleSide });
-  const lateTex = T.wood.map.clone(); lateTex.repeat.set(2.5, 2.5); lateTex.needsUpdate = true;
-  const lateMat = new THREE.MeshPhysicalMaterial({ map: lateTex, normalMap: T.wood.normal, color: 0x7a4a24, roughness: 0.45, clearcoat: 0.3, envMapIntensity: 0.9, side: THREE.DoubleSide });
-  const early = new THREE.InstancedMesh(annulus(5.0, 38, 2.4), earlyMat, years), late = new THREE.InstancedMesh(annulus(5.2, 38, 0.9), lateMat, years);
+  // ring walls show their real face: a tangential cut through wood (upright fibres, lens-shaped rays). Earlywood is pale
+  // and open, latewood (end of summer) is dark with small thick-walled cells - drawn with the same cells packed tighter.
+  const earlyMat = new THREE.MeshStandardMaterial({ map: T.tang.map, normalMap: T.tang.normal, normalScale: new THREE.Vector2(0.8, 0.8), color: 0xf2d6a4, roughness: 0.55, envMapIntensity: 0.9 });
+  const lateTex = T.tang.map.clone(), lateN = T.tang.normal.clone(); lateTex.repeat.set(2.2, 1.4); lateN.repeat.set(2.2, 1.4); lateTex.needsUpdate = lateN.needsUpdate = true;
+  const lateMat = new THREE.MeshStandardMaterial({ map: lateTex, normalMap: lateN, normalScale: new THREE.Vector2(0.9, 0.9), color: 0x8a5228, roughness: 0.5, envMapIntensity: 0.9 });
+  const early = new THREE.InstancedMesh(annulus(5.0, 38, 2.4, 64, D, 24), earlyMat, years), late = new THREE.InstancedMesh(annulus(5.2, 38, 0.9, 64, D, 24), lateMat, years);
   for (let y = 0; y < years; y++) {
     early.setMatrixAt(y, m4.compose(at(ringStart + y * yearW, 0, 0), qD, s.set(1, 1, 1)));
     late.setMatrixAt(y, m4.compose(at(ringStart + y * yearW + 3.4, 0, 0), qD, s.set(1, 1, 1)));
   }
   g.add(early, late);
+  const ringA = new THREE.Object3D(); ringA.position.copy(at(ringStart + 2 * yearW + 3.4, 8, 2)); g.add(ringA);
+  W.targets.push([ringA, { tag: 'part', label: 'A growth ring', fact: 'Dark latewood grows late in summer. Its cells are small with thick walls, so each year ends in a dark line.', radius: 3 }]);
   // earlywood vessels between ring walls (big pores in spring wood)
   const ew = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true), pipeMaterial(time, sunDir, { liquid: 0x3a2c18, rim: 0xffd8a0, band: 0xe8c890, pitch: 1.6 }), 60); let ek = 0;
   for (let y = 0; y < years; y++) for (let i = 0; i < 10; i++) {
@@ -61,6 +73,8 @@ export function buildBark(W) {
   const sCamb = ringStart + years * yearW + 1.5;
   const camb = new THREE.Mesh(annulus(5.0, 38, 0.6), translucent(new THREE.MeshPhysicalMaterial({ map: T.cell.map, color: 0xd8f0b0, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.15, side: THREE.DoubleSide }), { color: 0xc8ff90, base: 0.25, rim: 0.4, back: 0.3, sunDir, key: 'camb' }));
   camb.position.copy(at(sCamb, 0, 0)); camb.quaternion.copy(qD); g.add(camb);
+  const cambA = new THREE.Object3D(); cambA.position.copy(at(sCamb, -7, 1)); g.add(cambA);
+  W.targets.push([cambA, { tag: 'part', label: 'Cambium', fact: 'The cambium is a thin growing layer. It adds new wood on its inside and new phloem on its outside.', radius: 3 }]);
   // --- phloem: living sieve tubes, sugar sap sinking toward the roots
   const ph = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true), pipeMaterial(time, sunDir, { liquid: 0x3c4a1c, rim: 0xe8f0a0, band: 0xd8e090, pitch: 3.5, flow: -1 }), 40); let pk = 0;
   for (let i = 0; i < 40; i++) {
@@ -116,8 +130,13 @@ export function buildBark(W) {
   const NA = fGeo.attributes.normal, nrm = new THREE.Vector3();
   // moss cushions (sheen = soft velvety highlight)
   const mossMat = new THREE.MeshPhysicalMaterial({ map: T.moss.map, normalMap: T.moss.normal, normalScale: new THREE.Vector2(0.7, 0.7), color: 0xffffff, roughness: 0.85, sheen: 1, sheenColor: new THREE.Color(0xd8ff80), sheenRoughness: 0.45, envMapIntensity: 0.6 });
-  T.moss.map.repeat.set(7, 7); T.moss.normal.repeat.set(7, 7);
-  const moss = new THREE.InstancedMesh(lumpy(smoothIco(1, 2), 0.22, 1.8, 41), mossMat, 170); let mk = 0;
+  T.moss.map.repeat.set(11, 11); T.moss.normal.repeat.set(11, 11);
+  // cushion: soft hummock with many small bumps; vertex colour darkens the shaded base (baked contact shadow)
+  const mossG = lumpy(smoothIco(1, 2), 0.09, 4.2, 41); { const P = mossG.attributes.position, c = [];
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i) / 1.1; const k = 0.35 + 0.65 * Math.min(1, Math.max(0, (y + 0.35) / 1.1)); c.push(k, k, k); }
+    mossG.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
+  mossMat.vertexColors = true;
+  const moss = new THREE.InstancedMesh(mossG, mossMat, 170); let mk = 0;
   const setas = [], caps = [];
   for (let i = 0; i < 400 && mk < 170; i++) {
     const zone = rnd(); const sm = zone < 0.55 ? sample(cols * 0.3 | 0, cols * 0.7 | 0) : sample(0, cols + 1);
@@ -134,6 +153,8 @@ export function buildBark(W) {
   const cap = new THREE.InstancedMesh(capG, new THREE.MeshPhysicalMaterial({ color: 0x9a8a3a, roughness: 0.3, clearcoat: 0.8 }), setas.length);
   setas.forEach(([b, d, l], i) => { q.setFromUnitVectors(Y, d); seta.setMatrixAt(i, m4.compose(b, q, s.set(1, l, 1))); const tip = b.clone().addScaledVector(d, l); e.set(0.4, 0, 0.3); cap.setMatrixAt(i, m4.compose(tip, q, s.set(1, 1, 1))); });
   fg.add(seta, cap);
+  { frameAt(U.stop2 + 18 / L, f); let best = null, bd2 = 1e9; for (const [b, d, l] of setas) { const tip = b.clone().addScaledVector(d, l); const dd = tip.distanceTo(f.pos); if (dd > 2.5 && dd < bd2) { bd2 = dd; best = tip; } }
+    if (best) { const a = new THREE.Object3D(); a.position.copy(best); fg.add(a); W.targets.push([a, { tag: 'life', label: 'Moss capsule', fact: 'Moss has no flowers or seeds. These little capsules on stalks release tiny spores instead.', radius: 1.2 }]); } }
   // lichen rosettes: lobed, pale grey-green crusts on the upper walls and plate tops
   const lobe = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, r = 1 + 0.22 * Math.sin(a * 7) + 0.1 * Math.sin(a * 13 + 1); i ? lobe.lineTo(Math.cos(a) * r, Math.sin(a) * r) : lobe.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
   const lg = new THREE.ShapeGeometry(lobe, 2); lg.rotateX(-Math.PI / 2); const LP = lg.attributes.position; for (let i = 0; i < LP.count; i++) { const r = Math.hypot(LP.getX(i), LP.getZ(i)); LP.setY(i, 0.12 * r * r - 0.02); } lg.computeVertexNormals();
@@ -143,6 +164,10 @@ export function buildBark(W) {
     nrm.fromBufferAttribute(NA, sm.k); q.setFromUnitVectors(Y, nrm); const sz = rr(0.4, 1.4); lich.setMatrixAt(lk++, m4.compose(sm.p.addScaledVector(nrm, 0.05), q, s.set(sz, sz, sz)));
   }
   lich.count = lk; fg.add(lich);
+  // finds: the lichen and moss capsule closest to the middle of the fissure ride
+  frameAt(U.stop2 + 10 / L, f); let bestL = null, bd = 1e9;
+  for (let i = 0; i < lk; i++) { lich.getMatrixAt(i, m4); p.setFromMatrixPosition(m4); const d = p.distanceTo(f.pos); if (d > 3 && d < bd) { bd = d; bestL = p.clone(); } }
+  if (bestL) { const a = new THREE.Object3D(); a.position.copy(bestL); fg.add(a); W.targets.push([a, { tag: 'life', label: 'Lichen', fact: 'A lichen is a fungus and a tiny green partner living together as a team. The partner makes food from sunlight.', radius: 1.5 }]); }
   // sunbeams slanting into the fissure + dust sparkling in them
   frameAt(U.stop2 + 6 / L, f); const sunV = new THREE.Vector3(f.T.x * 0.5, 1, f.T.z * 0.5).add(lat.clone().multiplyScalar(0.55)).normalize();
   for (let i = 0; i < 3; i++) { const c = f.pos.clone().addScaledVector(f.T, rr(-2, 16)).add(new THREE.Vector3(0, -2, 0)); fg.add(shaft(c.clone().addScaledVector(sunV, 30), c.clone().addScaledVector(sunV, -6), rr(1.2, 2), rr(2.5, 3.5), time, 0xfff0d0)); }

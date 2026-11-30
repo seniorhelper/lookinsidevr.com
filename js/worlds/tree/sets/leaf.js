@@ -12,8 +12,17 @@ export function buildLeaf(W) {
 
   // --- palisade cells: tall plump translucent green columns, lit from the top
   const palMat = translucent(new THREE.MeshPhysicalMaterial({ map: T.chloro.map, normalMap: T.chloro.normal, normalScale: new THREE.Vector2(0.45, 0.45), color: 0x8cbc5c, roughness: 0.4, clearcoat: 0.45, clearcoatRoughness: 0.3, envMapIntensity: 0.9 }),
-    { color: 0xd8f0a0, base: 0.02, rim: 0.32, back: 0.25, y0: yS - 1, y1: yTop + 1, top: 0.4, sunDir, key: 'pal' });
-  T.chloro.map.repeat.set(7, 12); T.chloro.normal.repeat.set(7, 12);
+    { color: 0xd8f0a0, base: 0.02, rim: 0.32, back: 0.25, y0: yS - 1, y1: yTop + 1, top: 0.4, sunDir, key: 'pal', time,
+      // cytoplasmic streaming: the chloroplast layer creeps slowly along each cell, each cell its own way
+      extra: sh => { sh.uniforms.uTime = time; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <uv_vertex>', `#include <uv_vertex>
+  #if defined(USE_INSTANCING) && defined(USE_MAP)
+  { float sp = (fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23) - 0.5) * 0.02; vMapUv.y += uTime * sp;
+  #ifdef USE_NORMALMAP
+    vNormalMapUv.y += uTime * sp;
+  #endif
+  }
+  #endif`); } });
+  T.chloro.map.repeat.set(2, 3); T.chloro.normal.repeat.set(2, 3);
   const capG = new THREE.CapsuleGeometry(1, 6.4, 3, 11);
   const pal = new THREE.InstancedMesh(capG, palMat, 560); let pk = 0; const near = [];
   const uA = U.leafIn + 2 / L, uB = U.palB + 6 / L;
@@ -31,15 +40,19 @@ export function buildLeaf(W) {
   pal.count = pk; g.add(pal);
 
   // --- chloroplasts: glossy green lozenges pressed against the walls of the nearest cells, slowly streaming
-  const chlG = new THREE.SphereGeometry(1, 9, 5); chlG.scale(0.3, 0.09, 0.2);
+  const chlG = smoothIco(1, 1); chlG.scale(0.26, 0.08, 0.17);
   const chlMat = new THREE.MeshPhysicalMaterial({ color: 0x2a8424, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, emissive: 0x0c3a08, envMapIntensity: 1.4 });
-  const NCH = Math.min(1700, near.length * 14); const chl = new THREE.InstancedMesh(chlG, chlMat, NCH); const aCell = new Float32Array(NCH * 4); let ck = 0;
-  for (const [c, r, hh] of near) for (let k = 0; k < 14 && ck < NCH; k++) {
-    const a = rnd() * Math.PI * 2, y = rr(-hh * 0.8, hh * 0.8); p.set(c.x + Math.cos(a) * r * 0.975, c.y + y, c.z + Math.sin(a) * r * 0.975);
+  const PER = 12, NCH = Math.min(1800, near.length * PER); const chl = new THREE.InstancedMesh(chlG, chlMat, NCH); const aCell = new Float32Array(NCH * 4); let ck = 0;
+  for (const [c, r, hh] of near) for (let k = 0; k < PER && ck < NCH; k++) {
+    const a = rnd() * Math.PI * 2, y = rr(-hh * 0.8, hh * 0.8); p.set(c.x + Math.cos(a) * r * 0.985, c.y + y, c.z + Math.sin(a) * r * 0.985);
     q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); const sz = rr(0.8, 1.2);
     chl.setMatrixAt(ck, m4.compose(p, q, s.set(sz, sz, sz))); aCell[ck * 4] = c.x; aCell[ck * 4 + 1] = c.z; aCell[ck * 4 + 2] = rnd() * 6.28; aCell[ck * 4 + 3] = rr(0.12, 0.3); ck++;
   }
-  chl.count = ck; chlG.setAttribute('aCell', new THREE.InstancedBufferAttribute(aCell, 4));
+  chl.count = ck;
+  { frameAt(U.stop3, f); let best = null, bd = 1e9; for (const [c, r] of near) { const d = c.distanceTo(f.pos); if (d > r + 1 && d < bd) { bd = d; best = [c, r]; } }
+    if (best) { const a = new THREE.Object3D(); a.position.copy(best[0]); a.position.y = yS + 1.2; g.add(a);
+      W.targets.push([a, { tag: 'part', label: 'Chloroplasts', fact: 'Each green bead is a chloroplast. Inside, sunlight turns water and carbon dioxide into sugar.', radius: best[1] + 0.6 }]); } }
+  chlG.setAttribute('aCell', new THREE.InstancedBufferAttribute(aCell, 4));
   chlMat.onBeforeCompile = sh => {
     sh.uniforms.uTime = time;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCell; uniform float uTime;')
@@ -108,6 +121,7 @@ export function buildLeaf(W) {
   const mL = new THREE.Mesh(kid, guardMat); mL.rotation.z = Math.PI / 2; gL.add(mL);
   const mR = new THREE.Mesh(kid, guardMat); mR.rotation.z = -Math.PI / 2; gR.add(mR);
   const guards = new THREE.Group(); guards.position.copy(f.pos); guards.quaternion.copy(qW); guards.add(gL, gR); sg.add(guards);
+  W.targets.push([guards, { tag: 'part', label: 'Guard cells', fact: 'Two guard cells swell with water to open the pore, and go limp to close it.', radius: 4 }]);
   const outside = f.pos.clone().addScaledVector(Tz, 7);
   const glow = glowSprite(0xfff8e0, 14, 0.6); glow.position.copy(outside); sg.add(glow);
   sg.add(shaft(f.pos.clone().addScaledVector(Tz, 4), f.pos.clone().addScaledVector(Tz, -26).add(new THREE.Vector3(0, -2, 0)), 1.6, 5.5, time, 0xfff4d8));

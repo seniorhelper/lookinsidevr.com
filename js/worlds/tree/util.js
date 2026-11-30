@@ -143,9 +143,10 @@ void main(){
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;
   float sz = uSize * (0.5 + aSeed.w);
-  gl_PointSize = clamp(sz * uScale / max(0.1, -mvPosition.z), 1.0, 48.0);
+  float ps = sz * uScale / max(0.1, -mvPosition.z);
+  gl_PointSize = clamp(ps, 2.5, 48.0);
   vA = ${o.kind === 3 ? '0.55 + 0.45 * sin(uTime * (1.0 + aSeed.x * 1.5) + aSeed.y * 30.0)' : '1.0'};
-  vA *= smoothstep(0.3, 1.5, -mvPosition.z); vS = aSeed.z;
+  vA *= smoothstep(0.3, 1.5, -mvPosition.z) * clamp(ps / 2.5, 0.0, 1.0); vS = aSeed.z;   // tiny far points fade instead of twinkling
   #include <fog_vertex>
 }`,
     fragmentShader: `#include <common>
@@ -153,7 +154,7 @@ void main(){
 uniform vec3 uColor; uniform float uOpacity; varying float vA; varying float vS;
 void main(){
   vec2 c = gl_PointCoord - 0.5; float d = length(c) * 2.0; if (d > 1.0) discard;
-  ${o.kind === 1 ? 'float a = smoothstep(1.0, 0.75, d) * (0.25 + 0.75 * smoothstep(0.55, 0.9, d)) + 0.8 * smoothstep(0.35, 0.0, length(c + vec2(0.17, 0.17)) * 2.0);'
+  ${o.kind === 1 && !o.soft ? 'float a = smoothstep(1.0, 0.75, d) * (0.25 + 0.75 * smoothstep(0.55, 0.9, d)) + 0.8 * smoothstep(0.35, 0.0, length(c + vec2(0.17, 0.17)) * 2.0);'
         : 'float a = pow(1.0 - d, 1.6);'}
   gl_FragColor = vec4(uColor * (0.8 + 0.4 * vS), a * vA * uOpacity);
   #include <colorspace_fragment>
