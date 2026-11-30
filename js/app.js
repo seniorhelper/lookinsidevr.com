@@ -5,13 +5,24 @@ import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js';
 
 const params = new URLSearchParams(location.search);
 // v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
-const WORLD_ID = params.get('w') || 'body';
-let WORLD = WORLDS[WORLD_ID] || WORLDS.body;
-if (!params.has('classic')) {
-  try { const m = await import(`./worlds/${WORLD_ID}/world.js`); WORLD = { ...WORLD, ...m.default }; }
-  catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, '- using classic', e && e.message); }
+const WORLD_ID = (params.get('w') || 'body').replace(/[^a-z0-9_-]/gi, '');
+let WORLD = WORLDS[WORLD_ID] || null, hasV2 = false;
+if (!params.has('classic') || !WORLD) {
+  try { const m = await import(`./worlds/${WORLD_ID}/world.js`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
+  catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message); }
+}
+if (!WORLD) {   // e.g. ?w=ant before its module ships: say so honestly, never show another world's facts under this title
+  document.title = 'World not ready — LookInsideVR';
+  document.getElementById('world-name').textContent = 'This world is still being built';
+  document.getElementById('world-blurb').textContent = 'It is not ready to ride yet. Please pick one of the other worlds below.';
+  document.querySelector('#overlay .row').hidden = true; document.getElementById('back-btn').hidden = true;
+  await new Promise(() => {});   // stop here quietly: nothing else on this page should run
 }
 if (!WORLD.particles) WORLD.particles = [];
+WORLD.gradient = WORLD.gradient || [[0, '#888888'], [1, '#888888']];
+WORLD.membrane = WORLD.membrane ?? 0x222222;
+WORLD.audio = { whoosh: 500, drone: 55, ...(WORLD.audio || {}) };
+let quality = 1;   // declared before WORLD.build so ctx.quality is readable during build
 document.title = WORLD.name + ' — LookInsideVR';
 
 /* ---------------- settings (saved per viewer) ---------------- */
@@ -34,6 +45,12 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local');
 renderer.xr.cameraAutoUpdate = false;
+renderer.outputColorSpace = THREE.SRGBColorSpace;   // three r160 default; v1 relies on it too
+if (WORLD.ownsScene) {
+  // v2 only: filmic tone mapping. v1 uses MeshBasic/Points materials that would shift under ACES, so classic stays NoToneMapping.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = WORLD.exposure ?? 1;
+}
 
 const scene = new THREE.Scene();
 const fogColor = new THREE.Color(WORLD.fog);
@@ -187,14 +204,31 @@ stops.forEach(s => {
 // v2 world module builds its own scene (sets, materials, lights, effects). Contract: WORLD-API.md
 let worldHooks = null;
 if (WORLD.ownsScene && WORLD.build) {
-  worldHooks = WORLD.build({ THREE, scene, camera, rig, renderer, curve, L, R, frameAt, mkF, wrap, arcDist, stops, ENV, softMat, params,
-    get quality() { return typeof quality === 'number' ? quality : 1; } }) || {};
+  const load = document.getElementById('loading'), fill = document.getElementById('load-fill'), pct = document.getElementById('load-pct'), playBtn = document.getElementById('play-screen');
+  let shown = 0;
+  const progress = f => { f = Math.max(shown, Math.min(1, +f || 0)); shown = f; if (fill) fill.style.width = (f * 100).toFixed(1) + '%'; if (pct) pct.textContent = Math.round(f * 100) + '%'; };
+  if (load) load.hidden = false; if (playBtn) playBtn.disabled = true; progress(0);
+  document.getElementById('world-name').textContent = WORLD.name; document.getElementById('world-blurb').textContent = WORLD.blurb || '';
+  const tick = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 50); });
+  await tick();   // let the "Building your world" card paint before heavy work starts
+  try {
+    worldHooks = (await WORLD.build({ THREE, scene, camera, rig, renderer, curve, L, R, frameAt, mkF, wrap, arcDist, stops, ENV, softMat, params,
+      pmrem: new THREE.PMREMGenerator(renderer), progress, tick, get quality() { return quality; } })) || {};
+  } catch (e) {
+    console.error('[liv] world build failed', e);
+    if (WORLDS[WORLD_ID]) { location.replace(location.pathname + '?classic=1&w=' + WORLD_ID); await new Promise(() => {}); }
+    document.getElementById('world-name').textContent = 'This world could not load';
+    document.getElementById('world-blurb').textContent = 'Something went wrong while building it. Please try another world below.';
+    if (load) load.hidden = true; document.querySelector('#overlay .row').hidden = true;
+    await new Promise(() => {});
+  }
+  progress(1); if (load) load.hidden = true; if (playBtn) playBtn.disabled = false;
   (worldHooks.cullables || []).forEach(c => cullables.push(c));
 }
 scene.traverse(o => { if (o.userData.glow) glows.push(o); });
 
 /* ---------------- flowing particles ---------------- */
-const particleSets = []; let quality = 1;
+const particleSets = [];
 function discProfile(size, steps) {
   const pts = []; const hh = r => Math.sqrt(Math.max(0, 1 - r * r)) * (0.21 + 2.0 * r * r - 1.12 * r ** 4) * 0.5;
   for (let i = 0; i <= steps; i++) { const r = i / steps; pts.push(new THREE.Vector2(r * size, hh(r) * size)); }
@@ -246,7 +280,7 @@ function updateParticles(dt, riderS, flow) {
   });
 }
 /* optional: see your own cell just below your view */
-const d0 = WORLD.particles[0];
+const d0 = WORLD.particles[0] || { type: 'sphere', size: 0.2, color: 0xffffff };
 const myCell = new THREE.Mesh(particleGeo(d0.type, 0.2), particleMat(d0)); myCell.position.set(0, -0.36, -1.2); myCell.renderOrder = 5; rig.add(myCell);
 
 /* ---------------- comfort frame: a soft cell-membrane edge, measured in viewing angle ---------------- */
@@ -364,6 +398,7 @@ function toast(title, sub = '', secs = 4) {
 
 /* guide character */
 const guide = buildGuide(WORLD.guide);
+if (WORLD.ownsScene) guide.traverse(o => { if (o.material) o.material.toneMapped = false; });
 guide.position.set(-1.12, 0.42, -1.95); uiAnchor.add(guide);
 
 /* HUD bar: glance down to use it (easy from a recliner) */
