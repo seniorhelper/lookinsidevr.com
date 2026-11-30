@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { noise3, fbm3, rng } from './tex.js';
 
 export function seedGeo() { // grass seed: plump teardrop with a groove
-  const g = new THREE.SphereGeometry(1, 10, 7); const p = g.attributes.position;
+  const g = new THREE.SphereGeometry(1, 8, 5); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = (z + 1) / 2; const k = 0.55 + 0.6 * Math.sin(Math.PI * Math.pow(t, 0.8)); x *= k; y *= k * (1 - 0.18 * Math.exp(-x * x * 40) * (y > 0 ? 1 : 0)); p.setXYZ(i, x * 0.11, y * 0.085, z * 0.2); }
   g.computeVertexNormals(); g.deleteAttribute('uv'); return g;
 }
@@ -25,15 +25,57 @@ export function larvaGeo() { // C-shaped, segmented grub with a small head at on
   }
   g.computeVertexNormals(); g.deleteAttribute('uv'); return g;
 }
-export function bladeGeo(bend, segs = 14) { // grass blade, unit height, V-folded with a midrib, tapering to a point
-  const pos = [], col = [], idx = []; const base = new THREE.Color(0xcab77a), mid = new THREE.Color(0x7e8a3c), tip = new THREE.Color(0xd8c48a), c = new THREE.Color();
+export function bladeGeo(bend, segs = 8, variant = 0) { // grass blade, unit height: keeled V section (5 verts across), tapering, frayed tip; variant 2 curls and twists (dry)
+  const pos = [], col = [], uv = [], idx = [], R = rng(31 + variant), X = [-1, -0.5, 0, 0.5, 1];
   for (let i = 0; i <= segs; i++) {
-    const t = i / segs, w = 0.5 * (1 - Math.pow(t, 1.6)) + 0.004, bz = bend * t * t, by = t * (1 - bend * 0.35 * t * t);
-    c.copy(base).lerp(mid, Math.min(1, t * 3)).lerp(tip, Math.max(0, (t - 0.7) / 0.3) * 0.8);
-    [[-w, -0.06], [0, 0.06 * (1 - t)], [w, -0.06]].forEach(([x, fold]) => { pos.push(x, by, bz + fold * w * 2); const sh = x === 0 ? 1.08 : 0.92; col.push(c.r * sh, c.g * sh, c.b * sh); });
-    if (i < segs) { const a = i * 3; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
+    const t = i / segs, w = 0.5 * (1 - Math.pow(t, 1.4)) + 0.006, curl = variant === 2 ? 0.35 * t * t : 0, tw = variant === 2 ? t * 1.2 : 0;
+    const bz = bend * t * t, by = t * (1 - bend * 0.35 * t * t);
+    const lum = 0.55 + 0.45 * Math.min(1, t * 2.5) - 0.1 * Math.max(0, (t - 0.85) / 0.15);
+    X.forEach((x, k) => {
+      let xx = x * w; const keel = (1 - Math.abs(x)) * 0.12 * w * (1 - t * 0.6);   // V fold with a keeled midrib
+      if (t > 0.86 && Math.abs(x) > 0.4) xx *= 0.55 + 0.6 * R();                   // frayed, split tip
+      const ca = Math.cos(tw), sa = Math.sin(tw), zz = bz + keel + curl * Math.abs(x) * w;
+      pos.push(xx * ca - zz * sa * 0.3, by, zz * ca + xx * sa * 0.3);
+      const sh = (k === 2 ? 1.08 : 0.95) * lum; col.push(sh, sh, sh); uv.push(k / 4, t);
+    });
+    if (i < segs) { const a = i * 5; for (let k = 0; k < 4; k++) idx.push(a + k, a + k + 5, a + k + 1, a + k + 1, a + k + 5, a + k + 6); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('aBuv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// grass seed head: thin stalk with a nodding panicle of spikelets (unit height)
+export function seedHeadGeo() {
+  const parts = [], R = rng(77);
+  const st = new THREE.CylinderGeometry(0.004, 0.007, 1, 5, 1); st.translate(0, 0.5, 0); parts.push([st, 0.62]);
+  for (let k = 0; k < 11; k++) { const t = 0.72 + k * 0.025, a = k * 2.4; const sp = new THREE.SphereGeometry(1, 4, 3); sp.scale(0.012, 0.035, 0.012);
+    sp.rotateZ(0.5 * Math.cos(a)); sp.rotateX(0.5 * Math.sin(a)); sp.translate(Math.cos(a) * 0.025, t, Math.sin(a) * 0.025 + (t - 0.7) * 0.15); parts.push([sp, 0.8 + 0.2 * R()]); }
+  let n = 0, m = 0; parts.forEach(([g]) => { n += g.attributes.position.count; m += g.index.count; });
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), U = new Float32Array(n * 2), I = new Uint16Array(m); let o = 0, io = 0;
+  parts.forEach(([g, c]) => { P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.fill(c, o * 3, (o + g.attributes.position.count) * 3);
+    for (let i = 0; i < g.index.count; i++) I[io + i] = g.index.array[i] + o; o += g.attributes.position.count; io += g.index.count; });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aBuv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
+}
+// pebbles: mineral, not candy - granular speckle of crystals, rough, with a micro bump (object space, so it sticks to the rock)
+export function rockMaterial(envMap) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, envMap, envMapIntensity: 0.4 });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vOP; float rH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float rN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(rH(i), rH(i + vec3(1,0,0)), f.x), mix(rH(i + vec3(0,1,0)), rH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rH(i + vec3(0,0,1)), rH(i + vec3(1,0,1)), f.x), mix(rH(i + vec3(0,1,1)), rH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float rG;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{ float a = rN(vOP * 9.0), b = rN(vOP * 31.0 + 7.0), c = rN(vOP * 70.0 + 3.0); rG = a * 0.5 + b * 0.35 + c * 0.15;
+  diffuseColor.rgb *= 0.72 + 0.5 * rG;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.07, 0.065), smoothstep(0.72, 0.8, c) * 0.8);       // dark mafic crystals
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.74, 0.68), smoothstep(0.78, 0.86, b) * 0.6); }`)   // pale quartz/feldspar grains
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 pp = -vViewPosition; vec3 dpx = dFdx(pp), dpy = dFdy(pp); float hx = dFdx(rG), hy = dFdy(rG);
+  vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); normal = normalize(abs(det) * normal - 0.02 * (hx * r1 + hy * r2) * sign(det)); }`);
+  };
+  m.customProgramCacheKey = () => 'liv-rock';
+  return m;
 }
 export function rootGeo(curvePts, r0, r1, seed) {
   const curve = new THREE.CatmullRomCurve3(curvePts); const segs = Math.max(12, Math.round(curve.getLength() * 2));

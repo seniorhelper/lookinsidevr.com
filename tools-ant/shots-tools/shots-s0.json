@@ -1,0 +1,1 @@
+[{"name": "stop0", "js": "__liv.jump(0); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1", "wait": 3500}]

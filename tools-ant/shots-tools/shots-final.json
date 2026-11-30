@@ -1,0 +1,82 @@
+[
+{
+"name": "stop0",
+"js": "__liv.jump(0); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "stop1",
+"js": "__liv.jump(1); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "stop2",
+"js": "__liv.jump(2); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "stop3",
+"js": "__liv.jump(3); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "stop4",
+"js": "__liv.jump(4); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "stop5",
+"js": "__liv.jump(5); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "stop6",
+"js": "__liv.jump(6); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "",
+"js": "__liv.jump(2); __ant.camera.position.set(0,0,0); 1",
+"wait": 3500
+},
+{
+"name": "f_side",
+"js": "window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0).addScaledVector(r,1.0);w.y+=0.28;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*-0.02,p.y+0.2,p.z+f.z*-0.02);window.__dbg='';return 1})()",
+"wait": 900
+},
+{
+"name": "f_front34",
+"js": "window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0.9).addScaledVector(r,0.55);w.y+=0.3;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.2,p.y+0.2,p.z+f.z*0.2);window.__dbg='';return 1})()",
+"wait": 900
+},
+{
+"name": "f_head",
+"js": "window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0.72).addScaledVector(r,0.32);w.y+=0.1;c.position.copy(c.parent.worldToLocal(w));c.lookAt(p.x+f.x*0.42,p.y+0.18,p.z+f.z*0.42);window.__dbg='';return 1})()",
+"wait": 900
+},
+{
+"name": "f_sand",
+"js": "window.__antHold=0; __liv.jump(0); __ant.camera.position.set(0,-0.38,0); __ant.camera.rotation.set(-0.25,2.2,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "f_trail",
+"js": "__liv.at(0.17); __ant.camera.position.set(0,-0.15,0); __ant.camera.rotation.set(-0.06,0.0,0,'YXZ'); 1",
+"wait": 3500
+},
+{
+"name": "f_tunnel",
+"js": "__liv.at(0.565); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(-0.15,1.25,0,'YXZ')",
+"wait": 3000
+},
+{
+"name": "",
+"js": "__liv.jump(6); 1",
+"wait": 3500
+},
+{
+"name": "f_queen",
+"js": "(()=>{const c=__ant.camera,T=__ant.THREE,q=__ant.chambers.find(x=>x.zone===6).queenPos; const w=new T.Vector3(q.x+3.2,q.y+1.4,q.z-3.0); c.position.copy(c.parent.worldToLocal(w)); c.lookAt(q.x,q.y+0.3,q.z); return 1})()",
+"wait": 1200
+}
+]

@@ -1,9 +1,9 @@
 // Headless QA: node shoot.mjs <outDir> [shotsFile.json]
-// Needs Chrome running with --remote-debugging-port=9775 and the local server on 8775.
+// Needs Chrome running with --remote-debugging-port=9885 and the local server on 8785.
 import fs from 'fs';
 const out = process.argv[2] || '.'; fs.mkdirSync(out, { recursive: true });
 const shots = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : [];
-const list = await (await fetch('http://127.0.0.1:9775/json/list')).json();
+const list = await (await fetch('http://127.0.0.1:9885/json/list')).json();
 const page = list.find(p => p.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0; const pend = new Map(); const logs = [];
@@ -18,7 +18,7 @@ const ev = async (expr) => { const r = await send('Runtime.evaluate', { expressi
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: 'http://localhost:8775/play/?w=ant&noadapt=1&t=' + Date.now() });
+await send('Page.navigate', { url: 'http://localhost:8785/play/?w=ant&noadapt=1&t=' + Date.now() });
 for (let i = 0; i < 60; i++) { await sleep(500); if (await ev('!!(window.__liv && window.__ant)')) break; }
 console.log('build', await ev('window.__ant && window.__ant.buildMs'));
 await ev(`document.getElementById('play-screen').click(); __liv.hideUI(); 1`);
@@ -29,7 +29,7 @@ for (const s of shots) {
   await sleep(s.wait ?? 1800);
   const info = await ev('JSON.stringify(__liv.info())');
   if (s.name) { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); fs.writeFileSync(`${out}/${s.name}.jpg`, Buffer.from(r.result.data, 'base64')); }
-  results.push(s.name + ' ' + info); console.log(s.name, info);
+  const dbg = await ev('window.__dbg||""'); results.push(s.name + ' ' + info); console.log(s.name, info, dbg);
 }
 console.log('--- console ---\n' + logs.join('\n'));
 ws.close(); process.exit(0);
