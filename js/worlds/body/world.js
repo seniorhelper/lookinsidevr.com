@@ -316,7 +316,7 @@ async function buildBody(ctx) {
   function walkFwd(k, rem, depth) {
     if (rem <= 0 || depth > 5) return; const g = SG[k];
     if (g.junction) { const ch = route.chosen[g.junction]; if (ch !== undefined) { mark(ch, 0, rem); walkFwd(ch, rem - SG[ch].len, depth + 1); }
-      else route.junctions[g.junction].choices.forEach(c => { mark(c.k, 0, rem); walkFwd(c.k, rem - SG[c.k].len, depth + 1); }); }
+      else { const r2 = Math.min(rem, 30); route.junctions[g.junction].choices.forEach(c => mark(c.k, 0, r2)); } }   // undecided fork: just the openings
     else { mark(g.next, 0, rem); walkFwd(g.next, rem - SG[g.next].len, depth + 1); }
   }
   function computeVis() {
@@ -327,9 +327,11 @@ async function buildBody(ctx) {
     let rem = VR - s, p = route.prev >= 0 ? route.prev : g.pred, d = 0;
     while (rem > 0 && p >= 0 && d++ < 4) { mark(p, SG[p].len - rem, SG[p].len); rem -= SG[p].len; p = SG[p].pred; }
     // you can see into every vessel that meets at a fork near you
-    for (let q = 0; q < nodes.length; q++) { const nd = nodes[q]; let near = false;
-      for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end ? vis.hi[pt.k] >= SG[pt.k].len - 40 : vis.lo[pt.k] <= 40) near = true; }
-      if (near) for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end) mark(pt.k, SG[pt.k].len - 45, SG[pt.k].len); else mark(pt.k, 0, 45); } }
+    // (decide which forks are near first, then open them up, so one fork never cascades into the next)
+    for (let q = 0; q < nodes.length; q++) { const nd = nodes[q]; nd.near = false;
+      for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end ? vis.hi[pt.k] >= SG[pt.k].len - 40 : vis.lo[pt.k] <= 40) nd.near = true; } }
+    for (let q = 0; q < nodes.length; q++) { const nd = nodes[q];
+      if (nd.near) for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end) mark(pt.k, SG[pt.k].len - 45, SG[pt.k].len); else mark(pt.k, 0, 45); } }
   }
   computeVis();
 

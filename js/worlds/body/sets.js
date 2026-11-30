@@ -17,7 +17,7 @@ export function buildSets(C) {
 
   function group(i, extra = 0) {
     const g = new THREE.Group(); scene.add(g);
-    const S = SET[i]; cullables.push({ obj: g, test: () => inVis(S.k, S.s0 - S.ext - 62 - extra, S.s0 + S.ext + 62 + extra) });
+    const S = SET[i]; cullables.push({ obj: g, test: () => inVis(S.k, S.s0 - S.ext - 8 - extra, S.s0 + S.ext + 8 + extra) });
     return g;
   }
   const add = (g, mesh) => { mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); g.add(mesh); return mesh; };

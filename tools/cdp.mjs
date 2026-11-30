@@ -13,7 +13,7 @@ export async function launch(port = 9870, { width = 1280, height = 800 } = {}) {
   for (let k = 0; k < 50; k++, port++) { try { await fetch(`http://127.0.0.1:${port}/json/version`); } catch (e) { break; } }
   const dir = mkdtempSync(join(tmpdir(), 'liv-cdp-'));
   const proc = spawn(CHROME, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
-    `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+    `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
   let ver = null;
   for (let i = 0; i < 60 && !ver; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch (e) { await wait(250); } }
   if (!ver) throw new Error('chrome did not start');
@@ -22,6 +22,8 @@ export async function launch(port = 9870, { width = 1280, height = 800 } = {}) {
       const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
       const page = await connect(t.webSocketDebuggerUrl);
       await page.send('Runtime.enable'); await page.send('Log.enable'); await page.send('Page.enable');
+      // tests are always silent: Chrome runs with --mute-audio, and pages get a no-op audio context and speech
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; try { window.speechSynthesis.speak = () => {}; } catch (e) {} })();` });
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       await page.goto(url); return page;
     },
