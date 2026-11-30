@@ -1,0 +1,24 @@
+# GitHub Pages (Jekyll) publish settings. Static site: nothing here is built.
+# Keep dev tools, test scripts and notes out of the published site.
+exclude:
+  - tools
+  - tools-ant
+  - tools-body
+  - js/worlds/ant/tools
+  - js/worlds/body/tools
+  - js/worlds/phone/tools
+  - js/worlds/tree/tools
+  - js/worlds/volcano/tools
+  - WORLD-API.md
+  - README.md
+  - js/worlds/ant/PAGE-COPY.md
+  - js/worlds/ant/FACTS-SOURCES.md
+  - js/worlds/ant/NEEDS-FROM-ENGINE.md
+  - "**/*.md"
+  - "**/*.mjs"
+  - "**/*.bak"
+  - "**/*.orig"
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - CHROME-LOCK

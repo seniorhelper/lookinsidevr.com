@@ -1,0 +1,1 @@
+document.querySelectorAll('.menu-btn').forEach(function(b){b.addEventListener('click',function(){var n=document.getElementById('enter-bar');var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});});

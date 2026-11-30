@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VR Science Field Trips for Schools: Human Body, Volcano and More | LookInsideVR</title>
-<meta name="description" content="Browser-based VR field trips for Meta Quest classrooms. No installs, seated and hands-free, aligned to NGSS. Human body, tree, volcano and smartphone worlds.">
+<title>Virtual Field Trip VR for Schools: Free WebXR Science Rides | LookInsideVR</title>
+<meta name="description" content="Free-while-in-beta virtual field trips for Meta Quest classrooms. No installs, no accounts, seated and hands-free, aligned to NGSS.">
 <link rel="canonical" href="https://www.lookinsidevr.com/schools/">
 <meta property="og:type" content="website"><meta property="og:site_name" content="LookInsideVR">
-<meta property="og:title" content="VR Science Field Trips for Schools: Human Body, Volcano and More | LookInsideVR"><meta property="og:description" content="Browser-based VR field trips for Meta Quest classrooms. No installs, seated and hands-free, aligned to NGSS. Human body, tree, volcano and smartphone worlds.">
+<meta property="og:title" content="Virtual Field Trip VR for Schools: Free WebXR Science Rides | LookInsideVR"><meta property="og:description" content="Free-while-in-beta virtual field trips for Meta Quest classrooms. No installs, no accounts, seated and hands-free, aligned to NGSS.">
 <meta property="og:url" content="https://www.lookinsidevr.com/schools/"><meta property="og:image" content="https://www.lookinsidevr.com/img/og.jpg">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Virtual Field Trip VR for Schools: Free WebXR Science Rides | LookInsideVR"><meta name="twitter:description" content="Free-while-in-beta virtual field trips for Meta Quest classrooms. No installs, no accounts, seated and hands-free, aligned to NGSS."><meta name="twitter:image" content="https://www.lookinsidevr.com/img/og.jpg">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/img/icon-180.png">
 <meta name="theme-color" content="#ff2d8a">
 <link rel="stylesheet" href="/css/site.css">
@@ -27,7 +29,7 @@
     <a href="/play/?w=volcano"><span class="dot" style="background:#d9480f"></span>Volcano</a>
     <a href="/play/?w=phone"><span class="dot" style="background:#0e7fa6"></span>Smartphone</a>
     <a href="/play/?w=ant"><span class="dot" style="background:#b3261e"></span>Ant Colony</a>
-    <a href="/schools/">For Schools</a>
+    <a href="/schools/">For Schools</a><a href="/mission/">Mission</a><a href="/coming-soon/">Coming soon</a>
   </nav>
 </div></header>
 <main id="main">
@@ -37,12 +39,14 @@
     <p class="kicker">For teachers, schools and museums</p>
     <h1>VR science field trips. <em>No bus required.</em></h1>
     <p class="lede">Open a link, put on a headset, and the whole class rides inside the human body.</p>
+    <p class="beta"><b>Free while in beta</b> · Explore or Mission mode · No account needed</p>
     <div class="ctas"><a class="btn primary" href="#inquiry">Ask about classroom programs</a><a class="btn call" href="tel:+18004818638">Call 1-800-481-8638</a><a class="btn" href="/play/?w=body">Try it yourself</a></div>
   </div>
   <div class="hero-art"><img src="/img/body-3.jpg" width="1200" height="750" alt="Inside the liver stop of the human body ride" fetchpriority="high"><span class="tag">The liver stop</span></div>
 </div></section>
 <section><div class="wrap">
   <h2>Why teachers like it</h2>
+  <p class="sub">All five rides are free while in beta. Every ride has an Explore mode and a Mission mode with short quizzes, find-it targets and a badge. Progress stays on the student's own device, with no accounts.</p>
   <div class="grid g3">
     <div class="card"><h3>Nothing to install</h3><p>It runs in the Meta Quest Browser. Share one link and every headset is ready.</p></div>
     <div class="card"><h3>Seated and hands-free</h3><p>Students stay in their seats and select with their eyes. No controllers to hand out or charge.</p></div>
@@ -73,25 +77,19 @@
     <p class="full" id="form-note" style="margin:0;color:var(--muted);font-size:14px">This opens your email app with your details filled in.</p>
   </form>
 </div></section>
-<script>
-document.getElementById('school-form').addEventListener('submit',function(e){e.preventDefault();var f=new FormData(this),lines=[];f.forEach(function(v,k){lines.push(k+': '+v)});
-var to=['info','eyetoad.com'].join('@');location.href='mailto:'+to+'?subject='+encodeURIComponent('LookInsideVR classroom inquiry')+'&body='+encodeURIComponent(lines.join('\n'));
-document.getElementById('form-note').textContent='Thanks! If your email app did not open, call 1-800-481-8638.';});
-</script>
+<script src="/s/schools.js" defer></script>
 </main>
 <footer><div class="wrap">
   <div class="cols">
     <div><a class="logo" href="/" style="color:#fff"><svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ff2d8a"/><ellipse cx="32" cy="32" rx="22" ry="14" fill="#fff"/><circle cx="32" cy="32" r="10" fill="#00d4ff"/><circle cx="32" cy="32" r="4.5" fill="#0f1b2e"/><circle cx="35" cy="29" r="2" fill="#fff"/></svg><span>LookInside<b>VR</b></span></a>
-      <p>Seated, hands-free virtual reality field trips inside the human body, a tree, a volcano and a smartphone. Headquartered in Denver, Colorado, built for curious minds worldwide.</p>
+      <p>Free-while-in-beta, seated, hands-free virtual reality field trips inside the human body, a tree, a volcano, a smartphone and an ant colony. Headquartered in Denver, Colorado, built for curious minds worldwide.</p>
       <p>1001 Bannock St #660, Denver, CO 80204 · <a href="tel:+18004818638">1-800-481-8638</a></p></div>
     <div><h4>Worlds</h4><ul><li><a href="/human-body/">The Human Body</a></li><li><a href="/inside-a-tree/">Inside a Tree</a></li><li><a href="/inside-a-volcano/">Inside a Volcano</a></li><li><a href="/inside-a-smartphone/">Inside a Smartphone</a></li><li><a href="/inside-an-ant-colony/">Inside an Ant Colony</a></li></ul></div>
-    <div><h4>More</h4><ul><li><a href="/schools/">For schools</a></li><li><a href="/#how">How to play</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/#mission">Mission and blueprint</a></li></ul></div>
+    <div><h4>More</h4><ul><li><a href="/schools/">For schools</a></li><li><a href="/#how">How to play</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/mission/">Mission and blueprint</a></li><li><a href="/coming-soon/">Coming soon</a></li></ul></div>
   </div>
   <p style="margin:26px 0 0;font-size:13px;color:#93a1bb">© 2026 LookInsideVR. All 3D models, art and sounds are original. Meta Quest is a trademark of Meta Platforms, Inc. This site is not affiliated with Meta.</p>
-  <div class="sig"><span class="heart" aria-hidden="true"></span><a href="https://www.eyetoad.com/">Need a website?</a></div>
+  <div class="sig"><span class="heart" aria-hidden="true"></span><a href="https://www.eyetoad.com/" rel="noopener noreferrer">Need a website?</a></div>
 </div></footer>
-<script>
-document.querySelectorAll('.menu-btn').forEach(function(b){b.addEventListener('click',function(){var n=document.getElementById('enter-bar');var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');});});
-</script>
+<script src="/s/menu.js" defer></script>
 </body>
 </html>
