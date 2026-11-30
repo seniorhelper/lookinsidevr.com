@@ -45,6 +45,9 @@ export default {
 - Classic v1 worlds keep `NoToneMapping`, because their MeshBasic/Points decor would shift colour under ACES. The engine UI (panels, buttons, guide, reticle, comfort frame) is not tone mapped in either mode.
 - `ctx.pmrem` is a ready `THREE.PMREMGenerator(renderer)`. Typical use: build a small env scene, `scene.environment = ctx.pmrem.fromScene(envScene, 0.04).texture`, then dispose the env scene. Do it once in `build`, never per frame.
 - Custom `ShaderMaterial`s are only tone mapped if your fragment shader includes `#include <tonemapping_fragment>` (put it before `#include <colorspace_fragment>`). Add it so they match your standard materials.
+- More ctx (getters, safe at any time): `ctx.riderS` (metres along the path), `ctx.beat` (heartbeats since start, same 0.857 s clock as the heartbeat sound, runs even with sound off), `ctx.pointScale` (pixels per unit for `Points` size, per eye in XR), `ctx.toneMappingSet` (true: the engine already set ACES; you may still change `renderer.toneMappingExposure` any time).
+- Optional world fields: `stops[i].u` (0..1, ascending) places a stop exactly instead of even spacing; `far` sets the camera draw distance (default 400 m).
+- Fog: the engine sets `scene.fog`, `scene.background` and `ENV.uFog/uFogD` once at start and never again, so worlds may animate them freely.
 - `particles: []` is safe (the engine no longer needs a particle def for its "see my self" model). `ctx.quality` is readable during `build`.
 - `stops[i].u` = where along the path each stop sits. Build your big set pieces there.
 - `frameAt(u, f)` gives position + tangent/normal/binormal at u. `L` = path length in meters.

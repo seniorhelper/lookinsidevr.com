@@ -58,7 +58,7 @@ scene.background = fogColor.clone();
 scene.fog = new THREE.FogExp2(fogColor, WORLD.fogDensity);
 ENV.uFog.value.copy(fogColor); ENV.uFogD.value = WORLD.fogDensity;
 
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 400);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, WORLD.far ?? 400);   // WORLD.far: optional draw distance (m)
 // rig = moves along the route. seat = recliner offset so "forward" is wherever you chose to look.
 const rig = new THREE.Group(), seat = new THREE.Group(); scene.add(rig); rig.add(seat); seat.add(camera);
 const uiAnchor = new THREE.Group(); rig.add(uiAnchor);
@@ -167,7 +167,8 @@ class SubCurve extends THREE.Curve {
   constructor(a, b) { super(); this.a = a; this.b = b; }
   getPoint(t, target = new THREE.Vector3()) { return curve.getPointAt(wrap(this.a + (this.b - this.a) * t), target); }
 }
-const stops = WORLD.stops.map((s, i) => ({ ...s, i, u: (i + 0.5) / WORLD.stops.length }));
+// stops are evenly spaced unless the world gives its own stops[i].u (0..1, ascending along the path)
+const stops = WORLD.stops.map((s, i) => ({ ...s, i, u: typeof s.u === 'number' ? wrap(s.u) : (i + 0.5) / WORLD.stops.length }));
 const decorUpdates = [], cullables = [], glows = [];
 stops.forEach(s => { s.Rc = s.radius || WORLD.chamberRadius; s.du = (s.Rc * 0.86) / L; });
 if (!WORLD.ownsScene) {
@@ -212,11 +213,16 @@ if (WORLD.ownsScene && WORLD.build) {
   const progress = f => { f = Math.max(shown, Math.min(1, +f || 0)); shown = f; if (fill) fill.style.width = (f * 100).toFixed(1) + '%'; if (pct) pct.textContent = Math.round(f * 100) + '%'; };
   if (load) load.hidden = false; if (playBtn) playBtn.disabled = true; progress(0);
   document.getElementById('world-name').textContent = WORLD.name; document.getElementById('world-blurb').textContent = WORLD.blurb || '';
+  const _pv2 = new THREE.Vector2();
   const tick = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 50); });
   await tick();   // let the "Building your world" card paint before heavy work starts
   try {
     worldHooks = (await WORLD.build({ THREE, scene, camera, rig, renderer, curve, L, R, frameAt, mkF, wrap, arcDist, stops, ENV, softMat, params,
-      pmrem: new THREE.PMREMGenerator(renderer), progress, tick, get quality() { return quality; } })) || {};
+      pmrem: new THREE.PMREMGenerator(renderer), progress, tick, toneMappingSet: true, get quality() { return quality; },
+      get riderS() { try { return riderS; } catch (e) { return 0; } },                      // metres along the path
+      get beat() { try { return beatN + beatT / BEAT; } catch (e) { return 0; } },          // heartbeats since start, same clock as the heartbeat sound
+      get pointScale() { const xc = renderer.xr.isPresenting ? renderer.xr.getCamera().cameras[0] : null; const c = xc || camera;   // px per unit for Points size (per eye in XR)
+        return c.projectionMatrix.elements[5] * (xc ? xc.viewport.w : renderer.getDrawingBufferSize(_pv2).y) / 2; } })) || {};
   } catch (e) {
     console.error('[liv] world build failed', e);
     if (WORLDS[WORLD_ID]) { location.replace(location.pathname + '?classic=1&w=' + WORLD_ID); await new Promise(() => {}); }
@@ -264,7 +270,7 @@ function buildParticles() {
   });
   applyQuality();
 }
-function applyQuality() { particleSets.forEach(ps => ps.mesh.count = Math.max(8, Math.round(ps.full * quality))); glows.forEach(g => g.visible = quality > 0.5); }
+function applyQuality() { particleSets.forEach(ps => ps.mesh.count = Math.min(ps.full, Math.max(8, Math.round(ps.full * quality)))); glows.forEach(g => g.visible = quality > 0.5); }
 const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), ps3 = new THREE.Vector3(1, 1, 1), pp = new THREE.Vector3(), pcol = new THREE.Color(), pf = mkF();
 function updateParticles(dt, riderS, flow) {
   particleSets.forEach(set => {
@@ -454,12 +460,14 @@ function tone(freq, dur, vol = 0.2, type = 'sine', slide = 0) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
-let beatT = 0, sparkT = 0;
+let beatT = 0, beatN = 0, sparkT = 0; const BEAT = 0.857;
 const PENTA = [262, 294, 330, 392, 440, 523, 587];
 function audioTick(dt) {
+  // heartbeat clock runs even with sound off, so worlds can sync to ctx.beat
+  let beatNow = false; beatT += dt; if (beatT > BEAT) { beatT -= BEAT; beatN++; beatNow = true; }
   if (!AC) return;
   whooshGain.gain.value += ((0.08 + Math.min(1, riderVel / 4) * 0.35) - whooshGain.gain.value) * Math.min(1, dt * 2);
-  if (WORLD.audio.heartbeat) { beatT += dt; if (beatT > 0.857) { beatT = 0; tone(58, 0.16, 0.5, 'sine', -18); setTimeout(() => tone(52, 0.14, 0.35, 'sine', -14), 230); } }
+  if (WORLD.audio.heartbeat) { if (beatNow) { tone(58, 0.16, 0.5, 'sine', -18); setTimeout(() => tone(52, 0.14, 0.35, 'sine', -14), 230); } }
   sparkT -= dt;
   if (sparkT < 0) {
     sparkT = 1.5 + Math.random() * 3; const k = WORLD.audio.sparkle;
