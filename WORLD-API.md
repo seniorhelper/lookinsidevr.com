@@ -1,11 +1,12 @@
-# LookInsideVR v2 — world module contract
+# LookInsideVR — world module contract (engine v3)
 
 Goal of v2: each ride must feel like *being inside a real place*, not a tube. Realistic materials, real lighting, layered effects, varied sets (open spaces, squeezes, big reveals). "Not generic." Target: a first-time rider says "wow" in the first 10 seconds.
 
 ## Ownership (who may edit what)
 | Area | Owner session |
 |---|---|
-| `js/app.js`, `js/decor.js`, `js/worlds.js`, `css/`, HTML pages, `play/`, `js/fx/` | **Engine** session only |
+| `js/app.js`, `js/decor.js`, `js/worlds.js`, `js/game/`, `js/fx/`, `play/`, `css/play.css`, `tools/` | **Engine** session only |
+| root HTML pages, landing pages, `css/site.css` | **Site** session only |
 | `js/worlds/<id>/` (and `assets/<id>/`) | the **<id> world** session only |
 | `WORLD-API.md` | Engine (others propose changes in their report) |
 
@@ -32,7 +33,7 @@ export default {
   async build(ctx) { ... return { update(dt, t, u, riderVel, state) {}, cullables: [{ obj, test: u => bool }] }; }   // may be sync or async
 };
 ```
-`ctx` = `{ THREE, scene, camera, rig, renderer, curve, L, R, frameAt(u,out), mkF(), wrap(u), arcDist(ua,ub), stops (with .u 0..1 along path), ENV, softMat, params, quality (getter 0.3..1), pmrem, progress(f), tick() }`.
+`ctx` = `{ THREE, scene, camera, rig, renderer, curve, L, R, frameAt(u,out), mkF(), wrap(u), arcDist(ua,ub), stops (with .u 0..1 along path), ENV, softMat, params, quality (getter 0.3..1), pmrem, progress(f), tick(), game, onQuality(fn), view }` (the last three are v3, see the v3 section).
 
 ### Loading (build may be async)
 - `build` may return a Promise; the engine `await`s it. While it runs, the start card shows a calm "Building your world… NN%" bar (no flashing, no spinner) and the Play / Enter VR buttons stay disabled.
@@ -52,10 +53,10 @@ export default {
 - `stops[i].u` = where along the path each stop sits. Build your big set pieces there.
 - `frameAt(u, f)` gives position + tangent/normal/binormal at u. `L` = path length in meters.
 - `update` is called every frame. **No allocation per frame** (no `new` in update), no per-frame canvas redraws.
-- `cullables`: engine toggles `.visible` every 0.3 s. Keep a generous margin (≥ 90 m) so nothing pops in view; use fog to hide the edge.
+- `cullables`: engine toggles `.visible` every 0.3 s of real time. Keep a generous margin (≥ 90 m) so nothing pops in view; use fog to hide the edge.
 
 Engine keeps: seat/recenter, gaze + dwell buttons, menus, info panels, toasts, map, guide, audio, comfort frame, speed, stops logic. Don't rebuild those.
-- Pop-up rules the engine enforces (don't fight them): every toast closes by itself within 10 s; the info panel shows only in `intro`/`stop`, settings only in `settings`; a waiting panel glides back in front of the rider if they look away for 1.5 s; the comfort frame draws under the UI. Keep your own meshes from hiding UI: UI uses `renderOrder` 10-20 with `depthTest: false`, so avoid `renderOrder` above 9 on scene objects.
+- Pop-up rules the engine enforces (don't fight them): every toast closes by itself within 10 s; the info panel shows only in `intro`/`stop`, settings only in `settings`, a Mission question only in `quiz`, the badge panel only in `badge`; the map closes itself (see v3); a waiting panel glides back in front of the rider if they look away for 1.5 s; the comfort frame draws under the UI. Keep your own meshes from hiding UI: UI uses `renderOrder` 10-20 with `depthTest: false`, so avoid `renderOrder` above 9 on scene objects.
 - `map.stops` should have one entry per stop. `update` is wrapped in try/catch: an exception logs once and the ride keeps going, but your world stops animating, so test it.
 
 ## Route graph: choose your path (optional)
@@ -113,35 +114,84 @@ map: { draw(ctx, w, h, sel), pos(segId, t, out), panel: [wM, hM], px: [w, h] }
 - **Sky visible from underground:** when a set is enclosed, nothing open must show through: close all geometry seams, fade fog/background to the enclosed colour before the opening leaves view, cull the sky dome when inside.
 - **Twitching / glitching objects (flash-safety bug):** no z-fighting (coplanar faces, decals: use `polygonOffset` or lift ≥ 1 mm in world scale), no LOD or mesh swaps within 30 m of the rider, no per-frame visibility toggling, no instance matrix updates that jump (animate smoothly, interpolate, never teleport an instance while in view), no shadow-acne-like noise on large surfaces, no high-frequency normal/texture detail that shimmers (use mipmaps + anisotropy, avoid sub-pixel bright speckles). Check by riding with `?fps=1` and watching for anything that pops or shimmers.
 
-## Game layer (engine provides; worlds opt in)
-At the start card the rider chooses **Explore** (default, calm, unchanged) or **Mission** (a learning game). Mission adds goals, gaze-to-find targets, a short quiz at stops, a score and a badge at the end. Progress is saved in `localStorage` (no accounts, no network).
+## Game layer (engine v3 provides; worlds opt in)
+The rider picks **Explore** (default: the calm ride, unchanged) or **Mission** (a learning game) on the start card, or with the `Mode` button on the in-headset intro panel. `?mode=mission` preselects Mission. Mission adds goals, gaze-to-find targets, one question when leaving a stop, a small score strip and a badge panel. Progress is saved in `localStorage` key `liv-game` (best score, badge, runs per world; no accounts, no network).
 
-World fields:
+World fields (all optional):
 ```js
-missions: [ { id:'eggs', title:'Find 3 egg piles', kind:'find', tag:'egg', count:3 },
-            { id:'quiz', title:'Answer 4 questions', kind:'quiz', count:4 } ],   // 2-4 per world, kid-friendly, short
+missions: [ { id:'eggs', title:'Find 3 egg piles', kind:'find', tag:'egg', count:3, short:'Eggs' },
+            { id:'quiz', title:'Answer 4 questions', kind:'quiz', count:4 },
+            { id:'tour', title:'Visit every stop',   kind:'visit' } ],              // 2-4 per world (the engine uses the first 4)
 badge: { title: 'Junior Myrmecologist', line: 'You explored a whole red ant colony.' },
 stops: [ { ..., quiz: { q: 'What do ants smell with?', choices: ['Antennae','Legs','Eyes'], answer: 0, why: 'Ant antennae carry thousands of smell sensors.' } } ]
 ```
 In `build`, register things the rider can find by looking at them:
 ```js
-ctx.game.target(object3d, { tag:'egg', label:'Egg pile', fact:'The queen lays all the eggs in the colony.', radius:0.4 })
+if (ctx.game) ctx.game.target(object3d, { tag:'egg', label:'Egg pile', fact:'The queen lays all the eggs in the colony.', radius:0.4, range:30, onFind(first) {} })
 ```
-- Engine makes targets gaze-pickable (dwell 0.8 s). In Mission mode: soft ring + counter + fact toast. In Explore mode: the fact toast only, no score, never pauses the ride.
-- `ctx.game` exists only from v3 engine; guard with `if (ctx.game)` so older engines still run.
-- Highlights must be gentle (no flash, ≤ 2 brightness changes per second, no strobing).
-- Facts in targets and quizzes follow the same rule as stops: verified, kid-friendly, sourced in the world's FACTS/NOTES file.
+- **`ctx.game`** = `{ target(obj, opts), mode ('explore' | 'mission'), score }`. It exists only on a v3 engine, so guard with `if (ctx.game)`. `target` returns nothing; use `onFind(first)` to react (`first` is true the first time it is found in a Mission run).
+- **Targets.** `obj` is an `Object3D` (its world position is the centre, read every frame, so it may move) or a plain `{x,y,z}` world point. `radius` (default 0.4) is the pick sphere in world units; `range` (default 30) is how close the rider must be. A target whose object or any parent is hidden (for example by your cullables) cannot be picked and shows no ring. There is **no occlusion test**: keep `range` short enough that a target is not picked through a wall. Far targets get aim help (never smaller than about 2.6 degrees).
+- **Picking.** A steady gaze of 0.8 s (the reticle ring fills). Buttons always win over targets. Targets can be picked while riding and while stopped (not through the stop panel), never during the intro, a fork choice, settings, a question or the badge panel. After a pick the same target rests for 15 s.
+- **Mission mode:** the nearest 5 unfound targets in range carry a soft ring (eases in and out, slow 0.25 Hz shimmer of about 6 %, drawn with depth test so walls hide it). A find gives a chime, the ring blooms green and fades over 0.9 s, and a fact toast shows `label · n of count` plus the fact (closes by itself in 7 s). Score: find 10, right answer 20, stop visited 5, mission complete 50.
+- **Explore mode:** looking at a target shows its fact toast and nothing else: no rings, no score, no state change, the ride never pauses.
+- **Questions.** In Mission mode, pressing Continue (or Done) at a stop that has `quiz` shows the question first: 2-4 big gaze buttons (3 recommended; keep each answer under about 24 characters and the question under about 90), then "Correct!" or "Not quite. The answer is: ..." with the `why` line and a Continue button. After an answer the ride moves on by itself after 14 s. A wrong answer scores nothing and the question is asked again the next time the rider visits that stop. A `Skip question` button is always there. Mission mode always stops at stops, even with Tour style "Just ride".
+- **Missions.** All of a world's missions run at once. `find` counts targets with that `tag`; `quiz` counts right answers; `visit` counts different stops visited. Counts are trimmed to what the world really has (a `find` mission with no matching targets is dropped). If the world gives no usable missions the engine builds them: a quiz mission when stops have `quiz` (up to 4), a find mission for each of the two most common target tags (up to 3 each), and "Visit every stop" only when there is nothing else (graph worlds: the stops on the default loop).
+- **Score strip.** A small dark pill sits just above the glance-down menu (star + score + `short n/count` per mission). It is redrawn only when something changes.
+- **Badge panel.** Shown when the rider leaves a stop after (a) every mission is complete: "Badge earned", your `badge` title and line (default: "<short> Explorer"), or (b) one lap without finishing (loop worlds: every stop visited; graph worlds: 90 % of the default loop ridden): "Lap complete" with the checklist. Buttons: `Keep riding`, `Play again` (new run). It closes by itself after 45 s.
+- Your world's `update` receives `state === 'stop'` during a question or the badge panel, so existing stop logic keeps working.
+- Facts in targets and questions follow the same rule as stops: verified, kid-friendly, sourced in the world's FACTS/NOTES file.
 
-## See yourself (engine provides; worlds supply the model)
-Settings + HUD get a **View** button: **My eyes** (default) / **Behind me**. "Behind me" places the camera on a rigid boom 1.6 m behind and 0.5 m above the seat (scaled to the world), attached to the rig, so it moves exactly with the ride (no lag, no extra motion = comfortable). The rider then sees their avatar.
+## See yourself (engine v3 provides; worlds supply the model)
+The glance-down menu has a **View** button and settings has a **View** row: **My eyes** (default on every visit) / **Behind me**. "Behind me" moves the rider's eyes onto a rigid boom, by default 1.6 m behind and 0.5 m above the seat, times `scale`. The boom is a parent of the seat and of all UI inside the rig, so it moves exactly with the ride (no lag, no added motion), head turning still works, and menus stay in front of the eyes. The switch fades to dark (0.35 s), holds 0.12 s, fades back (0.35 s), then rests 0.8 s before another switch is accepted, so it can never flash.
 ```js
 avatar(ctx) { const g = new ctx.THREE.Group(); /* the rider: an ant, a blood cell pod, a water droplet... */ return { obj: g, update(dt, t, speed) {} }; }
+scale: 1,            // optional: multiplies the default boom and the default pod (use < 1 for tight tunnels)
+boom: [1.6, 0.5],    // optional: [metres back, metres up], overrides the default boom
 ```
-Engine parents `obj` to the seat; visible only in "Behind me". If a world has no `avatar`, the engine shows its default ride pod. Keep the avatar ≤ 15k triangles, ≤ 3 draw calls, and make it the hero of the world (ant: the red ant you ride / are).
+- The engine parents `obj` to the rig at the rider's seat. **Origin = the rider's eyes in "My eyes", -Z = ride direction, +Y = up.** The rig only yaws with the route (it never pitches or rolls); pitch your avatar yourself in `update` if you want it to follow slopes.
+- `obj` is visible only in "Behind me"; `update` is called only then. `avatar` runs once, right after `build` (same `ctx`). Returning a bare `Object3D` is fine. If `avatar` is missing or throws, the engine shows its default ride pod (`js/fx/pod.js`: glass-topped pod with the rider inside, 4 draw calls, about 3k triangles).
+- Budget: at most 15k triangles and 3 draw calls. Make it the hero of the world.
+- `ctx.view` is `'eyes'` or `'behind'`. In "Behind me", `camera` is on the boom, so effects that follow `camera` follow the boom; things parented to `ctx.rig` stay at the rider.
+- Check your tightest space in "Behind me": the boom can poke through a low ceiling or a sharp bend. Fix with `scale` or `boom`.
+
+## Other v3 engine behaviour worlds should know
+- **Map can never trap the rider.** The map has its own `Close map` gaze button, closes when a stop panel, fork choice, settings, question or badge panel opens, closes on Continue, and closes by itself 20 s after it was opened.
+- **Culling tick** now runs every 0.3 s of real time (it used to count the capped `dt`, so slow machines refreshed late). Workarounds that recompute visibility inside a cullable test still work but are no longer needed.
+- **Quality governor.** In VR, if the smoothed frame time stays more than 18 % over the display's frame budget for 3 s, `ctx.quality` steps down one notch (1, 0.8, 0.6, 0.45, 0.3). It may step back up once after 30 good seconds; if it has to drop again it stays down for the session, so quality never see-saws. At the lowest notch it asks the headset for 72 Hz once, if supported. `ctx.onQuality(fn)` calls `fn(quality)` on every change: scale particle counts and effect layers there, smoothly, never geometry within 30 m. `?noadapt=1` turns it off; `?gov=1` runs it on a desktop for testing.
+- **XR rendering (checked in the three r160 source the site ships):** with WebXR layers (Meta Quest Browser) the eye buffers are a projection layer rendered through a **4x multisampled** target because the renderer is created with `antialias: true`, so `alphaToCoverage` hair gets soft edges. **Fixed foveation is 1 (maximum)**: three stores it and applies it to the layer inside `setSession`; the engine sets it before the session starts and again right after.
+- **`?perf=1`** shows a small head-locked readout (works in the headset): fps, smoothed frame ms, worst frame of the last half second, app (JavaScript + draw submission) ms, quality, draw calls, triangles, textures, geometries, shader programs. In VR, calls and triangles are both eyes together. `?fov=0..1` and `?xrscale=0.5..1.5` change foveation and eye-buffer scale for measuring only (use them to tell fragment-bound from vertex-bound).
+- **Comfort frame.** The edge vignette was never drawn before v3 (a comment had swallowed the line that attached it). It works now, draws only the outer band of the view (no fill cost in the centre), eases in and out, and defaults to **Off** so the ride looks the way it was approved on the headset. The 60-second lap still forces it on. Riders can pick Light or Strong in settings.
+- **UI polish:** panels and toasts ease in over 0.25 s; buttons grow smoothly on hover; button text is drawn at twice the old resolution; the reticle sits at the depth of whatever is under it; all panel textures are uploaded before the ride starts (no hitch at the first stop).
+- **Preload.** `js/app.js` holds a short preload list for `assets/ant/` (meshes as fetch, textures as image) so the 11 MB starts downloading while modules load. If the ant world renames or adds an asset file, tell the engine helper (a stale name shows as a 404 console error).
+- **Play page security.** `play/index.html` has a Content-Security-Policy: scripts, styles, images, media and fetches from this site only (`data:`/`blob:` images, `blob:` media and workers allowed). Worlds must not load anything from another host, must not create `<style>` tags or `style="..."` attributes (set `element.style.x` from script instead), and must not use `eval` or `new Function`. The policy carries the sha256 of the inline import map: after touching that tag run `node tools/csp-hash.mjs --write`.
+- Scene graph: `scene > rig > view (boom) > seat > camera`, UI also under `view`. `ctx.rig` is unchanged for worlds.
 
 ## Optional world fields added in v3
-`scale` (metres per rider-eye unit, used for boom size; default 1), `enclosed(u)` → bool (engine hides UI sky effects; worlds use for their own fog).
+`missions`, `badge`, `stops[i].quiz`, `avatar(ctx)`, `scale`, `boom` (all described above). `enclosed(u)` is reserved: the engine does not read it yet.
+
+## GPU headroom: what the engine checked and changed (v3)
+- Headset numbers at the top of this section are from the v2 ride. **v3 has not been measured on a headset yet.** Ride with `?perf=1` and OVR Metrics, then try `?xrscale=0.9` once: a big GPU drop means fragment-bound (cut overdraw and shader cost), no drop means vertex-bound (cut triangles).
+- Already at the cheapest safe settings, confirmed in source: foveation 1, 4x MSAA through the layer path, no post-processing, no shadow maps from the engine.
+- Engine fill cost is now lower than v2 in the normal ride: no "see my self" mesh, the comfort frame draws no centre pixels and is off by default, panels exist only while stopped. The always-on UI is the 7-button menu strip, the reticle and (Mission) the score pill and up to 5 thin rings.
+- The governor above protects frame rate when a world is too heavy, but it cannot make a heavy fragment shader cheap. Worlds still own the 80 % GPU target.
+
+## Draw numbers measured in v3 (headless Chrome, software GL, 1280x800, one eye, stop panel and menu included)
+Budget is 120 calls and 400k triangles. In VR both eyes are drawn, so `?perf=1` shows about double.
+
+| World | At intro | Per stop (calls / triangles) |
+|---|---|---|
+| ant | 50 / 379k | 48/375k, 49/374k, **63/413k (stop 3 is over the 400k budget)**, 48/232k, 41/198k, 57/360k, 53/191k |
+| body | 38 / 270k | 40/272k, 67/321k, 58/263k, 75/352k, 86/355k, 72/317k, 65/298k, 64/262k, 48/180k, 62/210k |
+| tree | 33 / 218k | not measured per stop |
+| phone | 47 / 285k | not measured per stop |
+| volcano | 36 / 119k | not measured per stop |
+
+Frame times on software GL say nothing about the headset and are not listed. App (JavaScript) time in these runs was 2 to 3 ms per frame.
 
 ## Testing (v3)
-- **One headless Chrome at a time on this PC (6 GB RAM).** Before launching one, create the lock file `C:\Users\zachw\Sites\lookinsidevr-wt\CHROME-LOCK` containing your helper name; if it exists, wait and retry every 60 s (max 20 min, then report). Delete it when your Chrome exits. Always `--mute-audio`. Never leave Chrome or http.server running when you finish.
-- Each worktree serves its own folder on its own port (engine 8771, site 8772, ant 8773, body 8774, tree 8775, phone 8776, volcano 8777).
+- **One headless Chrome at a time on this PC (6 GB RAM).** Use `node tools/with-lock.mjs <helper-name> <command...>`: it waits for `C:\Users\zachw\Sites\lookinsidevr-wt\CHROME-LOCK` (retry every 60 s, gives up after 20 min), runs the command and always removes the lock. Chrome is always launched with `--mute-audio`. Never leave Chrome or http.server running when you finish.
+- Each worktree serves its own folder on its own port (engine 8771, site 8772, ant 8773, body 8774, tree 8775, phone 8776, volcano 8777). Set `LIV_CDP_PORT` to your own debug port.
+- `node tools/page-check.mjs <base> <shotDir> "/play/?w=<id>"`: console errors and Content-Security-Policy violations (both must be zero) plus a screenshot.
+- `node tools/popup-test.mjs <base> <id> ""` (use `LIV_W=640 LIV_H=400` on software GL; below about 4 fps its gaze checks time out): every stop, menu, fork, the map rules above and the View button, all by gaze dwell.
+- `node tools/game-test.mjs <base> <id> <shotDir>`: Mission mode end to end (it adds its own test targets and questions through `__liv.game`, nothing is left in the world), Explore stays calm, View fade, `?perf=1`, per-stop draw numbers, CSP.
+- QA hooks added in v3: `__liv.setView(0|1)`, `__liv.setMode('mission'|'explore')`, `__liv.perf()`, `__liv.game.state()`, `__liv.game.addTarget(metresAhead, opts)`, `__liv.game.setQuiz(stopIndex, quiz)`, `__liv.game.aim(targetIndex)`, and `__liv.ui()` now also reports `quiz`, `badge`, `mode`, `view`, `mapLife`.

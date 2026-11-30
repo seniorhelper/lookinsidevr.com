@@ -1,12 +1,18 @@
-// LookInsideVR ride engine v1.1 — seated, hands-free, recliner-ready, comfort-first.
+// LookInsideVR ride engine v3 — seated, hands-free, recliner-ready, comfort-first. World contract: WORLD-API.md
 import * as THREE from 'three';
 import { WORLDS } from './worlds.js';
 import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js';
+import { createGame } from './game/game.js';
+import { buildPod } from './fx/pod.js';
 
 const params = new URLSearchParams(location.search);
 // v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
 const WORLD_ID = (params.get('w') || 'body').replace(/[^a-z0-9_-]/gi, '');
 let WORLD = WORLDS[WORLD_ID] || null, hasV2 = false;
+// start the big downloads now, while the modules are still loading (same files the world asks for in build)
+const PRELOAD = { ant: { fetch: ['ant_lod0.bin', 'ant_lod1.bin', 'ant_lod2.bin', 'queen_lod0.bin', 'ant_hair.bin'], image: ['ant_col.png', 'ant_nrm.png', 'sand_a.png', 'sand_n.png', 'soil_a.png', 'soil_n.png'] } };
+if (PRELOAD[WORLD_ID] && !params.has('classic')) for (const as of ['fetch', 'image']) PRELOAD[WORLD_ID][as].forEach(f => {
+  const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.crossOrigin = 'anonymous'; l.href = `/assets/${WORLD_ID}/${f}`; document.head.appendChild(l); });
 if (!params.has('classic') || !WORLD) {
   try { const m = await import(`./worlds/${WORLD_ID}/world.js`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
   catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message); }
@@ -26,9 +32,12 @@ let quality = 1;   // declared before WORLD.build so ctx.quality is readable dur
 document.title = WORLD.name + ' — LookInsideVR';
 
 /* ---------------- settings (saved per viewer) ---------------- */
-const DEFAULTS = { speed: 0, frame: 1, turn: 1, particles: 1, narrate: 0, auto: 0, tour: 0, mycell: 0 };
+// vig: comfort frame (edge vignette). It was never actually drawn before v3 (a comment had swallowed the line that added it),
+// so it now defaults to Off to keep the ride looking the way it was approved; riders can turn it on in settings.
+const DEFAULTS = { speed: 0, vig: 0, turn: 1, particles: 1, narrate: 0, auto: 0, tour: 0, view: 0 };
 let S = { ...DEFAULTS };
 try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('liv-settings') || '{}') }; } catch (e) {}
+S.view = 0;   // every visit starts in "My eyes"
 const saveSettings = () => { try { localStorage.setItem('liv-settings', JSON.stringify(S)); } catch (e) {} };
 const SPEEDS = [1.1, 2.0, 3.2];            // meters per second: Gentle / Cruise / Quick
 const SPEED_NAMES = ['Gentle', 'Cruise', 'Quick'];
@@ -60,8 +69,9 @@ ENV.uFog.value.copy(fogColor); ENV.uFogD.value = WORLD.fogDensity;
 
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, WORLD.far ?? 400);   // WORLD.far: optional draw distance (m)
 // rig = moves along the route. seat = recliner offset so "forward" is wherever you chose to look.
-const rig = new THREE.Group(), seat = new THREE.Group(); scene.add(rig); rig.add(seat); seat.add(camera);
-const uiAnchor = new THREE.Group(); rig.add(uiAnchor);
+// view = the camera boom: (0,0,0) for "My eyes", up and back for "Behind me". It carries the seat and all UI, so menus stay in front of the eyes.
+const rig = new THREE.Group(), view = new THREE.Group(), seat = new THREE.Group(); scene.add(rig); rig.add(view); view.add(seat); seat.add(camera);
+const uiAnchor = new THREE.Group(); view.add(uiAnchor);
 
 /* ---------------- path ---------------- */
 // Optional route graph (WORLD.segments + WORLD.junctions, see WORLD-API.md "Route graph"): the rider follows one
@@ -310,7 +320,10 @@ stops.forEach(s => {
 });
 } // end classic scene
 // v2 world module builds its own scene (sets, materials, lights, effects). Contract: WORLD-API.md
-let worldHooks = null;
+let worldHooks = null, ctx = null, game = null, viewMode = 0;
+// ctx.game works during build, before the game layer and its panels exist: early targets are queued and handed over
+const earlyTargets = [], qualityFns = [];
+const gameAPI = { target(obj, o) { if (game) game.target(obj, o); else earlyTargets.push([obj, o]); }, get mode() { return game ? game.mode : 'explore'; }, get score() { return game ? game.score : 0; } };
 if (WORLD.ownsScene && WORLD.build) {
   const load = document.getElementById('loading'), fill = document.getElementById('load-fill'), pct = document.getElementById('load-pct'), playBtn = document.getElementById('play-screen');
   let shown = 0;
@@ -321,12 +334,14 @@ if (WORLD.ownsScene && WORLD.build) {
   const tick = () => new Promise(r => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 50); });
   await tick();   // let the "Building your world" card paint before heavy work starts
   try {
-    worldHooks = (await WORLD.build({ THREE, scene, camera, rig, renderer, curve, L, R, frameAt, mkF, wrap, arcDist, stops, ENV, softMat, params,
+    ctx = { THREE, scene, camera, rig, renderer, curve, L, R, frameAt, mkF, wrap, arcDist, stops, ENV, softMat, params,
       pmrem: new THREE.PMREMGenerator(renderer), progress, tick, toneMappingSet: true, get quality() { return quality; }, route: routeAPI,
+      game: gameAPI, onQuality(fn) { if (typeof fn === 'function') qualityFns.push(fn); }, get view() { return viewMode ? 'behind' : 'eyes'; },   // v3
       get riderS() { try { return riderS; } catch (e) { return 0; } },                      // metres along the path
       get beat() { try { return beatN + beatT / BEAT; } catch (e) { return 0; } },          // heartbeats since start, same clock as the heartbeat sound
       get pointScale() { const xc = renderer.xr.isPresenting ? renderer.xr.getCamera().cameras[0] : null; const c = xc || camera;   // px per unit for Points size (per eye in XR)
-        return c.projectionMatrix.elements[5] * (xc ? xc.viewport.w : renderer.getDrawingBufferSize(_pv2).y) / 2; } })) || {};
+        return c.projectionMatrix.elements[5] * (xc ? xc.viewport.w : renderer.getDrawingBufferSize(_pv2).y) / 2; } };
+    worldHooks = (await WORLD.build(ctx)) || {};
   } catch (e) {
     console.error('[liv] world build failed', e);
     if (WORLDS[WORLD_ID]) { location.replace(location.pathname + '?classic=1&w=' + WORLD_ID); await new Promise(() => {}); }
@@ -374,7 +389,8 @@ function buildParticles() {
   });
   applyQuality();
 }
-function applyQuality() { particleSets.forEach(ps => ps.mesh.count = Math.min(ps.full, Math.max(8, Math.round(ps.full * quality)))); glows.forEach(g => g.visible = quality > 0.5); }
+function applyQuality() { particleSets.forEach(ps => ps.mesh.count = Math.min(ps.full, Math.max(8, Math.round(ps.full * quality)))); glows.forEach(g => g.visible = quality > 0.5);
+  qualityFns.forEach(f => { try { f(quality); } catch (e) {} }); }
 const pm = new THREE.Matrix4(), pq = new THREE.Quaternion(), ps3 = new THREE.Vector3(1, 1, 1), pp = new THREE.Vector3(), pcol = new THREE.Color(), pf = mkF();
 function updateParticles(dt, riderS, flow) {
   particleSets.forEach(set => {
@@ -392,10 +408,6 @@ function updateParticles(dt, riderS, flow) {
     mesh.instanceMatrix.needsUpdate = true; if (def.colorByU && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
 }
-/* optional: see your own cell just below your view */
-const d0 = WORLD.particles[0] || { type: 'sphere', size: 0.2, color: 0xffffff };
-const myCell = new THREE.Mesh(particleGeo(d0.type, 0.2), particleMat(d0)); myCell.position.set(0, -0.36, -1.2); myCell.renderOrder = 5; rig.add(myCell);
-
 /* ---------------- comfort frame: a soft cell-membrane edge, measured in viewing angle ---------------- */
 const frameMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,
   uniforms: { uStrength: { value: 0.4 }, uColor: { value: new THREE.Color(WORLD.membrane) }, uTime: ENV.uTime },
@@ -407,7 +419,13 @@ const frameMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false,
     gl_FragColor=vec4(uColor*(0.5+0.4*wob), a*clamp(uStrength*1.3,0.0,0.97));
     #include <colorspace_fragment>
   }` });
-const comfortFrame = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 20), frameMat); comfortFrame.renderOrder = 5;   // below the UI (10/20) so menus and buttons are never dimmed by the frame comfortFrame.frustumCulled = false; camera.add(comfortFrame);
+// Only the band of the sphere that can ever be tinted is drawn (0.5 to 1.6 rad off the view axis), so the centre of view costs no fill.
+const comfortFrame = new THREE.Mesh(new THREE.SphereGeometry(0.5, 40, 10, 0, Math.PI * 2, 0.5, 1.1).rotateX(-Math.PI / 2), frameMat);
+comfortFrame.renderOrder = 5;   // below the UI (10/20) so menus and buttons are never dimmed by the frame
+comfortFrame.frustumCulled = false; comfortFrame.visible = false; camera.add(comfortFrame);
+/* view-change fade: a dark shell around the eyes, eased up and down (never a hard cut) */
+const fadeMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.BackSide });
+const fadeShell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 10), fadeMat); fadeShell.renderOrder = 3000; fadeShell.frustumCulled = false; fadeShell.visible = false; camera.add(fadeShell);
 
 /* ---------------- gaze reticle with dwell ring ---------------- */
 const DWELL = 1.1;
@@ -423,16 +441,17 @@ const reticleMat = new THREE.ShaderMaterial({ transparent: true, depthTest: fals
     float a = max(dot_*0.95, ring*(uHover>0.5 ? (0.35+0.65*filled) : 0.0));
     gl_FragColor=vec4(col,a); }` });
 const reticle = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.06), reticleMat);
-reticle.position.z = -1.4; reticle.renderOrder = 1000; camera.add(reticle);
+reticle.position.z = -2; reticle.scale.setScalar(2 / 1.4); reticle.renderOrder = 1000; camera.add(reticle);
+let retDist = 2, pickDist = 2;   // the reticle rides at the depth of what you look at, so it never doubles against a panel
 
 /* ---------------- canvas UI ---------------- */
-const interactives = [];
+const interactives = [], uiTex = [];
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif';
 function canvasPanel(wM, hM, pxW, pxH) {
   const cv = document.createElement('canvas'); cv.width = pxW; cv.height = pxH;
   const ctx = cv.getContext('2d'); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
-  mesh.renderOrder = 10;
+  mesh.renderOrder = 10; uiTex.push(tex);
   return { cv, ctx, tex, mesh };
 }
 function wrapText(ctx, text, x, y, maxW, lh, maxLines = 99) {
@@ -447,15 +466,16 @@ function wrapText(ctx, text, x, y, maxW, lh, maxLines = 99) {
 }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 const ACC = WORLD.uiAccent;
+const UIK = 2;   // button canvases are drawn at 2x (720 px per metre) so labels stay crisp in the headset
 class Button {
   constructor(label, w, h, onSelect) {
     this.label = label; this.onSelect = onSelect; this.hover = false; this.selected = false;
-    const scale = 360; this.p = canvasPanel(w, h, Math.round(w * scale), Math.round(h * scale));
+    this.p = canvasPanel(w, h, Math.round(w * 360 * UIK), Math.round(h * 360 * UIK)); this.grow = 1;
     this.mesh = this.p.mesh; this.mesh.renderOrder = 20; this.mesh.userData.button = this; this.draw(); interactives.push(this);
   }
   setLabel(l) { if (l !== this.label) { this.label = l; this.draw(); } }
   draw() {
-    const { ctx, cv } = this.p; const W = cv.width, H = cv.height;
+    const { ctx, cv } = this.p; const W = cv.width / UIK, H = cv.height / UIK; ctx.setTransform(UIK, 0, 0, UIK, 0, 0);
     ctx.clearRect(0, 0, W, H);
     rr(ctx, 4, 4, W - 8, H - 8, 8);
     ctx.fillStyle = this.selected ? ACC : (this.hover ? '#ffffff' : 'rgba(255,255,255,0.92)'); ctx.fill();
@@ -466,7 +486,7 @@ class Button {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(this.label, W / 2, H / 2 + 2);
     this.p.tex.needsUpdate = true;
   }
-  setHover(h) { if (h !== this.hover) { this.hover = h; this.draw(); this.mesh.scale.setScalar(h ? 1.06 : 1); } }
+  setHover(h) { if (h !== this.hover) { this.hover = h; this.draw(); } }   // the size change is eased in the main loop (no pop)
   setSelected(s) { if (s !== this.selected) { this.selected = s; this.draw(); } }
 }
 
@@ -494,19 +514,40 @@ function drawInfo({ kicker, title, body, footer, page }) {
   if (page) { ctx.textAlign = 'right'; ctx.fillStyle = '#6b7890'; ctx.font = `700 32px ${FONT}`; ctx.fillText(page, W - 60, H - 48); }
   info.tex.needsUpdate = true;
 }
-function showInfo(v) { info.mesh.visible = v; infoButtons.visible = v; guide.visible = v; }
+// panels ease in over a quarter second instead of popping (hide is immediate, so state and panel never disagree)
+const appearing = [];
+const setOpacity = (root, k) => root.traverse(o => { const m = o.material; if (m && m.isMeshBasicMaterial && m.transparent) m.opacity = k; });
+function appear(obj) { let a = appearing.find(x => x.obj === obj); if (!a) appearing.push(a = { obj, t: 0 }); a.t = 0; setOpacity(obj, 0); }
+function appearTick(dt) { for (let i = appearing.length - 1; i >= 0; i--) { const a = appearing[i]; a.t += dt; const k = Math.min(1, a.t / 0.25); setOpacity(a.obj, k * k * (3 - 2 * k)); if (k >= 1) appearing.splice(i, 1); } }
+function showInfo(v) { if (v && !info.mesh.visible) { appear(info.mesh); appear(infoButtons); } info.mesh.visible = v; infoButtons.visible = v; guide.visible = v; }
 
-/* toast: short messages that float above your view */
-const toastP = canvasPanel(1.0, 0.24, 1000, 240); toastP.mesh.position.set(0, 0.8, -1.9); toastP.mesh.visible = false; uiAnchor.add(toastP.mesh); let toastT = 0, toastTitle = '';
-// toasts always close by themselves; secs is clamped so no caller can make one linger
-const TOAST_MAX = 10;
+/* toast: short messages that float above your view. They ease in and out, and always close by themselves. */
+const toastP = canvasPanel(1.0, 0.24, 1000, 240); toastP.mesh.position.set(0, 0.8, -1.9); toastP.mesh.visible = false; uiAnchor.add(toastP.mesh);
+const factP = canvasPanel(1.15, 0.39, 1300, 440); factP.mesh.position.set(0, 0.86, -1.9); factP.mesh.visible = false; uiAnchor.add(factP.mesh);   // taller: a title plus a fact of up to three lines
+let toastT = 0, toastAge = 0, toastTitle = '', toastMesh = toastP.mesh;
+const TOAST_MAX = 10;   // secs is clamped so no caller can make one linger
+function raiseToast(mesh, title, secs) {
+  const other = mesh === toastP.mesh ? factP.mesh : toastP.mesh; other.visible = false;
+  toastAge = mesh.visible ? Math.max(toastAge, 0.25) : 0;   // replacing a toast that is already up never dips its brightness
+  toastMesh = mesh; mesh.visible = true; toastT = Math.min(TOAST_MAX, Math.max(0.5, secs)); toastTitle = title;
+}
+function hideToast() { toastT = 0; toastP.mesh.visible = false; factP.mesh.visible = false; }
 function toast(title, sub = '', secs = 4) {
   const { ctx, cv } = toastP; ctx.clearRect(0, 0, cv.width, cv.height); rr(ctx, 4, 4, cv.width - 8, cv.height - 8, 14);
   ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = ACC; ctx.stroke(); ctx.textAlign = 'center';
   let fs = 64; ctx.font = `800 ${fs}px ${FONT}`; while (ctx.measureText(title).width > cv.width - 60 && fs > 30) { fs -= 4; ctx.font = `800 ${fs}px ${FONT}`; }
   ctx.fillStyle = '#0f1b2e'; ctx.fillText(title, cv.width / 2, sub ? 104 : 142);
   if (sub) { fs = 38; ctx.font = `600 ${fs}px ${FONT}`; while (ctx.measureText(sub).width > cv.width - 60 && fs > 22) { fs -= 2; ctx.font = `600 ${fs}px ${FONT}`; } ctx.fillStyle = '#33415c'; ctx.fillText(sub, cv.width / 2, 172); }
-  toastP.tex.needsUpdate = true; toastP.mesh.visible = true; toastT = Math.min(TOAST_MAX, Math.max(0.5, secs)); toastTitle = title;
+  toastP.tex.needsUpdate = true; raiseToast(toastP.mesh, title, secs);
+}
+function factToast(title, body = '', secs = 7) {
+  const { ctx, cv } = factP, W = cv.width, H = cv.height; ctx.clearRect(0, 0, W, H); rr(ctx, 4, 4, W - 8, H - 8, 18);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = ACC; ctx.stroke(); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  let fs = 60; ctx.font = `800 ${fs}px ${FONT}`; while (ctx.measureText(title).width > W - 80 && fs > 30) { fs -= 4; ctx.font = `800 ${fs}px ${FONT}`; }
+  ctx.fillStyle = '#0f1b2e'; ctx.fillText(title, W / 2, 96);
+  fs = 42; ctx.font = `600 ${fs}px ${FONT}`; while (fs > 28 && ctx.measureText(body).width > (W - 90) * 2.8) { fs -= 2; ctx.font = `600 ${fs}px ${FONT}`; }
+  ctx.fillStyle = '#33415c'; wrapText(ctx, body, W / 2, 96 + fs * 1.75, W - 90, fs * 1.28, 3);
+  factP.tex.needsUpdate = true; raiseToast(factP.mesh, title, secs);
 }
 
 /* guide character */
@@ -520,10 +561,11 @@ const hudPlay = new Button('Pause', 0.24, 0.1, () => togglePause());
 const hudSpeed = new Button('Speed: ' + SPEED_NAMES[S.speed], 0.32, 0.1, () => { S.speed = (S.speed + 1) % 3; saveSettings(); syncSettingsUI(); });
 const hudSettings = new Button('Settings', 0.26, 0.1, () => { if (state === 'lap') endLap(true); else openSettings(); });
 const hudMap = new Button('Map', 0.17, 0.1, () => setMap(!mapPanel.mesh.visible));
+const hudView = new Button('View', 0.18, 0.1, () => setView(viewMode ? 0 : 1));
 const hudCenter = new Button('Recenter', 0.26, 0.1, () => startRecenter());
 let exitArm = 0, exitNeedLeave = false;   // exit takes two separate looks, so a resting gaze can never end the ride
 const hudExit = new Button('Exit', 0.22, 0.1, () => { if (exitArm > 0 && !exitNeedLeave) exitRide(); else if (exitArm <= 0) { exitArm = 6; exitNeedLeave = true; hudExit.setLabel('Look again'); hudExit.setSelected(true); } });
-layoutRow(hud, [hudPlay, hudSpeed, hudSettings, hudMap, hudCenter, hudExit], 0, 0, 0.025);
+layoutRow(hud, [hudPlay, hudSpeed, hudSettings, hudMap, hudView, hudCenter, hudExit], 0, 0, 0.025);
 
 /* map panel */
 // route-graph worlds may ask for a bigger, sharper map: WORLD.map.panel = [widthM, heightM], WORLD.map.px = [w, h]
@@ -531,7 +573,12 @@ const MAP_M = GRAPH && WORLD.map.panel ? WORLD.map.panel : [0.95, 0.95], MAP_PX 
 const mapPanel = canvasPanel(MAP_M[0], MAP_M[1], MAP_PX[0], MAP_PX[1]);
 mapPanel.mesh.position.set(1.5, 0.12, -1.6); mapPanel.mesh.rotation.y = -0.6; mapPanel.mesh.visible = false; uiAnchor.add(mapPanel.mesh);
 if (GRAPH) { mapPanel.tex.anisotropy = 8; mapPanel.mesh.position.set(1.45, 0.16, -1.55); }
-function setMap(v) { mapPanel.mesh.visible = v; hudMap.setSelected(v); mapTimer = 0; mapKey = ''; }
+// The map can never trap the rider: it has its own gaze button, it closes when any panel opens or the ride continues,
+// and it closes by itself after MAP_SECS no matter what.
+const MAP_SECS = 20; let mapLife = 0, mapTimer = 0;
+const btnMapClose = new Button('Close map', 0.34, 0.1, () => setMap(false));
+btnMapClose.mesh.position.set(0, -MAP_M[1] / 2 - 0.07, 0.012); mapPanel.mesh.add(btnMapClose.mesh);
+function setMap(v) { v = !!v; if (v && !mapPanel.mesh.visible) appear(mapPanel.mesh); mapPanel.mesh.visible = v; hudMap.setSelected(v); mapTimer = 0; mapKey = ''; mapLife = v ? MAP_SECS : 0; }
 // graph map: the chart is drawn only when the route changes; a glowing "you are here" marker mesh slides over it every frame
 let mapKey = '', mapMarker = null; const mapXY = [0.5, 0.5];
 if (GRAPH) {
@@ -643,9 +690,10 @@ const btnPrev = new Button('Back', 0.3, 0.12, () => { if (factIndex > 0) { factI
 const btnNext = new Button('Next fact', 0.38, 0.12, () => { const s = stops[currentStop]; if (factIndex < s.facts.length - 1) { factIndex++; renderStop(); } else continueRide(); });
 const btnRead = new Button('Read aloud', 0.38, 0.12, () => { const was = S.narrate; S.narrate = 1; speak(currentText()); S.narrate = was; if (!('speechSynthesis' in window)) toast('Read aloud is not available', 'This browser has no built-in voice'); });
 const btnGo = new Button('Continue ride', 0.46, 0.12, () => continueRide());
-const btnStart = new Button('Start the ride', 0.56, 0.14, () => beginRide());
-const btnIntroSettings = new Button('Comfort settings', 0.5, 0.14, () => openSettings());
-const btnIntroCenter = new Button('Recenter', 0.36, 0.14, () => startRecenter());
+const btnStart = new Button('Start the ride', 0.5, 0.14, () => beginRide());
+const btnIntroSettings = new Button('Comfort settings', 0.46, 0.14, () => openSettings());
+const btnIntroCenter = new Button('Recenter', 0.3, 0.14, () => startRecenter());
+const btnMode = new Button('Mode: Explore', 0.44, 0.14, () => setMode(game.mode === 'mission' ? 'explore' : 'mission'));
 
 function currentText() { const s = stops[currentStop]; return s ? s.title + '. ' + s.facts[factIndex] : ''; }
 function faceHead() {   // swing the panels to wherever the rider is looking
@@ -665,14 +713,30 @@ function recenterNow() {
 function startRecenter() { recenterT = 3; toast('Look where you want "forward"', 'Recentering in 3…', 1.2); }
 
 function showIntro() {
-  state = 'intro'; showInfo(true);
-  drawInfo({ kicker: 'LookInsideVR · ' + WORLD.short, title: WORLD.introTitle, body: WORLD.introBody + ' Look at any button for a moment to choose it. No controllers needed.', footer: WORLD.guide.name + ': ' + WORLD.introFun, page: '' });
-  layoutRow(infoButtons, [btnIntroSettings, btnIntroCenter, btnStart], -0.55, -2.0, 0.05);
+  state = 'intro'; setMap(false); showInfo(true);
+  const mission = game.mode === 'mission';
+  drawInfo({ kicker: 'LookInsideVR · ' + WORLD.short + (mission ? ' · Mission' : ''), title: WORLD.introTitle, body: WORLD.introBody + ' Look at any button for a moment to choose it. No controllers needed.',
+    footer: mission ? 'Your missions: ' + game.missions.map(m => m.title).join(' · ') : WORLD.guide.name + ': ' + WORLD.introFun, page: '' });
+  layoutRow(infoButtons, [btnIntroSettings, btnIntroCenter, btnMode, btnStart], -0.55, -2.0, 0.05);
 }
-function beginRide() { state = 'ride'; showInfo(false); nextStopIdx = 0; faceHead(); toast('Glance down for the menu', 'Pause · Speed · Settings · Map · Recenter · Exit', 6); }
+let rideDist = 0, stopReal = false;   // metres ridden this run; false while the stop panel is only the lap summary
+/* Explore (calm, the default) or Mission (the learning game). Chosen on the start card or the intro panel. */
+const modeEls = { explore: document.getElementById('mode-explore'), mission: document.getElementById('mode-mission'), note: document.getElementById('mode-note') };
+function setMode(m) {
+  game.setMode(m); rideDist = 0; const mission = game.mode === 'mission';
+  btnMode.setLabel(mission ? 'Mode: Mission' : 'Mode: Explore'); btnMode.setSelected(mission);
+  for (const k of ['explore', 'mission']) if (modeEls[k]) { const on = k === game.mode; modeEls[k].setAttribute('aria-checked', on ? 'true' : 'false'); modeEls[k].classList.toggle('on', on); }
+  if (modeEls.note) { const r = game.saved(); modeEls.note.textContent = mission ? game.missions.map(x => x.title).join(' · ') + (r.best ? `. Your best score: ${r.best}${r.badge ? ', badge earned' : ''}.` : '.') : ''; }
+  if (state === 'intro') showIntro();
+}
+function beginRide() {
+  state = 'ride'; showInfo(false); nextStopIdx = 0; faceHead(); game.begin(); rideDist = 0;
+  if (game.mode === 'mission') factToast('Your missions', game.missions.map(m => m.title).join(' · ') + '. Glance down for the menu and your score.', 9);
+  else toast('Glance down for the menu', 'Pause · Speed · Settings · Map · View · Recenter · Exit', 6);
+}
 function arriveStop(i) {
-  settingsGroup.visible = false;
-  state = 'stop'; currentStop = i; factIndex = 0; riderVel = 0; stopTimer = 0; faceHead(); renderStop(); showInfo(true);
+  settingsGroup.visible = false; setMap(false);
+  state = 'stop'; stopReal = true; currentStop = i; factIndex = 0; riderVel = 0; stopTimer = 0; faceHead(); renderStop(); showInfo(true); game.visit(i);
   speak(currentText()); tone(660, 0.18, 0.12, 'triangle'); setTimeout(() => tone(880, 0.22, 0.1, 'triangle'), 140);
 }
 function renderStop() {
@@ -682,7 +746,16 @@ function renderStop() {
   layoutRow(infoButtons, [btnPrev, btnNext, btnRead, btnGo], -0.55, -2.0, 0.05);
   if (factIndex) speak(s.facts[factIndex]);
 }
-function continueRide() { state = 'ride'; showInfo(false); nextStopIdx = (currentStop + 1) % stops.length; hush(); if (paused) togglePause(); }
+// Leaving a stop. In Mission mode the stop's question comes first, then (once per lap / once per badge) the badge panel.
+function openQuiz() { state = 'quiz'; showInfo(false); hush(); faceHead(); game.openQuiz(currentStop); game.quizGroup.visible = true; appear(game.quizGroup); }
+function openBadge() { state = 'badge'; showInfo(false); hush(); faceHead(); game.openEnd(); game.endGroup.visible = true; appear(game.endGroup); }
+function continueRide() {
+  setMap(false);
+  if (state === 'stop' && stopReal && game.wantsQuiz(currentStop)) return openQuiz();
+  if ((state === 'stop' || state === 'quiz') && stopReal && game.wantsEnd()) return openBadge();
+  game.quizGroup.visible = false; game.endGroup.visible = false;
+  state = 'ride'; showInfo(false); nextStopIdx = (currentStop + 1) % stops.length; hush(); if (paused) togglePause();
+}
 function togglePause() { paused = !paused; hudPlay.setLabel(paused ? 'Play' : 'Pause'); hudPlay.setSelected(paused); }
 
 /* ---------------- junctions: choose your path (route graph only) ---------------- */
@@ -691,7 +764,7 @@ class ChoiceButton extends Button {   // big two-line button: organ name + one-l
   constructor(w, h, onSelect) { super('', w, h, onSelect); this.teaser = ''; this.badge = ''; }
   set(label, teaser, badge) { this.label = label; this.teaser = teaser; this.badge = badge; this.draw(); }
   draw() {
-    const { ctx, cv } = this.p; const W = cv.width, H = cv.height;
+    const { ctx, cv } = this.p; const W = cv.width / UIK, H = cv.height / UIK; ctx.setTransform(UIK, 0, 0, UIK, 0, 0);
     ctx.clearRect(0, 0, W, H); rr(ctx, 5, 5, W - 10, H - 10, 22);
     ctx.fillStyle = this.selected ? ACC : (this.hover ? '#ffffff' : 'rgba(255,255,255,0.93)'); ctx.fill();
     ctx.lineWidth = this.hover ? 12 : 7; ctx.strokeStyle = this.hover ? ACC : 'rgba(20,30,50,0.3)'; ctx.stroke();
@@ -725,7 +798,7 @@ function openChoice(jid) {
   const btns = choiceOrder.map((q, slot) => { const b = choiceBtns[slot], c = j.choices[q]; b.choiceIndex = q; b.setSelected(false); b.set(c.label, c.teaser || '', q === choiceDef ? 'Auto-pick' : ''); return b; });
   choiceBtns.forEach(b => { if (!btns.includes(b)) b.mesh.removeFromParent(); });
   layoutRow(choiceRow, btns, 0.0, -2.05, 0.05);
-  drawChoiceHead(); state = 'choose'; faceHead(); choiceGroup.visible = true;
+  drawChoiceHead(); setMap(false); state = 'choose'; faceHead(); choiceGroup.visible = true; appear(choiceGroup);
   tone(523, 0.16, 0.1, 'triangle'); setTimeout(() => tone(659, 0.2, 0.09, 'triangle'), 150);
   speak(j.title + '. ' + j.choices.map(c => c.label).join(', or '));
 }
@@ -741,17 +814,17 @@ function autoPick() { const slot = choiceOrder.indexOf(choiceDef); pickChoice(sl
 const settingsGroup = new THREE.Group(); settingsGroup.visible = false; uiAnchor.add(settingsGroup);
 const setRows = [];
 function optRow(label, key, names) {
-  const btns = names.map((n, idx) => new Button(n, 0.34, 0.1, () => { S[key] = idx; saveSettings(); if (key === 'particles') buildParticles(); syncSettingsUI(); }));
+  const btns = names.map((n, idx) => new Button(n, 0.34, 0.1, () => { if (key === 'view') { setView(idx); return; } S[key] = idx; saveSettings(); if (key === 'particles') buildParticles(); syncSettingsUI(); }));
   setRows.push({ label, key, btns });
 }
 optRow('Speed', 'speed', ['Gentle', 'Cruise', 'Quick']);
-optRow('Comfort frame', 'frame', ['Off', 'Light', 'Strong']);
+optRow('Comfort frame', 'vig', ['Off', 'Light', 'Strong']);
 optRow('Turn smoothing', 'turn', ['Normal', 'Extra']);
 optRow('Particles', 'particles', ['Fewer', 'Normal']);
 optRow('Narration', 'narrate', ['Off', 'On']);
 optRow('Auto-continue', 'auto', ['Off', 'On']);
 optRow('Tour style', 'tour', ['Stop at each', 'Just ride']);
-optRow('See my ' + (WORLD.id === 'body' ? 'cell' : 'self'), 'mycell', ['Hidden', 'Show']);
+optRow('View', 'view', ['My eyes', 'Behind me']);
 const ROW_H = 0.115, SET_TOP = 0.5;
 const setLabels = canvasPanel(0.62, ROW_H * setRows.length, 620, 115 * setRows.length);
 const btnLap = WORLD.lap ? new Button('60-second real-speed lap (fast!)', 0.78, 0.11, () => startLap()) : null;
@@ -769,20 +842,23 @@ function layoutSettings() {
 }
 function syncSettingsUI() {
   setRows.forEach(r => r.btns.forEach((b, j) => b.setSelected(S[r.key] === j)));
-  hudSpeed.setLabel('Speed: ' + SPEED_NAMES[S.speed]); myCell.visible = !!S.mycell;
+  hudSpeed.setLabel('Speed: ' + SPEED_NAMES[S.speed]); hudView.setSelected(!!viewMode);
 }
 function openSettings() {
   if (state === 'settings' || state === 'lap') return;
-  prevState = state; state = 'settings'; showInfo(false); choiceGroup.visible = false; faceHead(); layoutSettings(); syncSettingsUI(); settingsGroup.visible = true;
+  prevState = state; state = 'settings'; setMap(false); showInfo(false); choiceGroup.visible = false; game.quizGroup.visible = false; game.endGroup.visible = false;
+  faceHead(); layoutSettings(); syncSettingsUI(); settingsGroup.visible = true; appear(settingsGroup);
 }
 function closeSettings() {
   settingsGroup.visible = false; state = prevState;
   if (state === 'intro') showIntro(); else if (state === 'stop') { renderStop(); showInfo(true); }
-  else if (state === 'choose') { if (choiceJ) { faceHead(); choiceGroup.visible = true; } else state = 'ride'; }
+  else if (state === 'choose') { if (choiceJ) { faceHead(); choiceGroup.visible = true; appear(choiceGroup); } else state = 'ride'; }
+  else if (state === 'quiz') { faceHead(); game.quizGroup.visible = true; appear(game.quizGroup); }
+  else if (state === 'badge') { faceHead(); game.endGroup.visible = true; appear(game.endGroup); }
 }
-function startLap() { settingsGroup.visible = false; state = 'lap'; lapTime = 0; lapShown = -1; showInfo(false); hudSettings.setLabel('End lap'); hudSettings.setSelected(true); }
+function startLap() { settingsGroup.visible = false; setMap(false); state = 'lap'; lapTime = 0; lapShown = -1; showInfo(false); hudSettings.setLabel('End lap'); hudSettings.setSelected(true); }
 function endLap(early) {   // the lap can always be ended from the HUD (it used to lock you in for 60 s)
-  state = 'stop'; riderVel = 0; toastT = 0; toastP.mesh.visible = false; hudSettings.setLabel('Settings'); hudSettings.setSelected(false);
+  state = 'stop'; stopReal = false; riderVel = 0; hideToast(); setMap(false); hudSettings.setLabel('Settings'); hudSettings.setSelected(false);
   const uNow = wrap(riderS / L); let best = 0; for (let i = 0; i < stops.length; i++) if (stops[i].u > uNow) { best = i; break; }
   currentStop = (best - 1 + stops.length) % stops.length;
   drawInfo(early ? { kicker: 'Lap ended', title: 'Back to a gentle ride', body: WORLD.lapDone, footer: WORLD.guide.name + ': Good call. Slow is nice too.', page: '' }
@@ -790,7 +866,86 @@ function endLap(early) {   // the lap can always be ended from the HUD (it used 
   layoutRow(infoButtons, [btnGo], -0.55, -2.0); showInfo(true); faceHead();
 }
 
+/* ---------------- game layer (WORLD-API.md "Game layer") ---------------- */
+// stops one default lap passes through (used for the auto "visit every stop" mission)
+function lapStops() { if (!GRAPH) return stops.length; const seen = {}; let k = rSeg, n = 0, g = 0; while (!(k in seen) && g++ < 99) { seen[k] = true; n += segStops[k].length; k = nextSegK(k, true); } return Math.max(1, n); }
+game = createGame({ THREE, WORLD, stops, camera, scene, uiAnchor, hud, canvasPanel, Button, layoutRow, rr, wrapText, FONT, ACC, UIK, toast, factToast, tone, speak,
+  later: (f, ms) => setTimeout(f, ms), resume: () => continueRide(), lapStops, lapDone: () => GRAPH && rideDist >= LOOP_LEN * 0.9 });
+earlyTargets.forEach(([o, opt]) => game.target(o, opt)); earlyTargets.length = 0; game.buildMissions();
+[modeEls.explore, modeEls.mission].forEach((el, k) => { if (el) el.addEventListener('click', () => setMode(k ? 'mission' : 'explore')); });
+if (params.get('mode') === 'mission') setMode('mission');
+
+/* ---------------- see yourself: "My eyes" / "Behind me" ---------------- */
+// The camera rides a rigid boom on the rig (no lag, no extra motion). The switch fades to dark and back, never a cut.
+const BOOM = (() => { const sc = +WORLD.scale > 0 ? +WORLD.scale : 1, b = Array.isArray(WORLD.boom) ? WORLD.boom : [1.6 * sc, 0.5 * sc]; return { back: +b[0] || 0, up: +b[1] || 0, sc }; })();
+const avatarHolder = new THREE.Group(); avatarHolder.visible = false; rig.add(avatarHolder);
+let avatar = null;
+try { if (typeof WORLD.avatar === 'function' && ctx) { const a = WORLD.avatar(ctx); avatar = a && a.isObject3D ? { obj: a } : a; } } catch (e) { console.error('[liv] world avatar failed; using the ride pod', e); avatar = null; }
+if (!avatar || !avatar.obj || !avatar.obj.isObject3D) avatar = buildPod(ACC || '#ff2d8a', BOOM.sc);
+avatarHolder.add(avatar.obj);
+const FADE_S = 0.35, FADE_HOLD = 0.12, VIEW_REST = 0.8;   // dark in 0.35 s, hold, back in 0.35 s, then a short rest before the next switch
+let viewPhase = 0, viewT = 0, viewWant = 0, viewCool = 0, avatarErr = 0;
+function setView(v) {
+  v = v ? 1 : 0; if (viewPhase || viewCool > 0 || v === viewMode) { syncSettingsUI(); return false; }
+  viewWant = v; viewPhase = 1; viewT = 0; return true;
+}
+function viewTick(dt) {
+  if (viewCool > 0) viewCool -= dt;
+  if (!viewPhase) return;
+  viewT += dt; let a = 1;
+  if (viewPhase === 1) { const k = Math.min(1, viewT / FADE_S); a = k * k * (3 - 2 * k);
+    if (k >= 1) { viewMode = viewWant; S.view = viewMode; view.position.set(0, viewMode ? BOOM.up : 0, viewMode ? BOOM.back : 0); avatarHolder.visible = !!viewMode; syncSettingsUI(); viewPhase = 2; viewT = 0; } }
+  else if (viewPhase === 2) { if (viewT >= FADE_HOLD) { viewPhase = 3; viewT = 0; } }
+  else { const k = Math.min(1, viewT / FADE_S); a = 1 - k * k * (3 - 2 * k); if (k >= 1) { viewPhase = 0; viewCool = VIEW_REST; a = 0; toast(viewMode ? 'View: Behind me' : 'View: My eyes', viewMode ? 'You are the one in front' : '', 3); } }
+  fadeMat.opacity = a; fadeShell.visible = a > 0.001;
+}
+
+/* ---------------- frame-time governor + ?perf=1 overlay ---------------- */
+// GPU is the limit on Quest 3 (see WORLD-API.md). If frames stay late, quality steps down one notch at a time. It may step back up
+// once after 30 good seconds; if that fails it stays down for the session, so the picture never see-saws.
+const Q_STEPS = [1, 0.8, 0.6, 0.45, 0.3], GOV_TEST = params.has('gov'), adaptive = !params.has('noadapt');
+let qStep = 0, govSlow = 0, govGood = 0, govRaised = false, govLocked = false, hzTried = false, frameMs = 12, bestMs = 25;
+function setQStep(k) { qStep = k; quality = Q_STEPS[k]; applyQuality(); }
+function govern(rawDt) {
+  if (rawDt > 0.2) return;                                   // a pause or tab switch says nothing about load
+  frameMs += (rawDt * 1000 - frameMs) * 0.08; if (frameMs < bestMs) bestMs = frameMs;
+  const xr = renderer.xr.isPresenting; if (!adaptive || !(xr || GOV_TEST)) return;
+  const sess = xr ? renderer.xr.getSession() : null; if (sess && sess.visibilityState && sess.visibilityState !== 'visible') return;
+  const budget = GOV_TEST && !xr ? 1000 / 60 : (sess && sess.frameRate ? 1000 / sess.frameRate : bestMs);
+  if (frameMs > budget * 1.18) {
+    govGood = 0; govSlow += rawDt;
+    if (govSlow > 3) { govSlow = 0;
+      if (qStep < Q_STEPS.length - 1) { if (govRaised) govLocked = true; setQStep(qStep + 1); }
+      else if (sess && !hzTried) { hzTried = true;   // last resort: a steady 72 beats a wobbling 90
+        try { const r = sess.supportedFrameRates; if (r && sess.updateTargetFrameRate && sess.frameRate > 72 && Array.prototype.includes.call(r, 72)) sess.updateTargetFrameRate(72); } catch (e) {} } }
+  } else if (frameMs < budget * 1.05) {
+    govSlow = Math.max(0, govSlow - rawDt * 0.5); govGood += rawDt;
+    if (govGood > 30 && qStep > 0 && !govRaised && !govLocked) { govRaised = true; govGood = 0; setQStep(qStep - 1); }
+  } else govGood = 0;
+}
+const PERF = params.has('perf'); let perfP = null, perfT = 0, perfWorst = 0, perfN = 0, appSum = 0;
+const perfLast = { fps: 0, frameMs: 0, worstMs: 0, appMs: 0, calls: 0, tris: 0, textures: 0, geometries: 0, programs: 0 };
+if (PERF) { perfP = canvasPanel(0.6, 0.2, 600, 200); perfP.mesh.position.set(-0.6, 0.4, -1.0); perfP.mesh.renderOrder = 900; camera.add(perfP.mesh); }
+function perfTick(rawDt, app) {   // called after render, so renderer.info holds this frame (in VR: both eyes together)
+  perfN++; appSum += app; if (rawDt * 1000 > perfWorst) perfWorst = rawDt * 1000;
+  perfT -= rawDt; if (perfT > 0) return; perfT = 0.5;
+  const r = renderer.info.render, m = renderer.info.memory, q = perfLast;
+  q.fps = Math.round(fpsAvg); q.frameMs = +frameMs.toFixed(1); q.worstMs = +perfWorst.toFixed(1); q.appMs = +(appSum / perfN).toFixed(1); q.calls = r.calls; q.tris = r.triangles;
+  q.textures = m.textures; q.geometries = m.geometries; q.programs = renderer.info.programs ? renderer.info.programs.length : 0; perfWorst = 0; perfN = 0; appSum = 0;
+  if (!perfP) return;
+  const { ctx: c, cv } = perfP; c.clearRect(0, 0, cv.width, cv.height); rr(c, 2, 2, cv.width - 4, cv.height - 4, 12); c.fillStyle = 'rgba(8,14,26,0.82)'; c.fill();
+  c.fillStyle = '#9ff5c6'; c.font = `700 34px ui-monospace, Menlo, Consolas, monospace`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.fillText(`${q.fps} fps  ${q.frameMs} ms  worst ${q.worstMs}`, 18, 46); c.fillText(`app ${q.appMs} ms  quality ${quality.toFixed(2)}`, 18, 90);
+  c.fillText(`calls ${q.calls}  tris ${q.tris > 9999 ? Math.round(q.tris / 1000) + 'k' : q.tris}`, 18, 134); c.fillText(`tex ${q.textures} geo ${q.geometries} prog ${q.programs}`, 18, 178);
+  perfP.tex.needsUpdate = true;
+}
+
 /* ---------------- exit / XR session ---------------- */
+// Fixed foveation (edges of each eye rendered coarser, centre stays sharp) is set BEFORE the session starts: three applies the stored
+// value to the projection layer inside setSession. ?fov=0..1 and ?xrscale=0.5..1.5 are test knobs for headset measuring only.
+const FOV_LVL = params.has('fov') ? Math.max(0, Math.min(1, +params.get('fov') || 0)) : 1;
+renderer.xr.setFoveation(FOV_LVL);
+{ const k = +params.get('xrscale'); if (k >= 0.5 && k <= 1.5) renderer.xr.setFramebufferScaleFactor(k); }
 function exitRide() { hush(); const s = renderer.xr.getSession(); if (s) s.end(); else location.href = WORLD.page; }
 const overlay = document.getElementById('overlay');
 const vrBtn = document.getElementById('enter-vr');
@@ -811,7 +966,7 @@ vrBtn.addEventListener('click', async () => {
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['hand-tracking'] });
     await renderer.xr.setSession(session);
-    try { renderer.xr.setFoveation(1); } catch (e) {}
+    try { renderer.xr.setFoveation(FOV_LVL); } catch (e) {}   // harmless repeat, covers a browser that builds its layer late
     overlay.hidden = true; camera.rotation.set(0, 0, 0); autoRecenterT = 1.5; exitArm = 0;
     session.addEventListener('end', () => { overlay.hidden = false; seat.quaternion.identity(); seat.position.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); yaw = pitch = 0; });
     session.addEventListener('select', () => { if (hovered) activate(hovered); });
@@ -850,6 +1005,7 @@ function pick(useMouse) {
   if (useMouse && !renderer.xr.isPresenting) ray.setFromCamera(mouse, camera);
   else { camera.getWorldPosition(camPos); camera.getWorldDirection(camDir); ray.set(camPos, camDir); }
   const hits = ray.intersectObjects(interactives.filter(b => visibleDeep(b.mesh)).map(b => b.mesh), false);
+  if (hits.length) pickDist = hits[0].distance;
   return hits.length ? hits[0].object.userData.button : null;
 }
 const activations = []; let actN = 0;   // QA: selection count + last few selections (read via __liv.ui())
@@ -865,9 +1021,11 @@ function uiGuard(dt) {
   if (info.mesh.visible !== wantInfo) { if (!guardWarned++) console.warn('[liv] panel did not match state, fixed:', state); showInfo(wantInfo); }
   if (settingsGroup.visible !== (state === 'settings')) settingsGroup.visible = state === 'settings';
   if (choiceGroup.visible !== (state === 'choose')) { choiceGroup.visible = state === 'choose'; if (state === 'choose' && !choiceJ) state = 'ride'; }
+  if (game.quizGroup.visible !== (state === 'quiz')) game.quizGroup.visible = state === 'quiz';
+  if (game.endGroup.visible !== (state === 'badge')) game.endGroup.visible = state === 'badge';
   if (state !== 'lap' && hudSettings.label === 'End lap') { hudSettings.setLabel('Settings'); hudSettings.setSelected(false); }
   // 2) if a panel is waiting and you have looked well away from it for 1.5 s, it glides back in front of you
-  if (info.mesh.visible || settingsGroup.visible || choiceGroup.visible) {
+  if (info.mesh.visible || settingsGroup.visible || choiceGroup.visible || game.quizGroup.visible || game.endGroup.visible) {
     let d = headYaw() - uiAnchor.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
     if (!followOn) { awayT = Math.abs(d) > 0.9 ? awayT + dt : 0; if (awayT > 1.5) followOn = true; }
     if (followOn) { uiAnchor.rotation.y += d * Math.min(1, dt * 3); if (Math.abs(d) < 0.05) { followOn = false; awayT = 0; } }
@@ -876,12 +1034,15 @@ function uiGuard(dt) {
 
 /* ---------------- main loop ---------------- */
 let hookErr = 0;
-const clock = new THREE.Clock(); let mapTimer = 0, cullTimer = 0, slowT = 0, fpsAvg = 72, lapShown = -1;
-const SHOW_FPS = params.has('fps'); let fpsT = 0; const adaptive = !params.has('noadapt');
+const clock = new THREE.Clock(); let cullTimer = 0, fpsAvg = 72, lapShown = -1, frameK = 0, warm = 3;
+const SHOW_FPS = params.has('fps'); let fpsT = 0;
+uiTex.forEach(t => { try { renderer.initTexture(t); } catch (e) {} });   // upload every panel texture now, so the first stop / toast / quiz never hitches mid-ride
 buildParticles(); showIntro(); syncSettingsUI();
 renderer.setAnimationLoop(() => {
+  const tApp = performance.now();
   const rawDt = Math.min(0.25, clock.getDelta()), dt = Math.min(0.05, rawDt);
   ENV.uTime.value += dt;
+  const justRide = S.tour === 1 && game.mode !== 'mission';   // Mission mode always stops, so its questions can be asked
 
   // movement
   let target = 0;
@@ -891,9 +1052,9 @@ renderer.setAnimationLoop(() => {
       const ni = graphNextStop(); nextStopIdx = ni >= 0 ? ni : graphUpcomingStop();
       if (ni >= 0) {
         const st = stops[ni], remain = st.at - rS;
-        if (S.tour === 1) {
+        if (justRide) {
           if (remain < st.Rc) target = Math.min(target, 1.3);
-          if (remain < 0.3) { currentStop = ni; stopPtr++; toast(st.title, st.facts[0], 9); speak(st.title + '. ' + st.facts[0]); }
+          if (remain < 0.3) { currentStop = ni; stopPtr++; game.visit(ni); toast(st.title, st.facts[0], 9); speak(st.title + '. ' + st.facts[0]); }
         } else {
           if (remain < 9) target = Math.min(target, Math.max(0.22, remain * 0.32));
           if (remain < 0.08) { rS = st.at; stopPtr++; arriveStop(ni); target = 0; }
@@ -913,9 +1074,9 @@ renderer.setAnimationLoop(() => {
     } else if (state === 'ride') {
       target = SPEEDS[S.speed];
       const st = stops[nextStopIdx]; let remain = st.u * L - riderS; if (remain < -L / 2) remain += L; if (remain > L / 2) remain -= L;
-      if (S.tour === 1) {          // just ride: drift through each stop without stopping
+      if (justRide) {              // just ride: drift through each stop without stopping
         if (remain < st.Rc) target = Math.min(target, 1.3);
-        if (remain < 0.3) { currentStop = nextStopIdx; nextStopIdx = (nextStopIdx + 1) % stops.length; toast(st.title, st.facts[0], 9); speak(st.title + '. ' + st.facts[0]); }
+        if (remain < 0.3) { currentStop = nextStopIdx; game.visit(currentStop); nextStopIdx = (nextStopIdx + 1) % stops.length; toast(st.title, st.facts[0], 9); speak(st.title + '. ' + st.facts[0]); }
       } else {
         if (remain < 9) target = Math.min(target, Math.max(0.22, remain * 0.32));
         if (remain < 0.08) { riderS = st.u * L; arriveStop(nextStopIdx); target = 0; }
@@ -924,10 +1085,13 @@ renderer.setAnimationLoop(() => {
       target = LOOP_LEN / 60; lapTime += dt; const sec = Math.max(0, Math.ceil(60 - lapTime));
       if (sec !== lapShown) { lapShown = sec; toast(`Real-speed lap: ${sec}s`, 'Look down and choose End lap to stop', 2); }
       if (lapTime >= 60) endLap(false);
+    } else if (state === 'quiz') { game.quizTick(rawDt);
+    } else if (state === 'badge') { game.endTick(rawDt);
     } else if (state === 'stop' && S.auto) { stopTimer += dt; if (stopTimer > 22) { stopTimer = 0; const s = stops[currentStop]; if (factIndex < s.facts.length - 1) { factIndex++; renderStop(); } else continueRide(); } }
   }
   // short, quick speed changes (long accelerations cause discomfort)
   riderVel += (target - riderVel) * Math.min(1, dt * (target > riderVel ? 2.6 : 3.4));
+  rideDist += riderVel * dt;
   if (GRAPH) {
     if (state !== 'lap' && SEGS[rSeg].junction && chosen[SEGS[rSeg].junction] === undefined) rS = Math.min(rS + riderVel * dt, SEGS[rSeg].len - HOLD_BACK + 0.02);   // never ride past an open fork
     else rS += riderVel * dt;
@@ -940,6 +1104,7 @@ renderer.setAnimationLoop(() => {
   rig.position.copy(riderF.pos);
   riderTargetQuat(u + 0.004, targetQ);
   rig.quaternion.slerp(targetQ, Math.min(1, dt * TURN_RATE[S.turn]));
+  viewTick(rawDt);
   rig.updateMatrixWorld(true);
   if (renderer.xr.isPresenting) renderer.xr.updateCamera(camera);
 
@@ -948,25 +1113,27 @@ renderer.setAnimationLoop(() => {
   if (recenterT > 0) { const before = Math.ceil(recenterT); recenterT -= rawDt; const now = Math.ceil(recenterT);
     if (recenterT <= 0) { recenterNow(); toast('Centered', 'Sit back and enjoy the ride', 2.5); } else if (now !== before) toast('Look where you want "forward"', `Recentering in ${now}…`, 1.2); }
   if (exitArm > 0) { exitArm -= rawDt; if (exitArm <= 0) { hudExit.setLabel('Exit'); hudExit.setSelected(false); } }
-  if (toastT > 0) { toastT -= rawDt; if (toastT <= 0) toastP.mesh.visible = false; }
+  if (toastT > 0) { toastT -= rawDt; toastAge += rawDt; toastMesh.material.opacity = Math.max(0, Math.min(1, toastAge / 0.25, toastT / 0.4)); if (toastT <= 0) hideToast(); }
+  if (mapLife > 0) { mapLife -= rawDt; if (mapLife <= 0) setMap(false); }
+  appearTick(rawDt);
 
   // comfort frame tightens with speed
-  const fBase = state === 'lap' ? 0.95 : FRAME_BASE[S.frame];
-  frameMat.uniforms.uStrength.value = fBase === 0 ? 0 : Math.min(0.97, fBase + Math.min(0.35, riderVel / 10));
-  comfortFrame.visible = fBase > 0;
+  const fBase = state === 'lap' ? 0.95 : (FRAME_BASE[S.vig] || 0);
+  frameK += ((fBase === 0 ? 0 : Math.min(0.97, fBase + Math.min(0.35, riderVel / 10))) - frameK) * Math.min(1, rawDt * 2.5);   // eased, never a jump
+  frameMat.uniforms.uStrength.value = frameK; comfortFrame.visible = frameK > 0.01 || warm > 0;
+  if (warm > 0) { warm--; fadeShell.visible = warm > 0 || viewPhase > 0; }   // first frames draw the hidden overlays once (invisible), so their shaders are ready
 
   // only draw what is near (keeps the headset frame rate up)
-  cullTimer -= dt; if (cullTimer < 0) { cullTimer = 0.3; cullables.forEach(c => c.obj.visible = c.test(u)); }
+  cullTimer -= rawDt; if (cullTimer < 0) { cullTimer = 0.3; for (let i = 0; i < cullables.length; i++) { const c = cullables[i]; c.obj.visible = c.test(u); } }   // real time, not the capped dt: slow frames still refresh on schedule
   updateParticles(dt, riderS, state === 'stop' || paused ? 0.9 : Math.max(0.9, riderVel * 1.08));
   decorUpdates.forEach(d => { if (d.holder.visible) d.f(dt, ENV.uTime.value); });
-  if (worldHooks && worldHooks.update) { try { worldHooks.update(dt, ENV.uTime.value, u, riderVel, state); } catch (e) { if (!hookErr) { hookErr = 1; console.error('[liv] world update failed; ride continues', e); } } }
+  if (worldHooks && worldHooks.update) { try { worldHooks.update(dt, ENV.uTime.value, u, riderVel, state === 'quiz' || state === 'badge' ? 'stop' : state); } catch (e) { if (!hookErr) { hookErr = 1; console.error('[liv] world update failed; ride continues', e); } } }
   guide.userData.update && guide.userData.update(dt, ENV.uTime.value);
-  if (myCell.visible) { myCell.position.y = -0.36 + Math.sin(ENV.uTime.value * 1.2) * 0.02; myCell.rotation.set(1.1 + Math.sin(ENV.uTime.value * 0.7) * 0.15, 0, ENV.uTime.value * 0.3); if (d0.colorByU) myCell.material.uniforms.uColor.value.copy(colorAtU(u, pcol)); }
+  if (avatarHolder.visible && avatar.update) { try { avatar.update(dt, ENV.uTime.value, riderVel); } catch (e) { if (!avatarErr) { avatarErr = 1; console.error('[liv] avatar update failed', e); } } }
   audioTick(dt);
 
-  // automatic quality: if the headset can't hold frame rate, thin out the particles instead of stuttering
   fpsAvg += (1 / Math.max(rawDt, 0.001) - fpsAvg) * 0.05;
-  if (adaptive && renderer.xr.isPresenting && quality > 0.3) { if (fpsAvg < 58) { slowT += rawDt; if (slowT > 4) { slowT = 0; quality = quality > 0.7 ? 0.6 : 0.3; applyQuality(); } } else slowT = 0; }
+  govern(rawDt);
   if (SHOW_FPS) { fpsT -= rawDt; if (fpsT < 0) { fpsT = 1; hudCenter.setLabel(Math.round(fpsAvg) + ' fps'); } }
 
   // gaze / pointer picking with dwell
@@ -974,14 +1141,22 @@ renderer.setAnimationLoop(() => {
   const hit = pick(useMouse);
   if (hit !== hovered) { if (hovered) hovered.setHover(false); hovered = hit; dwell = 0; dwellNeed = DWELL; exitNeedLeave = false; if (hovered) hovered.setHover(true); }
   if (hovered && !useMouse) { dwell += rawDt; if (dwell >= dwellNeed) activate(hovered); }
-  reticleMat.uniforms.uProg.value = hovered ? Math.min(1, dwell / dwellNeed) : 0;
-  reticleMat.uniforms.uHover.value = hovered ? 1 : 0;
+  // things in the world you can find by looking at them (never while a button is under the gaze, never through the stop panel)
+  let canFind = !hovered && (state === 'ride' || state === 'stop');
+  if (canFind && state === 'stop' && game.targets.length) canFind = ray.intersectObject(info.mesh, false).length === 0;
+  const gz = game.update(rawDt, ENV.uTime.value, canFind, ray.ray.origin, ray.ray.direction);
+  reticleMat.uniforms.uProg.value = hovered ? Math.min(1, dwell / dwellNeed) : gz.prog;
+  reticleMat.uniforms.uHover.value = hovered || gz.hover ? 1 : 0;
   reticle.visible = renderer.xr.isPresenting || !mouseActive;
+  retDist += ((hovered ? pickDist : gz.hover ? Math.max(1, Math.min(6, gz.dist)) : 2) - retDist) * Math.min(1, rawDt * 6);
+  reticle.position.z = -retDist; reticle.scale.setScalar(retDist / 1.4);
+  for (let i = 0; i < interactives.length; i++) { const b = interactives[i], want = b.hover ? 1.06 : 1; if (b.grow !== want) { b.grow += (want - b.grow) * Math.min(1, rawDt * 12); if (Math.abs(want - b.grow) < 0.002) b.grow = want; b.mesh.scale.setScalar(b.grow); } }
 
   if (GRAPH && mapPanel.mesh.visible) placeMapMarker(ENV.uTime.value);
   mapTimer -= dt; if (mapPanel.mesh.visible && mapTimer < 0) { mapTimer = 0.25; try { drawMap(u); } catch (e) { setMap(false); console.error('[liv] map draw failed', e); } }
   uiGuard(rawDt);
   renderer.render(scene, camera);
+  perfTick(rawDt, performance.now() - tApp);
 });
 
 function goSeg(k, s) { if (state === 'choose') { choiceJ = null; state = 'ride'; } rSeg = k; rS = Math.max(0, Math.min(SEGS[k].len, s)); blendOn = false; stopPtr = 0; prevSeg = SEGS[k].pred; riderS = SEGS[k].off + rS; }
@@ -993,10 +1168,21 @@ window.__liv = { stops, hideUI() { uiAnchor.visible = false; reticle.scale.setSc
   goSeg(id, s = 0) { if (!GRAPH) return false; goSeg(typeof id === 'number' ? id : SEG_IX[id], s); cullTimer = 0; return true; },
   route: GRAPH ? () => ({ seg: SEGS[rSeg].id, s: rS, len: SEGS[rSeg].len, prev: prevSeg >= 0 ? SEGS[prevSeg].id : null, chosen: Object.fromEntries(Object.entries(chosen).map(([j, k]) => [j, SEGS[k].id])),
     choice: choiceJ, choiceT, choices: choiceJ ? JUNC[choiceJ].choices.map(c => ({ label: c.label, seg: c.seg })) : [], def: choiceJ ? JUNC[choiceJ].choices[choiceDef].label : null, loopLen: LOOP_LEN, segs: SEGS.map(g => ({ id: g.id, len: g.len, off: g.off, junction: g.junction })) }) : null, get state() { return state; }, get u() { return riderS / L; }, get fps() { return fpsAvg; },
-  settings: () => S, set(k, v) { S[k] = v; syncSettingsUI(); }, openSettings, togglePause, recenterNow, info: () => renderer.info.render,
+  settings: () => S, set(k, v) { if (k === 'view') return setView(v); S[k] = v; syncSettingsUI(); }, openSettings, togglePause, recenterNow, info: () => renderer.info.render,
+  // v3 QA: view, perf numbers, governor, game layer. game.addTarget puts a small test marker beside the path d metres ahead (tools/game-test.mjs)
+  setView, setMode, perf: () => ({ ...perfLast, quality, qStep, govRaised, govLocked, foveation: FOV_LVL, view: viewMode, viewPhase, fade: fadeMat.opacity, frame: frameK }),
+  game: { state: () => game.snapshot(),
+    setQuiz(i, q) { stops[i].quiz = q; game.buildMissions(); },
+    addTarget(d = 6, o = {}) { const f = mkF(); if (GRAPH) relFrame(d, f); else frameAt((riderS + d) / L, f);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd23a, fog: false, toneMapped: false })); m.position.copy(f.pos).addScaledVector(f.N, o.side ?? 0.5).addScaledVector(f.B, o.up ?? 0.2);
+      scene.add(m); m.updateMatrixWorld(true); game.target(m, { tag: 'test', label: 'Test target', fact: 'This marker only exists in the automated test.', radius: 0.25, ...o }); return game.targets.length - 1; },
+    aim(i) { const t = game.targets[i]; if (!t || renderer.xr.isPresenting) return false; mouseActive = false;
+      if (t.isObj) t.obj.getWorldPosition(tmpA); else tmpA.copy(t.pos); camera.getWorldPosition(tmpB); camera.parent.getWorldQuaternion(tmpQ); tmpA.sub(tmpB).normalize().applyQuaternion(tmpQ.invert());
+      yaw = Math.atan2(-tmpA.x, -tmpA.z); pitch = Math.asin(Math.max(-1, Math.min(1, tmpA.y))); camera.rotation.set(pitch, yaw, 0, 'YXZ'); return true; } },
   seat: () => ({ q: seat.quaternion.toArray(), p: seat.position.toArray() }), showMap() { setMap(true); drawMap(riderS / L); }, hideMap() { setMap(false); },
   // read-only view of every pop-up, for tools/popup-test.mjs
-  ui: () => ({ state, paused, info: visibleDeep(info.mesh), settings: visibleDeep(settingsGroup), map: visibleDeep(mapPanel.mesh), toast: toastP.mesh.visible, toastT, toastTitle,
+  ui: () => ({ state, paused, info: visibleDeep(info.mesh), settings: visibleDeep(settingsGroup), map: visibleDeep(mapPanel.mesh), mapLife, toast: toastP.mesh.visible || factP.mesh.visible, toastT, toastTitle,
+    quiz: visibleDeep(game.quizGroup), badge: visibleDeep(game.endGroup), mode: game.mode, view: viewMode,
     lapTime, currentStop, nextStop: GRAPH ? graphUpcomingStop() : nextStopIdx, choice: visibleDeep(choiceGroup), seg: GRAPH ? SEGS[rSeg].id : null, activations: activations.slice(), actN, hovered: hovered ? hovered.label : null, buttons: interactives.filter(b => visibleDeep(b.mesh)).map(b => b.label), uiYaw: uiAnchor.rotation.y }),
   // QA: point the on-screen gaze at a visible button (dwell then selects it, exactly like a headset)
   aim(label) { const b = interactives.find(x => x.label === label && visibleDeep(x.mesh)); if (!b || renderer.xr.isPresenting) return false; mouseActive = false;

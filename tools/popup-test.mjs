@@ -15,6 +15,8 @@ const MONITOR = `(() => { if (window.__mon) return; const m = window.__mon = { v
     if (u.info !== (u.state === 'intro' || u.state === 'stop')) m.v.push('info panel vs state: ' + u.state + ' info=' + u.info);
     if (u.settings !== (u.state === 'settings')) m.v.push('settings vs state: ' + u.state);
     if (u.choice !== undefined && u.choice !== (u.state === 'choose')) m.v.push('choice panel vs state: ' + u.state + ' choice=' + u.choice);
+    if (u.map && (u.mapLife <= 0 || u.mapLife > 20.5)) m.v.push('map open without a running close timer: ' + u.mapLife);
+    m.mv = u.map ? (m.mv || 0) + dt : 0; if (m.mv > 60) { m.v.push('map open for over 60 s'); m.mv = -999; }
   }, 100); })()`;
 
 async function run(world) {
@@ -76,6 +78,23 @@ async function run(world) {
     // map open / close
     await gaze('Map', `__liv.ui().map`, 'map open'); await wait(400);
     await gaze('Map', `!__liv.ui().map`, 'map close');
+    // v3: the map can never trap the rider. Own gaze button; closes when a stop panel opens, on Continue, and by itself after 20 s.
+    await gaze('Map', `__liv.ui().map`, 'map open again'); await wait(400);
+    await gaze('Close map', `!__liv.ui().map`, 'map: closed with its own Close map button');
+    await gaze('Map', `__liv.ui().map`, 'map open before a stop');
+    await p.eval('__liv.jump(0)');
+    if (await p.until(`${S} u.state==='stop' && u.info && !u.map`, 4000)) ok('map closed itself when the stop panel opened'); else fail('map stayed open over the stop panel ' + JSON.stringify(await ui()));
+    await gaze('Map', `__liv.ui().map`, 'map can be opened at a stop');
+    await wait(800);   // software GL needs a moment to upload the map texture; the hover must be fresh before the next gaze
+    await gaze('Continue ride', `${S} u.state==='ride' && !u.map`, 'Continue closes the map');
+    await gaze('Map', `__liv.ui().map`, 'map open for the timeout'); await away();
+    const life0 = (await ui()).mapLife;
+    if (life0 > 15 && life0 <= 20 && await p.until(`!__liv.ui().map`, 120000, 250)) ok(`map closed by itself (timer started at ${life0.toFixed(1)} s)`); else fail('map did not close by itself ' + JSON.stringify(await ui()));
+    // v3: the View button switches to "Behind me" and back (fade to dark, switch, fade back)
+    await gaze('View', `${S} u.view===1`, 'view: Behind me', 20000);
+    await p.until(`__liv.perf().viewPhase===0`, 8000); await wait(1200);
+    await gaze('View', `${S} u.view===0`, 'view: My eyes', 20000);
+    await p.until(`__liv.perf().viewPhase===0`, 8000);
     // natural arrival: ride into the next stop on its own
     await p.eval(`__liv.set('speed', 2)`);
     const nx = await p.eval('__liv.ui().nextStop');
@@ -115,8 +134,10 @@ async function run(world) {
       const toFork = async t => { await p.eval(`__liv.goSeg(${JSON.stringify(t.id)}, ${t.len - 24})`); return p.until(`${S} u.state==='choose' && u.choice`, 30000, 150); };
       await p.eval(`__liv.set('speed', 1)`);
       for (const t of trunks) {
+        const mapUp = t === trunks[0]; if (mapUp) await p.eval('__liv.showMap()');
         if (!await toFork(t)) { fail(`fork ${t.junction}: choice panel never opened ${JSON.stringify(await ui())}`); continue; }
         ok(`fork ${t.junction}: choice panel opened`);
+        if (mapUp) { if ((await ui()).map) fail('map stayed open over the choice panel'); else ok('map closed itself when the choice panel opened'); }
         const r = await R(); const pick = r.choices.find(c => c.label !== r.def) || r.choices[0];
         if (r.choices.length < 2 || r.choices.length > 4) fail(`fork ${t.junction}: ${r.choices.length} choices`);
         const vb = (await ui()).buttons; if (!r.choices.every(c => vb.includes(c.label))) fail(`fork ${t.junction}: not every choice has a visible button ${JSON.stringify(vb)}`);
