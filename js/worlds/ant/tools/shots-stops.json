@@ -1,0 +1,9 @@
+[
+ {"name":"s0","js":"__liv.jump(0); __ant.camera.rotation.set(0,0,0,'YXZ')","wait":2500},
+ {"name":"s1","js":"__liv.jump(1)"},
+ {"name":"s2","js":"__liv.jump(2)"},
+ {"name":"s3","js":"__liv.jump(3)"},
+ {"name":"s4","js":"__liv.jump(4)"},
+ {"name":"s5","js":"__liv.jump(5)"},
+ {"name":"s6","js":"__liv.jump(6)"}
+]
