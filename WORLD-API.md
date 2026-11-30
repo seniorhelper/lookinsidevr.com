@@ -14,7 +14,7 @@ Never edit outside your area. If you need an engine change, write it in `js/worl
 World ids: `phone`, `volcano`, `body`, `tree`, `ant` (new: red ant colony).
 
 ## How the engine loads you
-`/play/?w=<id>` → engine does `import('./worlds/<id>/world.js')` and merges `default` over the classic v1 entry in `js/worlds.js` (if any). `?classic=1` forces the old v1 tube. If your file is missing or throws, the classic world runs.
+`/play/?w=<id>` → engine does `import('./worlds/<id>/world.js')` and merges `default` over the classic v1 entry in `js/worlds.js` (if any). `?classic=1` forces the old v1 tube. If your file is missing, the classic world runs. If your `build` throws, the engine logs the error and reloads with `?classic=1`. A world with no classic entry (`ant`) and no module shows a "This world is still being built" card instead of falling back to another world's facts.
 
 ## What `js/worlds/<id>/world.js` exports
 ```js
@@ -28,16 +28,35 @@ export default {
   particles: [],                      // leave [] if you do your own particles (recommended)
 
   ownsScene: true,                    // engine skips the v1 tube/chambers/events; you build everything
-  build(ctx) { ... return { update(dt, t, u, riderVel, state) {}, cullables: [{ obj, test: u => bool }] }; }
+  exposure: 1,                        // optional: renderer.toneMappingExposure (ACES filmic), default 1
+  async build(ctx) { ... return { update(dt, t, u, riderVel, state) {}, cullables: [{ obj, test: u => bool }] }; }   // may be sync or async
 };
 ```
-`ctx` = `{ THREE, scene, camera, rig, renderer, curve, L, R, frameAt(u,out), mkF(), wrap(u), arcDist(ua,ub), stops (with .u 0..1 along path), ENV, softMat, params, quality (getter 0.3..1) }`.
+`ctx` = `{ THREE, scene, camera, rig, renderer, curve, L, R, frameAt(u,out), mkF(), wrap(u), arcDist(ua,ub), stops (with .u 0..1 along path), ENV, softMat, params, quality (getter 0.3..1), pmrem, progress(f), tick() }`.
+
+### Loading (build may be async)
+- `build` may return a Promise; the engine `await`s it. While it runs, the start card shows a calm "Building your world… NN%" bar (no flashing, no spinner) and the Play / Enter VR buttons stay disabled.
+- Call `ctx.progress(fraction)` (0..1, never goes backwards) as you finish big steps, e.g. after each procedural texture.
+- The page only repaints when you yield: `await ctx.tick()` between heavy steps (resolves on the next animation frame, or after 50 ms if frames are paused).
+- Keep total build under ~4 s on Quest 3. If `build` throws, the rider gets the classic world instead (see above).
+
+### Renderer defaults (v2 only)
+- When `ownsScene: true`: `renderer.outputColorSpace = SRGBColorSpace`, `renderer.toneMapping = ACESFilmicToneMapping`, `renderer.toneMappingExposure = WORLD.exposure ?? 1`. Author colours and light intensities for ACES (bright things roll off softly; you will usually need stronger lights than with no tone mapping).
+- Classic v1 worlds keep `NoToneMapping`, because their MeshBasic/Points decor would shift colour under ACES. The engine UI (panels, buttons, guide, reticle, comfort frame) is not tone mapped in either mode.
+- `ctx.pmrem` is a ready `THREE.PMREMGenerator(renderer)`. Typical use: build a small env scene, `scene.environment = ctx.pmrem.fromScene(envScene, 0.04).texture`, then dispose the env scene. Do it once in `build`, never per frame.
+- Custom `ShaderMaterial`s are only tone mapped if your fragment shader includes `#include <tonemapping_fragment>` (put it before `#include <colorspace_fragment>`). Add it so they match your standard materials.
+- More ctx (getters, safe at any time): `ctx.riderS` (metres along the path), `ctx.beat` (heartbeats since start, same 0.857 s clock as the heartbeat sound, runs even with sound off), `ctx.pointScale` (pixels per unit for `Points` size, per eye in XR), `ctx.toneMappingSet` (true: the engine already set ACES; you may still change `renderer.toneMappingExposure` any time).
+- Optional world fields: `stops[i].u` (0..1, ascending) places a stop exactly instead of even spacing; `far` sets the camera draw distance (default 400 m).
+- Fog: the engine sets `scene.fog`, `scene.background` and `ENV.uFog/uFogD` once at start and never again, so worlds may animate them freely.
+- `particles: []` is safe (the engine no longer needs a particle def for its "see my self" model). `ctx.quality` is readable during `build`.
 - `stops[i].u` = where along the path each stop sits. Build your big set pieces there.
 - `frameAt(u, f)` gives position + tangent/normal/binormal at u. `L` = path length in meters.
 - `update` is called every frame. **No allocation per frame** (no `new` in update), no per-frame canvas redraws.
 - `cullables`: engine toggles `.visible` every 0.3 s. Keep a generous margin (≥ 90 m) so nothing pops in view; use fog to hide the edge.
 
 Engine keeps: seat/recenter, gaze + dwell buttons, menus, info panels, toasts, map, guide, audio, comfort frame, speed, stops logic. Don't rebuild those.
+- Pop-up rules the engine enforces (don't fight them): every toast closes by itself within 10 s; the info panel shows only in `intro`/`stop`, settings only in `settings`; a waiting panel glides back in front of the rider if they look away for 1.5 s; the comfort frame draws under the UI. Keep your own meshes from hiding UI: UI uses `renderOrder` 10-20 with `depthTest: false`, so avoid `renderOrder` above 9 on scene objects.
+- `map.stops` should have one entry per stop. `update` is wrapped in try/catch: an exception logs once and the ride keeps going, but your world stops animating, so test it.
 
 ## Realism bar (what "pro" means here)
 - **Materials:** `MeshStandardMaterial` / `MeshPhysicalMaterial` (clearcoat for wet tissue/solder, sheen for fibres, roughness + normal maps). Textures generated by you (canvas/procedural at load, or baked in Blender to PNG/KTX2 in `assets/<id>/`). **Original assets only, no downloads.**
@@ -55,6 +74,7 @@ Engine keeps: seat/recenter, gaze + dwell buttons, menus, info panels, toasts, m
 
 ## Test before reporting
 1. Local server from repo root: `python -m http.server 8765` then open `http://localhost:8765/play/?w=<id>` in the browser preview; also `?fps=1`.
+   Headless checks: `node tools/page-check.mjs http://localhost:8765 tools/shots /play/?w=<id>` (console errors + screenshot) and `node tools/popup-test.mjs http://localhost:8765 <id> ""` (walks every stop and menu by gaze dwell).
 2. Zero console errors. Screenshot each set (use `window.__liv.jump(i)`), look at them, and judge honestly against the realism bar.
 3. Record `__liv.info()` (calls, triangles) at every stop.
 4. Headset testing is coordinated by the main session — do not use adb.

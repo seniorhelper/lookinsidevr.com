@@ -9,6 +9,7 @@ LookInsideVR is headquartered in Denver, Colorado. Contact: 1-800-481-8638.
 - [Inside a Tree](https://www.lookinsidevr.com/inside-a-tree/): Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds. Seated, hands-free VR science for Meta Quest.
 - [Inside a Volcano](https://www.lookinsidevr.com/inside-a-volcano/): Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock. Seated VR earth science for Meta Quest.
 - [Inside a Smartphone](https://www.lookinsidevr.com/inside-a-smartphone/): Become an electric signal and ride from the battery across the circuit board, through the processor and memory, onto the screen and out the antenna. VR tech science for Meta Quest.
+- [Inside an Ant Colony](https://www.lookinsidevr.com/inside-an-ant-colony/): Follow a red harvester ant into its underground colony: the seed field, the nest tunnels, the seed granary, the nursery and the queen. Seated, hands-free VR life science for Meta Quest.
 
 ## Key facts about the experience
 - Runs in the Meta Quest Browser (WebXR) and in any modern browser on screen. No install.
@@ -16,7 +17,7 @@ LookInsideVR is headquartered in Denver, Colorado. Contact: 1-800-481-8638.
 - Seated recliner design with comfort settings: 3 speeds, comfort frame, turn smoothing, fewer particles, narration, auto-continue.
 - No flashing lights in any world.
 - All 3D models, art, characters and sounds are original.
-- Aligned to NGSS: MS-LS1-3, HS-LS1-2; MS-LS1-6, MS-ESS2-4; MS-ESS2-1, MS-ESS2-2, MS-ESS3-2; MS-PS4-3, HS-PS4-2.
+- Aligned to NGSS: MS-LS1-3, HS-LS1-2; MS-LS1-6, MS-ESS2-4; MS-ESS2-1, MS-ESS2-2, MS-ESS3-2; MS-PS4-3, HS-PS4-2; 3-LS2-1, 4-LS1-1, MS-LS2-2.
 
 ## For schools
 - [School programs](https://www.lookinsidevr.com/schools/)
