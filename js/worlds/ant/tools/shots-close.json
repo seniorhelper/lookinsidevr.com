@@ -1,0 +1,11 @@
+[
+ {"name":"c_front","js":"__liv.jump(2); __ant.camera.rotation.set(-0.12,0,0,'YXZ'); __ant.camera.position.set(0,-0.12,-2.2)","wait":3500},
+ {"name":"c_side","js":"__ant.camera.position.set(1.15,-0.22,-3.55); __ant.camera.rotation.set(-0.1,1.5708,0,'YXZ')","wait":800},
+ {"name":"c_top","js":"__ant.camera.position.set(0.0,0.6,-2.6); __ant.camera.rotation.set(-0.9,0,0,'YXZ')","wait":800},
+ {"name":"q_look","js":"__liv.jump(6); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(-0.08,-1.15,0,'YXZ')","wait":2500},
+ {"name":"q_close","js":"__ant.camera.position.set(2.2,0.1,-1.2); __ant.camera.rotation.set(-0.2,-1.2,0,'YXZ')","wait":800},
+ {"name":"dew","js":"__liv.jump(2); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(-0.15,-0.9,0,'YXZ')","wait":2000},
+ {"name":"mound","js":"__liv.jump(0); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(-0.05,-0.6,0,'YXZ')","wait":2000},
+ {"name":"vest","js":"__liv.at(0.462); __ant.camera.rotation.set(0.2,0,0,'YXZ')","wait":2000},
+ {"name":"tunnel","js":"__liv.at(0.57); __ant.camera.rotation.set(0,0,0,'YXZ')","wait":2000}
+]

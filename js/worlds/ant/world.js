@@ -51,7 +51,7 @@ export default {
 function build(ctx) {
   const T0 = performance.now();
   const { scene, rig, renderer, frameAt, mkF, wrap, arcDist, L, stops, ENV, camera } = ctx;
-  const uTime = ENV.uTime, R = rng(1234), progress = p => { try { ctx.progress && ctx.progress(p); } catch (e) {} };
+  const uTime = ENV.uTime, R = rng(1234), TT = [], progress = p => { TT.push(p + ':' + (performance.now() - T0).toFixed(0)); try { ctx.progress && ctx.progress(p); } catch (e) {} };
   const SUN = new THREE.Vector3(0.8, 0.34, -0.5).normalize();
   const TM = renderer.toneMapping && renderer.toneMapping !== THREE.NoToneMapping ? 1.5 : 1;
 
@@ -62,7 +62,13 @@ function build(ctx) {
   const idxU = u => Math.floor(wrap(u) * NS) % NS;
   const pathY = u => PY[idxU(u)];
   const surfIdx = []; for (let i = 0; i < NS; i += 3) if (PY[i] > -1.0) surfIdx.push(i);
-  function pathDist2D(x, z) { let best = 1e9, bi = 0; for (let k = 0; k < surfIdx.length; k++) { const i = surfIdx[k], dx = PX[i] - x, dz = PZ[i] - z, d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } } return [Math.sqrt(best), bi]; }
+  const GC = 6, grid = new Map(), gkey = (gx, gz) => gx * 1000 + gz;
+  surfIdx.forEach(i => { const k = gkey(Math.floor(PX[i] / GC), Math.floor(PZ[i] / GC)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); });
+  const _pd = [0, 0];
+  function pathDist2D(x, z) { const gx = Math.floor(x / GC), gz = Math.floor(z / GC); let best = 1e9, bi = surfIdx[0];
+    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) { const c = grid.get(gkey(gx + ox, gz + oz)); if (!c) continue; for (let k = 0; k < c.length; k++) { const i = c[k], dx = PX[i] - x, dz = PZ[i] - z, d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } } }
+    if (best > GC * GC) { best = Math.min(best, 400); }
+    _pd[0] = Math.sqrt(best); _pd[1] = bi; return _pd; }
 
   /* ---------- environment map (PMREM) for chitin, dew and seeds ---------- */
   const pmrem = ctx.pmrem || new THREE.PMREMGenerator(renderer);
@@ -81,7 +87,7 @@ function build(ctx) {
   /* ---------- lights: sun + hemisphere above, rider lantern below ---------- */
   const sun = new THREE.DirectionalLight(0xffe0b4, 3.0 * TM); sun.position.copy(SUN).multiplyScalar(60); scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight(0xcfe0f0, 0x9a7050, 1.1 * TM); scene.add(hemi);
-  const lantern = new THREE.PointLight(0xffcf98, 0, 22, 1.4); lantern.position.set(0.25, 0.3, -0.4); rig.add(lantern);
+  const lantern = new THREE.PointLight(0xffdcb4, 0, 24, 1.3); lantern.position.set(0.25, 0.3, -0.4); rig.add(lantern);
   const HEMI_SKY_S = new THREE.Color(0xcfe0f0), HEMI_GND_S = new THREE.Color(0x9a7050), HEMI_SKY_U = new THREE.Color(0x8a6040), HEMI_GND_U = new THREE.Color(0x2c1a0e);
   const FOG_S = new THREE.Color('#e9d3b0'), FOG_U = new THREE.Color('#1c120b');
 
@@ -91,20 +97,20 @@ function build(ctx) {
 
   /* ---------- textures ---------- */
   const sand = grainTextures(512, { seed: 11, base: [0.74, 0.55, 0.4], count: 7500, rMin: 1.2, rMax: 5.5, normalStrength: 1.2, ao: 1.1,
-    grains: [[0.86, 0.8, 0.72], [0.8, 0.55, 0.42], [0.62, 0.42, 0.3], [0.9, 0.86, 0.8], [0.45, 0.36, 0.32], [0.75, 0.48, 0.34]] });
-  const soil = grainTextures(512, { seed: 5, base: [0.55, 0.36, 0.24], count: 5200, rMin: 1.2, rMax: 5.5, normalStrength: 2.4, lowH: 0.8, ao: 1.3, alphaH: true, hMax: 1.3,
-    grains: [[0.7, 0.5, 0.36], [0.5, 0.33, 0.22], [0.8, 0.68, 0.55], [0.38, 0.26, 0.2], [0.62, 0.4, 0.28]] });
+    grains: [[0.82, 0.72, 0.62], [0.78, 0.56, 0.43], [0.64, 0.46, 0.35], [0.86, 0.78, 0.7], [0.52, 0.42, 0.36], [0.74, 0.52, 0.38]] });
+  const soil = grainTextures(512, { seed: 5, base: [0.5, 0.39, 0.3], count: 9000, rMin: 0.9, rMax: 3.6, normalStrength: 2.4, lowH: 1.0, ao: 0.8, alphaH: true, hMax: 1.3,
+    grains: [[0.56, 0.45, 0.36], [0.47, 0.36, 0.28], [0.62, 0.54, 0.46], [0.42, 0.33, 0.27], [0.53, 0.41, 0.32]] });
   progress(0.25);
 
   const surface = new THREE.Group(); surface.add(sky); scene.add(surface);
   const holeU = []; for (let i = 0; i < NS; i += 4) if (Math.hypot(PX[i], PZ[i]) < 3.6) holeU.push(i / NS);
-  const surfaceTest = u => { if (pathY(u) > -2.5) return true; for (let i = 0; i < holeU.length; i++) if (arcDist(u, holeU[i]) < 22) return true; return false; };
+  const surfaceTest = u => { if (pathY(u) > -2.5) return true; for (let i = 0; i < holeU.length; i++) if (arcDist(u, holeU[i]) < 13) return true; return false; };
 
   /* ---------- ground heightfield: gravel disc, low mound, entrance hole, carved trail ---------- */
   const HOLE = 3.05;
   const groundBase = (x, z) => {
     const r = Math.hypot(x, z);
-    let h = 0.62 * ss(13, 3.8, r); h = lerp(-0.3, h, ss(HOLE - 0.05, 4.4, r));
+    let h = 0.85 * ss(14, 3.8, r); h = lerp(-0.3, h, ss(HOLE - 0.05, 4.4, r));
     const out = ss(20, 30, r); h += out * (fbm3(x * 0.045, 3, z * 0.045) * 2.2 - 1.1) + fbm3(x * 0.35, 1, z * 0.35) * 0.1 * (0.4 + out);
     return h;
   };
@@ -113,9 +119,9 @@ function build(ctx) {
   {
     const GS = 200, GN = 150, gg = new THREE.PlaneGeometry(GS, GS, GN, GN); gg.rotateX(-Math.PI / 2);
     const p = gg.attributes.position, uv = gg.attributes.uv;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, ground(x, z)); uv.setXY(i, x / 2.6, z / 2.6); }
+    for (let i = 0; i < p.count; i++) { let x = p.getX(i), z = p.getZ(i); const r = Math.hypot(x, z); if (r < HOLE + 0.7 && r > 0.01) { const k = Math.max(r, HOLE) / r; if (r < HOLE + 0.7 && r > HOLE * 0.5) { x *= HOLE / r; z *= HOLE / r; } } p.setX(i, x); p.setZ(i, z); p.setY(i, ground(x, z)); uv.setXY(i, x / 2.6, z / 2.6); }
     const ix = gg.index.array, keep = [];
-    for (let t = 0; t < ix.length; t += 3) { const a = ix[t], b = ix[t + 1], c = ix[t + 2]; const cx = (p.getX(a) + p.getX(b) + p.getX(c)) / 3, cz = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3; if (Math.hypot(cx, cz) > HOLE) keep.push(a, b, c); }
+    for (let t = 0; t < ix.length; t += 3) { const a = ix[t], b = ix[t + 1], c = ix[t + 2]; const cx = (p.getX(a) + p.getX(b) + p.getX(c)) / 3, cz = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3; if (Math.hypot(cx, cz) > HOLE * 0.985) keep.push(a, b, c); }
     gg.setIndex(keep); gg.computeVertexNormals();
     var groundGeo = gg;
   }
@@ -158,8 +164,8 @@ function build(ctx) {
   const pebMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0, envMap, envMapIntensity: 0.6 });
   const pebCols = [0xe6ddd2, 0xd6a58c, 0x9a938c, 0x5a524c, 0xa8664a, 0xc9b9a6, 0x7c6a5e].map(c => new THREE.Color(c));
   const pebbles = [];
-  for (let i = 0; i < 1000; i++) {
-    const near = i < 420, a = R() * 6.283, r = near ? 3.4 + Math.pow(R(), 1.3) * 12 : 4 + Math.sqrt(R()) * 40;
+  for (let i = 0; i < 760; i++) {
+    const near = i < 380, a = R() * 6.283, r = near ? 3.4 + Math.pow(R(), 1.3) * 12 : 4 + Math.sqrt(R()) * 40;
     const x = Math.cos(a) * r, z = Math.sin(a) * r, d = pathDist2D(x, z)[0]; if (d < 0.9) continue;
     const sz = (near ? 0.18 : 0.1) + Math.pow(R(), 2) * (near ? 0.42 : 0.35) * (r > 26 ? 0.6 : 1);
     pebbles.push({ x, z, sz });
@@ -167,7 +173,7 @@ function build(ctx) {
   { const im = new THREE.InstancedMesh(PR.pebbleGeo(1, 2), pebMat, pebbles.length);
     pebbles.forEach((p, i) => { _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(p.x, ground(p.x, p.z) + p.sz * 0.35, p.z), _q, _s.set(p.sz * (0.8 + R() * 0.5), p.sz * (0.6 + R() * 0.4), p.sz * (0.8 + R() * 0.5))); im.setMatrixAt(i, _m); im.setColorAt(i, pebCols[(R() * pebCols.length) | 0]); });
     surface.add(im); }
-  { const n = 2200, im = new THREE.InstancedMesh(PR.pebbleGeo(0, 5), pebMat, n);
+  { const n = 1300, im = new THREE.InstancedMesh(PR.pebbleGeo(0, 5), pebMat, n);
     for (let i = 0; i < n; i++) { const si = surfIdx[(R() * surfIdx.length) | 0], off = (R() - 0.5) * 2 * (1 + R() * 9), x = PX[si] + SX[si] * off + (R() - 0.5) * 2, z = PZ[si] + SZ[si] * off + (R() - 0.5) * 2;
       if (Math.hypot(x, z) < HOLE + 0.3) { i--; continue; } const sz = 0.035 + R() * R() * 0.09;
       _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(x, ground(x, z) + sz * 0.3, z), _q, _s.set(sz, sz, sz)); im.setMatrixAt(i, _m); im.setColorAt(i, pebCols[(R() * pebCols.length) | 0]); }
@@ -221,7 +227,7 @@ function build(ctx) {
   const groundMesh = new THREE.Mesh(groundGeo, groundMat); surface.add(groundMesh);
 
   /* ---------- dew drop with lens-like refraction, sun glint and focused caustic ---------- */
-  const dewMat = new THREE.ShaderMaterial({ uniforms: { ...THREE.UniformsLib.fog, uSun: { value: SUN }, uSunI: sunU.uSunI, uTop: skyU.uTop, uHor: skyU.uHor, uLow: skyU.uLow, uSand: { value: new THREE.Color(0xc79a74) } }, fog: true,
+  const dewMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...THREE.UniformsLib.fog, uSun: { value: SUN }, uSunI: sunU.uSunI, uTop: skyU.uTop, uHor: skyU.uHor, uLow: skyU.uLow, uSand: { value: new THREE.Color(0xc79a74) } }, fog: true,
     vertexShader: `varying vec3 vN; varying vec3 vP; #include <fog_pars_vertex>
       void main(){ vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vP = wp.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition; #include <fog_vertex> }`.replace(/#include <(\w+)>/g, '\n#include <$1>\n'),
     fragmentShader: `varying vec3 vN; varying vec3 vP; uniform vec3 uSun, uTop, uHor, uLow, uSand; uniform float uSunI; #include <fog_pars_fragment>
@@ -234,7 +240,8 @@ function build(ctx) {
         col += vec3(1.0, 0.95, 0.85) * pow(max(dot(rf, uSun), 0.0), 600.0) * 8.0 * uSunI;
         col += vec3(1.0, 0.9, 0.7) * pow(max(dot(N, -uSun), 0.0), 6.0) * 0.9 * uSunI * (0.4 + 0.6 * nv);
         col *= 0.55 + 0.45 * uSunI;
-        gl_FragColor = vec4(col, 1.0);
+        float spec = pow(max(dot(rf, uSun), 0.0), 600.0);
+        gl_FragColor = vec4(col, clamp(0.22 + fr * 0.9 + spec + 0.25 * pow(1.0 - nv, 2.0), 0.0, 1.0));
         #include <fog_fragment>
       }`.replace(/#include <(\w+)>/g, '\n#include <$1>\n') });
   const drops = [{ p: DEW, r: 1.55 }];
@@ -267,7 +274,7 @@ function build(ctx) {
   surface.add(dust(900, v => { const si = surfIdx[(R() * surfIdx.length) | 0]; v.set(PX[si] + (R() - 0.5) * 24, 0.3 + R() * R() * 9, PZ[si] + (R() - 0.5) * 24); }, 0.03, 0xfff0d0, true));
 
   /* ---------- underground: chambers (wide, flat-floored) and the tunnels between them ---------- */
-  const soilMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, envMap, envMapIntensity: 0.12 });
+  const soilMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.BackSide, envMap, envMapIntensity: 0.12 });
   soilMat.onBeforeCompile = sh => {   // triplanar soil: no stretched UVs on curved chamber floors; grain relief from the height in alpha
     sh.uniforms.uSoil = { value: soil.map };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
@@ -278,11 +285,11 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 { vec3 bw = pow(abs(normalize(vWN)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
   vec4 ts = texture2D(uSoil, vW.zy * 0.6) * bw.x + texture2D(uSoil, vW.xz * 0.6) * bw.y + texture2D(uSoil, vW.xy * 0.6) * bw.z;
-  diffuseColor.rgb *= ts.rgb * 1.7; soilH = ts.a; }`)
+  diffuseColor.rgb *= ts.rgb * 1.55; soilH = ts.a; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 pp = -vViewPosition; vec3 dpx = dFdx(pp), dpy = dFdy(pp); float hx = dFdx(soilH), hy = dFdy(soilH);
   vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
-  normal = normalize(abs(det) * normal - 0.022 * (hx * r1 + hy * r2) * sign(det)); }`);
+  normal = normalize(abs(det) * normal - 0.012 * (hx * r1 + hy * r2) * sign(det)); }`);
   };
   soilMat.customProgramCacheKey = () => 'liv-soil';
   const chambers = [];
@@ -293,7 +300,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     frameAt(st.u, f); const tl = Math.hypot(f.T.x, f.T.z);
     chambers.push({ c: new THREE.Vector3(PX[i] + SX[i] * o.off, 0, PZ[i] + SZ[i] * o.off), floor: PY[i] - EYE, R: o.R, H: o.H, Tx: f.T.x / tl, Tz: f.T.z / tl, slope: f.T.y / tl, glow: k == 6 ? 1.7 : 1, day: 0, zone: +k }); }
   const floorAt = (ch, x, z) => { const nd = Math.min(1, Math.hypot(x - ch.c.x, z - ch.c.z) / ch.R); return ch.floor + ch.slope * ((x - ch.c.x) * ch.Tx + (z - ch.c.z) * ch.Tz) + 0.35 * (1 - Math.sqrt(1 - nd * nd)); };
-  const inside = (ch, x, y, z, k = 1) => Math.hypot(x - ch.c.x, z - ch.c.z) < ch.R * k && y > ch.floor - 1.2 + ch.slope * ((x - ch.c.x) * ch.Tx + (z - ch.c.z) * ch.Tz) && y < ch.floor + ch.H + 1;
+  const inside = (ch, x, y, z, k = 1) => { const nd = Math.hypot(x - ch.c.x, z - ch.c.z) / (ch.R * k); if (nd >= 1) return false; const base = ch.floor + ch.slope * ((x - ch.c.x) * ch.Tx + (z - ch.c.z) * ch.Tz); return y > base - 1.2 && y < base + 0.35 + ch.H * Math.sqrt(1 - nd * nd) + 0.5; };
 
   const zoneGroups = {}; [3, 4, 5, 6].forEach(k => { const g = new THREE.Group(); scene.add(g); zoneGroups[k] = g; });
   const colTmp = new THREE.Color();
@@ -307,10 +314,10 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
       const rr = 1 + (n - 0.5) * 0.16 * wall; wx = ch.c.x + x * ch.R * rr; wz = ch.c.z + z * ch.R * rr;
       const tilt = ch.slope * ((wx - ch.c.x) * ch.Tx + (wz - ch.c.z) * ch.Tz);
       const wy = (y > 0 ? y * ch.H * (1 + (n - 0.5) * 0.25) : y * 0.35 + (n - 0.5) * 0.08) + ch.floor + 0.35 + tilt;
-      p.setXYZ(i, wx, wy, wz);
+      p.setXYZ(i, wx, ch.openTop !== undefined ? Math.min(wy, ch.openTop) : wy, wz);
       // baked light: warm glow pooling on the floor and lower walls, crevices darker, daylight in the vestibule
       const ao = 0.55 + 0.75 * n, floorK = y < 0 ? 1 : Math.max(0, 1 - y * 1.3);
-      colTmp.setRGB(0.95, 0.72, 0.52).multiplyScalar(ao * (0.55 + 0.45 * floorK) * ch.glow);
+      colTmp.setRGB(0.86, 0.7, 0.56).multiplyScalar(ao * (0.55 + 0.45 * floorK) * ch.glow);
       if (ch.day) colTmp.lerp(new THREE.Color(1.15, 1.08, 0.98), ss(-2.5, 0, wy) * 0.8);
       col[i * 3] = colTmp.r; col[i * 3 + 1] = colTmp.g; col[i * 3 + 2] = colTmp.b;
     }
@@ -323,8 +330,8 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     const ix = g.index.array, keep = [];
     for (let t = 0; t < ix.length; t += 3) { const a = ix[t], b = ix[t + 1], c = ix[t + 2];
       _v.set((p.getX(a) + p.getX(b) + p.getX(c)) / 3, (p.getY(a) + p.getY(b) + p.getY(c)) / 3, (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3);
-      if (ch.openTop !== undefined && _v.y > ch.openTop) continue;
-      let cut = false; for (const h of holes) if (_v.distanceTo(h) < 1.75) { cut = true; break; } if (!cut) keep.push(a, b, c); }
+      if (ch.openTop !== undefined && p.getY(a) >= ch.openTop - 1e-4 && p.getY(b) >= ch.openTop - 1e-4 && p.getY(c) >= ch.openTop - 1e-4) continue;
+      let cut = false; for (const h of holes) if (_v.distanceTo(h) < 2.0) { cut = true; break; } if (!cut) keep.push(a, b, c); }
     g.setIndex(keep); g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, soilMat); ch.mesh = mesh;
     (ch.zone > 0 ? zoneGroups[ch.zone] : surface).add(mesh);
@@ -339,7 +346,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     for (let i = 0; i < NS; i += step) {
       const u = i / NS, y = PY[i];
       const under = y < -0.25 - EYE + 0.0 && !(Math.hypot(PX[i], PZ[i]) < HOLE && y > -1.6);
-      const inCh = chambers.some(ch => inside(ch, PX[i], PY[i], PZ[i], ch.zone < 0 ? 0.9 : 0.84));
+      const inCh = chambers.some(ch => ch.zone < 0 ? inside(ch, PX[i], PY[i], PZ[i], 0.92) : (inside(ch, PX[i], PY[i], PZ[i], 1.0) || inside(ch, PX[i], PY[i] - 0.7, PZ[i], 1.04) || inside(ch, PX[i], PY[i] + 1.4, PZ[i], 1.04)));
       if (!under || inCh) { flush(); continue; }
       if (!cur) cur = { rings: [], u0: u };
       cur.rings.push(i); cur.u1 = u;
@@ -365,17 +372,19 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
           pos[o * 3] = cx + sx * lx + upx * ly; pos[o * 3 + 1] = cy + upy * ly; pos[o * 3 + 2] = cz + sz * lx + upz * ly;
           uvs[o * 2] = s / 1.6; uvs[o * 2 + 1] = a / RAD * 4.2;
           const ao = 0.5 + 0.8 * nz * (sa > 0 ? 1 : 0.8);
-          colTmp.setRGB(0.9, 0.68, 0.5).multiplyScalar(ao * (0.75 + 0.25 * (sa < 0 ? 1 : 1 - sa)));
+          colTmp.setRGB(0.82, 0.66, 0.52).multiplyScalar(ao * (0.75 + 0.25 * (sa < 0 ? 1 : 1 - sa)));
           colTmp.r += dayK * 0.6; colTmp.g += dayK * 0.58; colTmp.b += dayK * 0.52;
           col[o * 3] = colTmp.r; col[o * 3 + 1] = colTmp.g; col[o * 3 + 2] = colTmp.b;
           if (r < n - 1 && a < RAD) { const A = o, B = o + 1, C = o + RAD + 1, D = o + RAD + 2; idx.push(A, C, B, B, C, D); }
         }
       });
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
+      { const mi = Math.floor(n / 2) * (RAD + 1) + Math.floor(RAD / 4), ri = tn.rings[Math.floor(n / 2)], nm = g.attributes.normal; const dot = (pos[mi * 3] - PX[ri]) * nm.getX(mi) + (pos[mi * 3 + 1] - PY[ri]) * nm.getY(mi) + (pos[mi * 3 + 2] - PZ[ri]) * nm.getZ(mi);
+        if (dot < 0) { for (let q = 0; q < idx.length; q += 3) { const t = idx[q + 1]; idx[q + 1] = idx[q + 2]; idx[q + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); } }
       const mesh = new THREE.Mesh(g, soilMat); const grp = new THREE.Group(); grp.add(mesh); scene.add(grp); tn.group = grp;
       // pebbles bedded in the walls and a few roots breaking through the ceiling
-      const np = Math.round(s * 1.6), pm = new THREE.InstancedMesh(PR.pebbleGeo(1, 9), pebMat, np);
-      for (let q = 0; q < np; q++) { const vi = (Math.floor(R() * (n - 1)) * (RAD + 1) + Math.floor(R() * RAD)); const sz = 0.08 + R() * R() * 0.32;
+      const np = Math.round(s * 1.2), pm = new THREE.InstancedMesh(PR.pebbleGeo(1, 9), pebMat, np);
+      for (let q = 0; q < np; q++) { const vi = (Math.floor(R() * (n - 1)) * (RAD + 1) + Math.floor(R() * RAD)); const sz = 0.06 + R() * R() * 0.22;
         _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]), _q, _s.set(sz, sz * 0.8, sz)); pm.setMatrixAt(q, _m); pm.setColorAt(q, pebCols[(R() * pebCols.length) | 0].clone().multiplyScalar(0.8)); }
       grp.add(pm);
       tn.len = s;
@@ -390,17 +399,19 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g; }
   chambers.forEach(ch => { if (ch.zone < 0) return; const geos = [], top = ch.floor + ch.H * 0.92;
     const nr = ch.zone === 3 ? 3 : 2;
-    for (let k = 0; k < nr; k++) { const a = R() * 3.14, dx = Math.cos(a), dz = Math.sin(a), sag = 0.6 + R() * 1.1;
-      geos.push(PR.rootGeo([new THREE.Vector3(ch.c.x + dx * ch.R * 1.15, top + 0.6, ch.c.z + dz * ch.R * 1.15), new THREE.Vector3(ch.c.x + dx * ch.R * 0.4 + (R() - 0.5) * 2, top - sag, ch.c.z + dz * ch.R * 0.4), new THREE.Vector3(ch.c.x - dx * ch.R * 0.3, top - sag * 0.8, ch.c.z - dz * ch.R * 0.3 + (R() - 0.5) * 2), new THREE.Vector3(ch.c.x - dx * ch.R * 1.15, top + 0.4, ch.c.z - dz * ch.R * 1.15)], 0.32 + R() * 0.2, 0.18, k)); }
-    for (let k = 0; k < 7; k++) { const a = R() * 6.28, r = R() * ch.R * 0.8, x = ch.c.x + Math.cos(a) * r, z = ch.c.z + Math.sin(a) * r; if (Math.hypot(x - PX[idxU(stops[ch.zone].u)], z - PZ[idxU(stops[ch.zone].u)]) < 2.2) continue; const y0 = floorAt(ch, x, z) + ch.H * (0.95 - (r / ch.R) ** 2 * 0.5), len = 0.8 + R() * 1.5;
+    for (let k = 0; k < nr; k++) { const a = R() * 3.14, dx = Math.cos(a), dz = Math.sin(a), sag = 0.15 + R() * 0.35;
+      geos.push(PR.rootGeo([new THREE.Vector3(ch.c.x + dx * ch.R * 1.15, top + 0.6, ch.c.z + dz * ch.R * 1.15), new THREE.Vector3(ch.c.x + dx * ch.R * 0.4 + (R() - 0.5) * 2, top - sag, ch.c.z + dz * ch.R * 0.4), new THREE.Vector3(ch.c.x - dx * ch.R * 0.3, top - sag * 0.8, ch.c.z - dz * ch.R * 0.3 + (R() - 0.5) * 2), new THREE.Vector3(ch.c.x - dx * ch.R * 1.15, top + 0.4, ch.c.z - dz * ch.R * 1.15)], 0.2 + R() * 0.1, 0.1, k)); }
+    for (let k = 0; k < 7; k++) { const a = R() * 6.28, r = R() * ch.R * 0.8, x = ch.c.x + Math.cos(a) * r, z = ch.c.z + Math.sin(a) * r; if (Math.hypot(x - PX[idxU(stops[ch.zone].u)], z - PZ[idxU(stops[ch.zone].u)]) < 2.2) continue; const y0 = floorAt(ch, x, z) + ch.H * (0.95 - (r / ch.R) ** 2 * 0.5), len = 0.5 + R() * 1.0;
       geos.push(PR.rootGeo([new THREE.Vector3(x, y0 + 0.3, z), new THREE.Vector3(x + (R() - 0.5) * 0.4, y0 - len * 0.5, z + (R() - 0.5) * 0.4), new THREE.Vector3(x + (R() - 0.5) * 0.6, y0 - len, z + (R() - 0.5) * 0.6)], 0.06, 0.015, k + 9)); }
     const mesh = new THREE.Mesh(mergeSimple(geos), rootMat); zoneGroups[ch.zone].add(mesh); });
 
+  progress(0.7);
   /* ---------- ants ---------- */
   const antHi = buildAntGeometry({ lod: 'hi', seed: 3 }), antLo = buildAntGeometry({ lod: 'lo' }), queenGeo = buildAntGeometry({ lod: 'hi', queen: true, seed: 8 });
+  { const qs = 1.25; queenGeo.scale(qs, qs, qs); ['aPivot', 'aPivot2'].forEach(k => { const a = queenGeo.attributes[k].array; for (let i = 0; i < a.length; i++) a[i] *= qs; }); }
   const antMat = antMaterial({ envMap, uTime }); antMat.userData.U.uWalk = uTime;   // crowd legs run on the clock
   const guideMat = antMaterial({ envMap, uTime });
-  const queenMat = antMaterial({ envMap, uTime });
+  const queenMat = antMaterial({ envMap, uTime, rimCol: 0xffc080 });
   const pupaMat = antMaterial({ envMap, uTime, fold: 1, pale: 1, rimCol: 0xfff0d8 });
   const antMats = [antMat, guideMat, queenMat, pupaMat];
   // carried items
@@ -411,7 +422,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 30, off: off(0, 0.3, 0.84, 0.15), colors: pebCols };
   const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 20, off: off(0, 0.12, 0.92, 0.55, Math.PI / 2) };
   const carryHusk = { geo: huskGeo, mat: huskMat, max: 30, off: off(0, 0.3, 0.84, 1.1, Math.PI / 2, 0.6) };
-  const trail = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 16, maxLo: 150, hiDist: 10, farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk] });
+  const trail = new Crowd({ hiGeo: antHi, loGeo: antLo, mat: antMat, maxHi: 16, maxLo: 120, hiDist: 10, farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk] });
   scene.add(trail.group);
   // one closed track = the whole route, in lanes; lanes are wider on the surface than in tunnels
   const lanes = [[-1, 2.7], [1, 2.7], [-1, 1.75], [1, 1.75]].map(([lane, sw]) => { const pts = []; for (let i = 0; i < NS; i += 2) { const surfK = ss(-1.6, -0.2, PY[i]); const inCh = chambers.some(ch => ch.zone > 0 && inside(ch, PX[i], PY[i], PZ[i], 0.8)); const w = lerp(inCh ? 1.7 : 0.82, sw, surfK);
@@ -438,6 +449,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   guide.geometry.attributes.aAnim.array.set([15, 0, 2.6]);
   guide.scale.setScalar(1);
 
+  progress(0.8);
   /* ---------- chamber sets ---------- */
   const chamberOf = k => chambers.find(c => c.zone === k);
   const stopP = k => { const i = idxU(stops[k].u); return { x: PX[i], y: PY[i], z: PZ[i], sx: SX[i], sz: SZ[i], tx: SZ[i], tz: -SX[i] }; };
@@ -487,14 +499,14 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
 
   // stop 6: the queen's chamber — big, warm, quiet; attendants groom her; a heap of eggs at her side
   let queenGlow;
-  { const ch = chamberOf(6), sp = stopP(6); const qx = sp.x + sp.sx * 4.4 + sp.tx * 1.5, qz = sp.z + sp.sz * 4.4 + sp.tz * 1.5;
+  { const ch = chamberOf(6), sp = stopP(6); const qx = sp.x + sp.sx * 5.0 + sp.tx * 2.0, qz = sp.z + sp.sz * 5.0 + sp.tz * 2.0;
     const qyaw = Math.atan2(-sp.sx, -sp.sz) + 0.7;   // she faces partly toward the passing rider
     const queen = new THREE.InstancedMesh(instanceGeo(queenGeo, 1), queenMat, 1); queen.frustumCulled = false;
     _m.compose(place(ch, qx, qz), _q.setFromEuler(_e.set(0, qyaw, 0)), _s.setScalar(1)); queen.setMatrixAt(0, _m);
     queen.geometry.attributes.aAnim.array.set([0, 0.5, 1.1]); zoneGroups[6].add(queen);
-    const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 2.2 + R() * 0.5 + (Math.abs(Math.cos(a - qyaw)) * 0.6), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.5, pitch: -0.12, ant: 2 + R() * 2.5 }); }
+    const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 2.6 + R() * 0.5 + (Math.abs(Math.cos(a - qyaw)) * 1.1), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.5, pitch: -0.12, ant: 2 + R() * 2.5 }); }
     statics(6, att);
-    const eggs = []; const ex = qx - Math.sin(qyaw) * 3.4, ez = qz - Math.cos(qyaw) * 3.4;
+    const eggs = []; const ex = qx - Math.sin(qyaw) * 4.2, ez = qz - Math.cos(qyaw) * 4.2;
     for (let i = 0; i < 120; i++) { const a = R() * 6.283, rr = Math.sqrt(R()) * 0.9, x = ex + Math.cos(a) * rr, z = ez + Math.sin(a) * rr; eggs.push([x, floorAt(ch, x, z) + 0.08 + (1 - rr / 0.9) * 0.3 * R(), z]); }
     const em = new THREE.InstancedMesh(eggGeo, eggMat, eggs.length); eggs.forEach((e, i) => { _q.setFromEuler(_e.set(R() * 6, R() * 6, R() * 6)); _m.compose(_v.set(...e), _q, _s.setScalar(0.9 + R() * 0.3)); em.setMatrixAt(i, _m); }); zoneGroups[6].add(em);
     zoneGroups[6].add(dust(260, v => v.set(qx + (R() - 0.5) * 16, floorAt(ch, qx, qz) + 0.4 + R() * 3.2, qz + (R() - 0.5) * 16), 0.022, 0xffc98a, false));
@@ -531,7 +543,7 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
       lantern.intensity = 5.5 * k * TM;
       fogC.copy(FOG_S).lerp(FOG_U, k); scene.fog.color.copy(fogC); if (scene.background && scene.background.isColor) scene.background.copy(fogC);
       scene.fog.density = lerp(0.011, 0.055, k); ENV.uFog.value.copy(fogC); ENV.uFogD.value = scene.fog.density;
-      for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(1.0, 0.3, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.35, k); }
+      for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(1.0, 0.1, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.35, k); }
       trail.far2 = lerp(80, 34, k) ** 2;
     }
     for (let i = 0; i < crowds.length; i++) { const c = crowds[i]; if (c.zone && !zoneGroups[c.zone].visible) continue; if (c === disc && !surface.visible) continue; c.update(dt, camW); }
@@ -550,6 +562,6 @@ varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoil; float soilH;`)
   progress(1);
   const ms = performance.now() - T0;
   console.info('[ant] built in', ms.toFixed(0), 'ms; hi ant tris', antHi.index.count / 3, 'lo', antLo.index.count / 3, 'queen', queenGeo.index.count / 3);
-  window.__ant = { buildMs: ms, chambers, tunnels: tunnels.length, update, guide, trail, camera, scene, renderer };
+  window.__ant = { TT, buildMs: ms, chambers, tunnels: tunnels.length, update, guide, trail, camera, scene, renderer, THREE };
   return { update, cullables };
 }

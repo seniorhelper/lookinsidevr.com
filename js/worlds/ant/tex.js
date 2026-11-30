@@ -28,9 +28,15 @@ export function grainTextures(size, opt) {
   const r = rng(opt.seed || 7), N = size * size;
   const H = new Float32Array(N), C = new Float32Array(N * 3);
   const base = opt.base, pal = opt.grains;
+  // lattice tables make the periodic noise cheap
+  const tab = P => { const t = new Float32Array(P * P); for (let i = 0; i < t.length; i++) t[i] = r(); return t; };
+  const T8 = tab(8), T32 = tab(32);
+  const ln = (t, P, x, y) => { const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const x0 = ix % P, y0 = iy % P, x1 = (x0 + 1) % P, y1 = (y0 + 1) % P; const a = t[y0 * P + x0], b = t[y0 * P + x1], c = t[y1 * P + x0], d = t[y1 * P + x1];
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = x / size, v = y / size;
-    const n = pnoise(u * 8, v * 8, 8, 1) * 0.6 + pnoise(u * 32, v * 32, 32, 2) * 0.4;
+    const n = ln(T8, 8, u * 8, v * 8) * 0.6 + ln(T32, 32, u * 32, v * 32) * 0.4;
     const i = y * size + x; H[i] = n * (opt.lowH ?? 0.4);
     const k = 0.78 + 0.4 * n; C[i * 3] = base[0] * k; C[i * 3 + 1] = base[1] * k; C[i * 3 + 2] = base[2] * k;
   }
@@ -41,7 +47,7 @@ export function grainTextures(size, opt) {
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       const lx = (dx * cs - dy * sn) / (rad * ax), ly = (dx * sn + dy * cs) / rad, d2 = lx * lx + ly * ly;
       if (d2 > 1) continue;
-      const px = ((Math.floor(cx + dx) % size) + size) % size, py = ((Math.floor(cy + dy) % size) + size) % size, i = py * size + px;
+      const px = Math.floor(cx + dx) & (size - 1), py = Math.floor(cy + dy) & (size - 1), i = py * size + px;
       const hgt = Math.sqrt(1 - d2) * rad * 0.12 + 0.3;
       if (hgt > H[i]) {
         H[i] = hgt; const shade = 0.82 + 0.3 * (1 - d2) - 0.25 * lx * 0.5;
@@ -52,14 +58,14 @@ export function grainTextures(size, opt) {
   // ambient occlusion from height (crevices between grains darker)
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const ctx = cv.getContext('2d');
   const img = ctx.createImageData(size, size), nimg = ctx.createImageData(size, size);
-  const at = (x, y) => H[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
-  const str = opt.normalStrength || 2.2;
+  const str = opt.normalStrength || 2.2, M = size - 1;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const i = y * size + x, h = H[i];
-    const avg = (at(x - 2, y) + at(x + 2, y) + at(x, y - 2) + at(x, y + 2)) * 0.25;
+    const i = y * size + x, h = H[i], row = y * size;
+    const xm2 = (x - 2) & M, xp2 = (x + 2) & M, xm1 = (x - 1) & M, xp1 = (x + 1) & M, ym2 = ((y - 2) & M) * size, yp2 = ((y + 2) & M) * size, ym1 = ((y - 1) & M) * size, yp1 = ((y + 1) & M) * size;
+    const avg = (H[row + xm2] + H[row + xp2] + H[ym2 + x] + H[yp2 + x]) * 0.25;
     const ao = Math.max(0.7, Math.min(1.08, 1 + (h - avg) * (opt.ao ?? 1.6)));
     img.data[i * 4] = Math.min(255, C[i * 3] * ao * 255); img.data[i * 4 + 1] = Math.min(255, C[i * 3 + 1] * ao * 255); img.data[i * 4 + 2] = Math.min(255, C[i * 3 + 2] * ao * 255); img.data[i * 4 + 3] = opt.alphaH ? Math.max(1, Math.min(255, H[i] * 255 / (opt.hMax || 1.2))) : 255;
-    const dx = (at(x + 1, y) - at(x - 1, y)) * str, dy = (at(x, y + 1) - at(x, y - 1)) * str;
+    const dx = (H[row + xp1] - H[row + xm1]) * str, dy = (H[yp1 + x] - H[ym1 + x]) * str;
     const l = Math.hypot(dx, dy, 1);
     nimg.data[i * 4] = (-dx / l * 0.5 + 0.5) * 255; nimg.data[i * 4 + 1] = (dy / l * 0.5 + 0.5) * 255; nimg.data[i * 4 + 2] = (1 / l * 0.5 + 0.5) * 255; nimg.data[i * 4 + 3] = 255;
   }
