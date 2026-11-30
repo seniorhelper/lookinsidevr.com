@@ -65,3 +65,36 @@ Every quiz asks about a fact shown at that same stop (stops.js), and every targe
 | Quiz, capillaries / target "Fingertip capillary loop" | Single file; hairpin loops under the fingerprint ridges | stop 9 and stop 6 facts; "Capillaries" above |
 | Quiz, vein valves | Pocket valves open toward the heart | "Valves" above (PMC3578722) |
 | Target "White blood cell" | White cells are part of the immune system and help fight infection | [MedlinePlus, Blood](https://medlineplus.gov/blood.html); "Blood" above |
+
+## v3 pass 2: every organ place has its own signature
+Goal: no two places can be mistaken for each other. Each has its own set piece, scale, light colour and haze. Builders: `organs.js`.
+| Place | What you see (signature) | Light and haze | Anatomy behind it | Source |
+|---|---|---|---|---|
+| Kidney | A knot of capillary loops beside you, each loop coated in cream interlocking "feet" with dark slits, podocyte cell bodies riding on the loops, all inside a big golden cup with a round drain | Bright, clear straw-gold (filtrate is clear) | The glomerulus is a tuft of fenestrated capillary loops. Podocytes wrap the loops with interdigitating foot processes; fluid leaves through the slits between the feet into Bowman's space, then drains at the urinary pole into the proximal tubule | [Springer review](https://link.springer.com/article/10.1186/2040-2384-2-14); [Wikipedia, Podocyte](https://en.wikipedia.org/wiki/Podocyte); [Wikipedia, Bowman's capsule](https://en.wikipedia.org/wiki/Bowman%27s_capsule) |
+| Lungs | Bright hollow air sacs on every side, like a honeycomb of cups, each lined with a red capillary net; cells ahead of you turn from dark to bright red | The brightest place: cool, airy daylight | The capillaries run in the thin walls (septa) between alveoli, so blood is spread in a sheet between air spaces. Alveolar macrophages ("dust cells") crawl on the sac walls and engulf dust and germs | [Wikipedia, Pulmonary alveolus](https://en.wikipedia.org/wiki/Pulmonary_alveolus); [Wikipedia, Alveolar macrophage](https://en.wikipedia.org/wiki/Alveolar_macrophage) |
+| Liver | The wall itself is a sieve: groups of round holes (sieve plates) and a few bigger gaps, with brown many-sided liver cells right behind; pale star-shaped Kupffer cells on the wall | Dim, dense, spice-brown | Sinusoid endothelium is fenestrated with no continuous basal lamina; the space of Disse lies between it and the hepatocyte plates; Kupffer cells are macrophages living on the sinusoid wall that remove germs and worn-out red cells | [Elsevier, sinusoid](https://www.elsevier.com/resources/anatomy/hepatic-lobule/micro-anatomy/sinusoid/15748); [PMC3962122](https://pmc.ncbi.nlm.nih.gov/articles/PMC3962122); [Wikipedia, Kupffer cell](https://en.wikipedia.org/wiki/Kupffer_cell) |
+| Brain | A sealed, glassy capillary paved on the outside with teal pads (astrocyte end-feet) on stalks from star-shaped astrocytes; neurons are only soft silhouettes with slow signals in the haze | Deep indigo, cool key light: the only cold place | Brain capillaries are continuous with tight junctions; astrocyte end-feet cover almost the whole outer surface | [PMC10872621](https://pmc.ncbi.nlm.nih.gov/articles/PMC10872621/); [Wikipedia, Astrocyte](https://en.wikipedia.org/wiki/Astrocyte) |
+| Leg muscle | A narrow capillary running between thick striped muscle fibres, with flat dark nuclei at the edge of each fibre | Deep crimson | Skeletal muscle fibres are long, striated and multinucleated, with nuclei at the periphery; capillaries run parallel to the fibres | [Wikipedia, Skeletal muscle](https://en.wikipedia.org/wiki/Skeletal_muscle) |
+
+Blood details added in pass 2:
+- **Glycocalyx**: the lining of every vessel carries a fuzzy sugar coat. Build: a soft pale fuzz on vessel walls where they turn edge-on to the eye. [Wikipedia, Glycocalyx](https://en.wikipedia.org/wiki/Glycocalyx)
+- **A white cell leaving the blood** (leukocyte extravasation, mostly in the small veins just past the capillaries): the cell rolls along the wall, sticks, flattens and squeezes out between endothelial cells. Build: one scripted white cell in the first stretch of vein after each organ. [Wikipedia, Leukocyte extravasation](https://en.wikipedia.org/wiki/Leukocyte_extravasation)
+- **Fat droplets (chylomicrons)**: fat absorbed by the gut is packed into chylomicrons that enter the lymph (the lacteal in each villus), not the portal vein. The lymph drains through the thoracic duct into the veins at the base of the neck. So the pale yellow fat specks are shown in the **superior vena cava**, not straight after the gut. [Wikipedia, Chylomicron](https://en.wikipedia.org/wiki/Chylomicron); [Wikipedia, Thoracic duct](https://en.wikipedia.org/wiki/Thoracic_duct)
+- **Blood thins out inside organs**: in real exchange vessels cells pass almost in single file. The organ vessels in the ride are wider than real ones (for comfort), so about 60 % of the free red cells fade away there to keep the view of the place clear.
+
+Heart valves (pass 2): leaflets now curve into the stream, the free edge carries a rounded white rim (the thick "rough zone" where the cords attach), the shut semilunar valves show three deep pillows, the chordae are thicker tapered cords that flare at both ends, and each papillary muscle head ends in a rounded cap.
+
+Honest licence (pass 2): liver fenestrae are about 0.1 micrometre across in life, far too small to see at this scale; they are drawn roughly 20 times larger. The glomerular loops, alveoli and muscle fibres are sized for readability. Astrocyte end-feet are drawn with gaps so the neurons beyond can be seen (in life they cover nearly everything). The white cell's exit is paced by the rider's approach, not by real time (minutes).
+
+New mission targets (pass 2) and their facts:
+| Target | Fact used | Source |
+|---|---|---|
+| Podocyte (foot cell) | Podocytes wrap finger-like feet around the filter capillaries; fluid leaves through slits between the feet | Kidney row above |
+| Bowman's capsule drain | Filtered fluid collects in Bowman's capsule, then drains into a tubule | Kidney row above |
+| Dust cell (macrophage) | Macrophages on the air sacs swallow dust and germs | Lungs row above |
+| Kupffer cell | Kupffer cells catch germs and worn-out red blood cells | Liver row above |
+| Astrocyte end-foot | Astrocytes wrap their feet around brain capillaries; part of the blood-brain barrier | Brain row above |
+| Muscle fibre | Muscle fibres look striped; capillaries run alongside them | Muscle row above |
+| Lacteal (lymph vessel) | Fat enters the lacteal in each villus, not the blood capillaries (gut set: a pale milky vessel beside the capillary) | [Wikipedia, Lacteal](https://en.wikipedia.org/wiki/Lacteal) |
+| Megakaryocyte (platelet maker) | Megakaryocytes in the marrow sit beside the sinusoids and extend beaded arms (proplatelets) into them, which break up into platelets. New red cells (reticulocytes) also leave the marrow by squeezing through the sinus wall | [Wikipedia, Megakaryocyte](https://en.wikipedia.org/wiki/Megakaryocyte); [Wikipedia, Reticulocyte](https://en.wikipedia.org/wiki/Reticulocyte) |
+| White cell squeezing out | White cells can squeeze out between wall cells to reach germs in the tissue | Blood details above |

@@ -70,8 +70,9 @@ varying vec3 vBWP; varying vec3 vBWN; varying vec2 vBUv;
 varying vec2 vSig;
 #endif
 float bodyCav = 1.0;
+uniform sampler2D uDetail; uniform vec3 uDetailS;
 #ifdef BODY_DETAIL
-uniform sampler2D uDetail; uniform vec3 uDetailS; vec4 bodyDT;
+vec4 bodyDT;
 #endif
 #ifdef BODY_PACK
 vec4 bodyNT;
@@ -79,6 +80,11 @@ vec4 bodyNT;
 `;
 const FRAG_CLIP = `
 #include <clipping_planes_fragment>
+#ifdef BODY_CUT
+#ifdef USE_MAP
+if (texture2D(map, vMapUv).a < 0.3) discard;   // sieve wall: real holes you can see through
+#endif
+#endif
 float holeLip = 0.0;
 #ifdef BODY_HOLES
 for (int i = 0; i < 4; i++) { vec4 h = uHoles[i]; if (h.w > 0.0) { float d = distance(vBWP, h.xyz); if (d < h.w) discard; holeLip = max(holeLip, 1.0 - smoothstep(h.w, h.w*1.5, d)); } }
@@ -164,6 +170,13 @@ const FRAG_OUT = `
   outgoingLight += lampDiff + lampSpec + sss + uRimCol * (fres * uRimAmt * (0.25 * attL + 0.12 * attB)) * (0.5 + 0.5 * bodyCav);
   outgoingLight *= 1.0 + uThinTint * (thin - 0.6);                           // thin parts look lighter (a red cell's pale centre), thick parts deeper
   outgoingLight += uGlow * diffuseColor.rgb * thin;                         // tissue glowing through a thin wall
+#ifdef BODY_FUZZ
+  {   // glycocalyx: the soft sugar-coat fuzz on the vessel lining, seen where the wall turns edge-on
+    float fz = pow(1.0 - clamp(dot(Nw, Vw), 0.0, 1.0), 2.0);
+    float fzn = texture2D(uDetail, vBUv * vec2(23.0, 19.0) + vec2(uTime * 0.01, 0.0)).b;
+    outgoingLight += vec3(1.0, 0.88, 0.72) * (fz * smoothstep(0.3, 0.75, fzn) * 0.22 * (attL + 0.3 * attB));
+  }
+#endif
 #ifdef BODY_CAUSTIC
   float c1 = texture2D(uCaust, vBUv * uCausScale + vec2(uTime*0.021, uTime*0.013)).r;
   float c2 = texture2D(uCaust, vBUv * uCausScale * 0.77 + vec2(-uTime*0.017, uTime*0.019)).r;
@@ -221,6 +234,8 @@ export function tissue(THREE, U, o = {}) {
   if (o.signal) defs.push('BODY_SIGNAL');
   if (o.flow) defs.push('BODY_FLOW');
   if (o.caps) defs.push('BODY_CAPS');
+  if (o.cut) defs.push('BODY_CUT');
+  if (o.fuzz && U.uDetail.value) defs.push('BODY_FUZZ');
   if (o.detail && pack && U.uDetail.value) defs.push('BODY_DETAIL');
   m.defines = m.defines || {}; defs.forEach(d => m.defines[d] = '');
   const holes = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0));
@@ -243,6 +258,6 @@ export function tissue(THREE, U, o = {}) {
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <clipping_planes_fragment>', FRAG_CLIP).replace('#include <roughnessmap_fragment>', FRAG_ROUGH)
       .replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <aomap_fragment>', FRAG_AO).replace('#include <opaque_fragment>', FRAG_OUT);
   };
-  m.customProgramCacheKey = () => 'bodyT3:' + defs.join(',');
+  m.customProgramCacheKey = () => 'bodyT4:' + defs.join(',');
   return m;
 }

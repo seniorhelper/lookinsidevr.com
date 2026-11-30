@@ -14,7 +14,7 @@ export function makeBlood(C) {
   const ovalAt = (it, d, dt) => { route.rel(d, RS); it.ov += ((kindAt(RS.k, RS.s) === 'vein' ? 0.8 : 1) - it.ov) * Math.min(1, dt * 1.5); return it.ov; };
   const mkF = () => ({ pos: new THREE.Vector3(), T: new THREE.Vector3(), N: new THREE.Vector3(), B: new THREE.Vector3() });
   const q = Math.max(0.5, Math.min(1, quality));
-  const TOTAL = Math.round(260 * q), NEAR = Math.min(TOTAL, 150), FAR = TOTAL, BACK = 24, FWD = 62, WIN = BACK + FWD;
+  const TOTAL = Math.round(260 * q), NEAR = Math.min(TOTAL, 120), FAR = TOTAL, BACK = 24, FWD = 62, WIN = BACK + FWD;
 
   // thickness map for the disc: thin centre glows when back-lit, thick rim stays deep red
   const tw = 4, th = 64, td = new Uint8Array(tw * th * 4);
@@ -23,7 +23,7 @@ export function makeBlood(C) {
 
   // soft, slightly waxy membrane: a thin wet film, not a plastic shell
   const rbcMat = tissue(THREE, U, { map: thick, rough: 0.48, clearcoat: 0.3, ccRough: 0.3, sss: 0xff2a14, sssAmt: 0.8, thin: 0.95, thinTint: 0.8, rim: 0.18, rimCol: 0xff8a70, env: 0.8 });
-  const near = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 7, 20), rbcMat, NEAR);
+  const near = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 6, 18), rbcMat, NEAR);
   const far = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 5, 12), rbcMat, FAR);
   // in a capillary the cells fold into a cup ("parachute") shape: bend the disc so its rim trails behind
   const PSEG = 30, para = rbcGeo(THREE, 0.5, 10, PSEG), pp0 = para.attributes.position;
@@ -47,7 +47,7 @@ export function makeBlood(C) {
   if (C.game) for (let i = 0; i < NW; i++) { const o = new THREE.Object3D(); scene.add(o); wbcT.push(o);
     C.targets.push({ obj: o, opt: { tag: 'wbc', label: 'White blood cell', fact: 'White blood cells are part of your immune system. They help your body fight infections.', radius: 1.2 } }); }
   const pltMat = tissue(THREE, U, { color: 0xe8d6b0, rough: 0.5, sss: 0xffa040, sssAmt: 0.6, rim: 0.3, rimCol: 0xffe0a0, env: 0.8 });
-  const pg = blob(THREE, 1, 2, 0.22, 1.8, 7.1, [0.2, 0.07, 0.16]);
+  const pg = blob(THREE, 1, 1, 0.22, 1.8, 7.1, [0.2, 0.07, 0.16]);
   const plt = new THREE.InstancedMesh(pg, pltMat, Math.round(64 * q)); plt.frustumCulled = false; plt.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(plt);
 
   // plasma haze: a few soft straw-coloured motes wrapped around the camera in the shader (no per-frame buffer writes, small on screen)
@@ -60,6 +60,31 @@ export function makeBlood(C) {
     sh.vertexShader = 'uniform vec3 uCam; uniform float uHalf;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = mod(position - uCam + uHalf, 2.0*uHalf) - uHalf + uCam;'); };
   mm.customProgramCacheKey = () => 'bodyMotes';
   const motes = new THREE.Points(mg, mm); motes.frustumCulled = false; scene.add(motes);
+
+  // tiny fat droplets (chylomicrons): after a meal, fat from the gut reaches the blood through the lymph, which empties into the big veins near the top
+  // of the chest. So they show up in the superior vena cava (ANATOMY-NOTES.md), as pale yellow specks in the plasma.
+  const FATN = Math.round(170 * q), fp = new Float32Array(FATN * 3); for (let i = 0; i < fp.length; i++) fp[i] = (Math.random() * 2 - 1) * HALF;
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+  const fm = new THREE.PointsMaterial({ map: softDot, color: 0xffeeb0, size: 0.17, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true });
+  fm.onBeforeCompile = mm.onBeforeCompile; fm.customProgramCacheKey = () => 'bodyMotes';
+  const fat = new THREE.Points(fg, fm); fat.frustumCulled = false; fat.visible = false; scene.add(fat);
+  const svcK = C.IX.svc; let fatA = 0;
+
+  // the hero moment: in the small veins just past an organ, one white cell rolls along the wall, flattens, and squeezes out between two wall cells
+  const sm0 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const heroes = [];
+  [['kidney', 134], ['liver', 141], ['arm', 88.5], ['leg', 177], ['marrow', 91], ['brain', 82]].forEach(([id, sS]) => {
+    const k = C.IX[id], g = C.SG[k]; if (k === undefined || sS > g.len - 29 || kindAt(k, sS) !== 'vein') return;
+    const b = C.mkB(); C.basisS(k, sS, b);
+    heroes.push({ k, sS, p0: b.p.clone(), rd: b.X.clone(), tg: b.Y.clone(), T: b.T.clone(), wallR: radS(k, sS), qb: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(b.X, b.Y, b.T)),
+      ql: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(b.Y, b.T, b.X)) });
+  });
+  const heroM = new THREE.InstancedMesh(wg, wbcMat, Math.max(1, heroes.length)); heroM.frustumCulled = false; heroM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(heroM);
+  const lipMat = tissue(THREE, U, { color: 0xd8a0b0, rough: 0.4, sss: 0xc03060, sssAmt: 0.9, thin: 0.6, rim: 0.4, rimCol: 0xffd0e0, env: 0.8 });
+  const lipM = new THREE.InstancedMesh(new THREE.TorusGeometry(0.66, 0.2, 7, 18), lipMat, Math.max(1, heroes.length)); lipM.frustumCulled = false; lipM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(lipM);
+  heroM.count = lipM.count = heroes.length;
+  heroes.forEach(h => { if (C.game) C.targets.push({ pos: h.p0.clone().addScaledVector(h.rd, h.wallR - 0.7), opt: { tag: 'wbc', label: 'White cell squeezing out', fact: 'White blood cells can squeeze out between the cells of a vessel wall to reach germs in the tissue outside.', radius: 1.3 } }); });
+  const hq = new THREE.Quaternion(), YA = new THREE.Vector3(0, 1, 0);
 
   const mkItem = (big) => ({ d: Math.random() * WIN - BACK, fr: Math.sqrt(Math.random()), a: Math.random() * 6.283, v: 0.85 + Math.random() * 0.35, nf: false, ov: 1,
     ax: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), ang: Math.random() * 6, sp: (0.25 + Math.random() * 0.6) * (big ? 1 : 2) });
@@ -92,7 +117,7 @@ export function makeBlood(C) {
       if (r > 6) it.a += dt * 0.09 * it.v;
       place(it.d, it.a, rr, p);
       it.ang += it.sp * dt; qt.setFromAxisAngle(it.ax, it.ang);
-      const s = sm(1.5, 2.1, r) * ends(it.d); sc.set(s, s, s);
+      const s = sm(1.5, 2.1, r) * ends(it.d) * (i % 5 < 3 ? 1 - C.orgW(RS.k, RS.s) : 1); sc.set(s, s, s);   // in an organ's exchange vessels the blood thins out
       m4.compose(p, qt, sc);
       oxyAtD(it.d, col);
       if (ad < 22) it.nf = true; else if (ad > 26) it.nf = false;   // detail swap far off in the haze, with hysteresis
@@ -127,6 +152,20 @@ export function makeBlood(C) {
       if (wbcT.length) { wbcT[i].position.copy(p); wbcT[i].visible = vis > 0.6; }
     }
     wbc.instanceMatrix.needsUpdate = true;
+
+    // fat droplets fade in along the superior vena cava
+    fatA += ((route.seg === svcK ? 1 : 0) - fatA) * Math.min(1, dt * 0.7); fm.opacity = 0.8 * fatA; fat.visible = fatA > 0.02;
+
+    // the white cell that leaves the blood: roll (one slow turn), flatten against the wall, then sink out through a puckered gap
+    for (let i = 0; i < heroes.length; i++) {
+      const h = heroes[i], d = route.seg === h.k ? route.s - h.sS : -99, qv = sm0(-22, 1.5, d);
+      const roll = sm0(0, 0.4, qv), sq = sm0(0.35, 0.55, qv), sink = sm0(0.5, 1, qv), big = 1 - 0.22 * sink;
+      p.copy(h.p0).addScaledVector(h.T, -3.2 * (1 - roll)).addScaledVector(h.rd, h.wallR - 0.82 + 0.25 * sq + 0.95 * sink);
+      hq.setFromAxisAngle(YA, roll * 6.2831853); qt.copy(h.qb).multiply(hq);
+      sc.set(0.9 * big * (1 - 0.38 * sq), 0.9 * big * (1 + 0.22 * sq), 0.9 * big * (1 + 0.22 * sq)); m4.compose(p, qt, sc); heroM.setMatrixAt(i, m4);
+      const lp = sm0(0.42, 0.62, qv); p.copy(h.p0).addScaledVector(h.rd, h.wallR - 0.04); sc.set(lp, lp, 0.3 + 0.7 * lp); m4.compose(p, h.ql, sc); lipM.setMatrixAt(i, m4);
+    }
+    if (heroes.length) { heroM.instanceMatrix.needsUpdate = true; lipM.instanceMatrix.needsUpdate = true; }
 
     // single file through the capillary: a queue of cells that moves with you; each one is squeezed longer where the vessel pinches in
     let anyTrain = false;

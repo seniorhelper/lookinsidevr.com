@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 const [outDir, ...shots] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const BASE = process.env.LIV_BASE || 'http://localhost:8774';
-const b = await launch(9794, { width: 1280, height: 720 });
+const b = await launch(+(process.env.LIV_CDP_PORT || 9794), { width: 1280, height: 720 });
 const p = await b.open(`${BASE}/play/?w=body&dev=1`);
 await p.until('!!(window.__liv && window.__body)', 60000, 300);
 console.log('build ms:', await p.eval('window.__body && window.__body.buildMs'));
