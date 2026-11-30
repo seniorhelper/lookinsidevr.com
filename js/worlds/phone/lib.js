@@ -1,5 +1,8 @@
 // Inside a Smartphone: shared helpers. Every texture and shape is generated in code (original assets only).
 import * as THREE from 'three';
+import { WS } from './layout.js';
+// shaders work in layout units: world position divided by the world scale
+export const WSI = (1 / WS).toFixed(6);
 
 /* ---------- random + noise ---------- */
 export function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
@@ -104,7 +107,7 @@ varying vec2 vMR; varying float vLit;`)
 }
 
 /* board shading: R = sun shadow (direct light only), G = ambient occlusion. Sampled by world XZ. */
-export const BOARD_U = { uBoardTex: { value: null }, uBoardRect: { value: new THREE.Vector4() }, uTime: { value: 0 } };
+export const BOARD_U = { uBoardTex: { value: null }, uBoardTex2: { value: null }, uBoardRect: { value: new THREE.Vector4() }, uTime: { value: 0 } };
 export function boardPatch(sh, extraFrag) {
   Object.assign(sh.uniforms, BOARD_U);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
@@ -113,10 +116,10 @@ export function boardPatch(sh, extraFrag) {
 #ifdef USE_INSTANCING
   wp_ = instanceMatrix * wp_;
 #endif
-  vWP = (modelMatrix * wp_).xyz; }`);
+  vWP = (modelMatrix * wp_).xyz * ${WSI}; }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWP; uniform sampler2D uBoardTex; uniform vec4 uBoardRect; uniform float uTime;`)
-    .replace('#include <map_fragment>', 'vec4 bt_ = texture2D(uBoardTex, (vWP.xz - uBoardRect.xy) * uBoardRect.zw);\n#include <map_fragment>')
+varying vec3 vWP; uniform sampler2D uBoardTex, uBoardTex2; uniform vec4 uBoardRect; uniform float uTime;`)
+    .replace('#include <map_fragment>', 'vec2 buv_ = (vWP.xz - uBoardRect.xy) * uBoardRect.zw; vec4 bt_ = texture2D(uBoardTex, buv_); vec4 bd_ = texture2D(uBoardTex2, buv_);\n#include <map_fragment>')
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 { float sh = bt_.r; float ao = bt_.g;
   reflectedLight.directDiffuse *= sh; reflectedLight.directSpecular *= sh;
@@ -134,7 +137,7 @@ export function wpPatch(sh) {
 #ifdef USE_INSTANCING
   wp_ = instanceMatrix * wp_;
 #endif
-  vWP = (modelMatrix * wp_).xyz; }`);
+  vWP = (modelMatrix * wp_).xyz * ${WSI}; }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;');
 }
 
@@ -203,4 +206,24 @@ export function boxBlur(buf, W, H, r, iters = 2) {
     for (let x = 0; x < W; x++) { let s = 0; for (let i = -r; i <= r; i++) s += buf[Math.min(H - 1, Math.max(0, i)) * W + x];
       for (let y = 0; y < H; y++) { tmp[y] = s * k; s += buf[Math.min(H - 1, y + r + 1) * W + x] - buf[Math.max(0, y - r) * W + x]; } for (let y = 0; y < H; y++) buf[y * W + x] = tmp[y]; }
   }
+}
+
+/* smooth 3D value noise for shaders (used for fine grain that fades out with distance) */
+export const VNOISE = `float hash3_(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3_(i), hash3_(i + vec3(1,0,0)), f.x), mix(hash3_(i + vec3(0,1,0)), hash3_(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3_(i + vec3(0,0,1)), hash3_(i + vec3(1,0,1)), f.x), mix(hash3_(i + vec3(0,1,1)), hash3_(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+
+/* tileable "orange peel" normal map for the solder-mask clearcoat: a few soft integer-frequency waves (seamless) */
+export function peelNormalCanvas(N = 256, seed = 31) {
+  const R = rng(seed), W = []; for (let k = 0; k < 14; k++) W.push([Math.round(3 + R() * 9) * (R() < 0.5 ? -1 : 1), Math.round(3 + R() * 9), R() * 6.283, 0.4 + R() * 0.6]);
+  const h = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let v = 0; for (const [fx, fy, ph, a] of W) v += a * Math.sin(6.2832 * (fx * i + fy * j) / N + ph); h[j * N + i] = v; }
+  const [c, x] = canvas(N, N); const img = x.createImageData(N, N), d = img.data;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const dx = h[j * N + (i + 1) % N] - h[j * N + (i + N - 1) % N], dy = h[((j + 1) % N) * N + i] - h[((j + N - 1) % N) * N + i];
+    let nx = -dx * 0.5, ny = -dy * 0.5, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; const k = (j * N + i) * 4;
+    d[k] = (nx * 0.5 + 0.5) * 255; d[k + 1] = (ny * 0.5 + 0.5) * 255; d[k + 2] = (nz * 0.5 + 0.5) * 255; d[k + 3] = 255;
+  }
+  x.putImageData(img, 0, 0); return c;
 }

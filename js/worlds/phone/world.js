@@ -1,14 +1,23 @@
-// LookInsideVR v2: INSIDE A SMARTPHONE. You are ant-sized, gliding over a real phone logic board, then deeper.
+// LookInsideVR v3: INSIDE A SMARTPHONE. You are about 1 mm tall, gliding over a real phone logic board, then deeper.
 // Everything is built in code at load (original assets only). Contract: /WORLD-API.md
 import * as THREE from 'three';
-import { BOARD, PKG, PMIC, MEM, FRAME, HALL, SCREEN, BATT, WAYPOINTS, solveRoute } from './layout.js';
+import { BOARD, PKG, PMIC, MEM, FRAME, HALL, SCREEN, BATT, WAYPOINTS, WS, solveRoute } from './layout.js';
 import { lin, GB, vmat, BOARD_U, ctex, speckleCanvas } from './lib.js';
 import { buildBoard } from './board.js';
 import { buildSets, buildAtmos } from './sets.js';
+import { buildExtras } from './extras.js';
+import { buildAvatar } from './avatar.js';
+import { TARGETS } from './targets.js';
 
 const route = solveRoute();
 const MAPX = x => 0.06 + (x + 160) / 470 * 0.88, MAPY = z => 0.94 - (z + 90) / 440 * 0.88;
 const stopWP = [0, 1, 2, 3, 4, 5].map(i => WAYPOINTS[route.stopIdx[i]].p);
+// enclosed stretches (inside the package, the silicon die hall, inside the battery roll), 256 bins along u
+const ENC = (() => { const a = new Uint8Array(256), W = WAYPOINTS, wu = route.wu, inside = m => m === 'under' || m === 'die' || m === 'slot';
+  const ord = W.map((w, i) => i).sort((p, q) => wu[p] - wu[q]);
+  for (let b = 0; b < 256; b++) { const u = (b + 0.5) / 256; let j = ord.length - 1; for (let k = 0; k < ord.length; k++) if (wu[ord[k]] > u) { j = k - 1; break; }
+    const ia = ord[(j + ord.length) % ord.length], ib = ord[(j + 1) % ord.length]; a[b] = inside(W[ia].m) && inside(W[ib].m) ? 1 : 0; }
+  return a; })();
 
 function phoneMap(c, w, h) {
   const R = (x0, z0, x1, z1, f, s) => { c.fillStyle = f; c.fillRect(MAPX(x0) * w, MAPY(z1) * h, (MAPX(x1) - MAPX(x0)) * w, (MAPY(z0) - MAPY(z1)) * h); if (s) { c.strokeStyle = s; c.lineWidth = 3; c.strokeRect(MAPX(x0) * w, MAPY(z1) * h, (MAPX(x1) - MAPX(x0)) * w, (MAPY(z0) - MAPY(z1)) * h); } };
@@ -27,42 +36,57 @@ export default {
   introTitle: 'You are an electric signal',
   introBody: 'Every tap, photo and message is a flood of electric signals inside your phone. Shrink down and ride one through the hardware.',
   introFun: "I'm Zip, an electron. I'm actually pretty slow. The message I carry? Super fast. You'll see.",
-  path: () => route.pts, tubeRadius: 3.2, chamberRadius: 11.5, pattern: 'circuit', pulse: false,
-  fog: '#4a3326', fogDensity: 0.0125, particles: [{ type: 'sphere', count: 8, size: 0.0004, color: 0x9ffff6 }], ownsScene: true,
+  path: () => route.pts.map(p => [p[0] * WS, p[1] * WS, p[2] * WS]), tubeRadius: 3.2 * WS, chamberRadius: 11.5 * WS, pattern: 'circuit', pulse: false,
+  fog: '#2a1e17', fogDensity: 0.0135 / WS, particles: [{ type: 'sphere', count: 8, size: 0.0004, color: 0x9ffff6 }], ownsScene: true,
   uiAccent: '#0e7fa6',
+  // v3 game layer (engine adds Explore / Mission; older engines ignore these fields)
+  missions: [
+    { id: 'parts', title: 'Find 6 real phone parts', kind: 'find', tag: 'part', count: 6 },
+    { id: 'power', title: 'Follow the power: find 3 power parts', kind: 'find', tag: 'power', count: 3 },
+    { id: 'quiz', title: 'Answer 4 questions', kind: 'quiz', count: 4 }
+  ],
+  badge: { title: 'Junior Electronics Explorer', line: 'You rode a signal through a whole smartphone, from the board to the battery.' },
+  enclosed: u => ENC[Math.floor((((u % 1) + 1) % 1) * 256) % 256] === 1,
+  avatar(ctx) { return buildAvatar(ctx); },
   map: { draw: phoneMap, stops: stopWP.map(p => [MAPX(p[0]), MAPY(p[2])]), get route() { return this.stops; } },
   stops: [
-    { title: 'The circuit board',
+    { u: route.stopU[0], title: 'The circuit board',
+      quiz: { q: 'What carries signals between the parts on a circuit board?', choices: ['Tiny water pipes', 'Thin copper paths called traces', 'Strings of glass beads'], answer: 1, why: 'Copper traces are thin metal paths on and inside the board. They carry power and signals between the parts.' },
       facts: ["A phone's main board links every part with thin copper paths called traces.",
         'Here is the surprise: each electron drifts slowly, often less than a millimeter per second.',
         'But the electrical signal itself moves through the circuit at a large fraction of the speed of light.',
         "It's like a hose already full of water. Turn on the tap and water comes out the other end right away."],
       fun: "I'm slow, but my message is fast. Long story." },
-    { title: 'The processor',
+    { u: route.stopU[1], title: 'The processor',
+      quiz: { q: 'What is a transistor?', choices: ['A tiny on-off switch', 'A tiny battery', 'A tiny speaker'], answer: 0, why: 'Each transistor is a tiny switch. Billions of them switching on and off do all the math in your phone.' },
       facts: ['A modern phone processor packs roughly 15 to 20 billion transistors onto a chip about the size of a fingernail.',
         'Each transistor is a tiny switch. On means 1, off means 0.',
         'Processor speeds are measured in gigahertz: billions of cycles every second.',
         'Transistors are so small that more than a thousand could sit side by side across a human hair.'],
       fun: 'Billions of switches, and not one of them is a light switch.' },
-    { title: 'Memory and storage',
+    { u: route.stopU[2], title: 'Memory and storage',
+      quiz: { q: 'Which memory keeps your photos when the phone is switched off?', choices: ['RAM', 'The screen', 'Flash memory'], answer: 2, why: 'Flash memory traps electric charge in its cells, so it keeps data without power. RAM forgets everything when the power goes off.' },
       facts: ['Phones store your photos, apps and messages in flash memory, which keeps data even with the power off.',
         'Flash memory traps tiny amounts of electric charge in cells to stand for 1s and 0s.',
         'RAM is short-term working memory the processor uses while apps are open.',
         'A single photo can take millions of bytes. Each byte is 8 bits, eight tiny 1s and 0s.'],
       fun: "Everything you've ever saved is just a very organized pile of 1s and 0s." },
-    { title: 'The antenna',
+    { u: route.stopU[3], title: 'The antenna',
+      quiz: { q: 'How does a phone send a message to a cell tower?', choices: ['With sound waves', 'With radio waves', 'Through a hidden cable'], answer: 1, why: 'The antenna turns electric signals into radio waves, which travel at the speed of light.' },
       facts: ['Phones talk to cell towers and Wi-Fi routers using radio waves.',
         'Radio waves travel at the speed of light, about 186,000 miles (300,000 km) per second.',
         'A phone has several antennas for cellular, Wi-Fi, Bluetooth and GPS.',
         'GPS works by timing signals from satellites orbiting about 12,550 miles (20,200 km) up.'],
       fun: 'Message sent at the speed of light. Showoff mode: on.' },
-    { title: 'The screen',
+    { u: route.stopU[4], title: 'The screen',
+      quiz: { q: 'Which three colors of light mix to make every color on a phone screen?', choices: ['Red, green and blue', 'Red, yellow and blue', 'Black, white and gray'], answer: 0, why: 'Each pixel has red, green and blue subpixels. Mixing them at different brightness makes every color you see.' },
       facts: ['Your screen is made of millions of pixels. Many phones have around 3 million.',
         'Each pixel has red, green and blue parts called subpixels. Mixing them makes every color you see.',
         'In an OLED screen, each subpixel makes its own light, and black pixels simply turn off.',
         'A touchscreen senses the tiny electric charge in your fingertip.'],
       fun: "Red, green, blue. That's the whole rainbow trick." },
-    { title: 'The battery',
+    { u: route.stopU[5], title: 'The battery',
+      quiz: { q: 'What moves through a lithium-ion battery while it powers your phone?', choices: ['Air bubbles', 'Tiny drops of water', 'Lithium ions'], answer: 2, why: 'Lithium ions travel inside the battery while electrons flow out through the phone\'s circuits.' },
       facts: ['Most phones run on a lithium-ion battery.',
         "When the battery powers your phone, lithium ions move inside it while electrons flow out through the phone's circuits.",
         'Charging pushes the ions back the other way, storing energy for later.',
@@ -71,7 +95,12 @@ export default {
   ],
 
   build(ctx) {
-    const T = THREE, { scene, renderer, camera, L, curve, frameAt, mkF, stops, ENV } = ctx; const t0 = performance.now();
+    const T = THREE, { scene, renderer, camera, stops, ENV } = ctx;
+    // everything is built in layout units under one root group drawn at WS (see layout.js); builders get a layout-space view of the route
+    const root = new T.Group(); root.name = 'phoneRoot'; root.scale.setScalar(WS); root.updateMatrixWorld(true); scene.add(root);
+    const L = route.L, curve = new T.CatmullRomCurve3(route.pts.map(p => new T.Vector3(p[0], p[1], p[2])), true, 'centripetal');
+    const frameAt = (u, f) => { ctx.frameAt(u, f); f.pos.multiplyScalar(1 / WS); return f; }, mkF = ctx.mkF;
+    const lctx = { THREE: T, scene: root, camera, renderer, curve, L, frameAt, mkF, stops, ENV, pmrem: ctx.pmrem, get quality() { return ctx.quality; } }; const t0 = performance.now();
     const prog = x => { try { ctx.progress && ctx.progress(x); } catch (e) {} };
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = T.SRGBColorSpace;
     BOARD_U.uTime = ENV.uTime;
@@ -87,7 +116,7 @@ export default {
       slot:    { fog: '#04141a', fd: 0.014, sun: '#a8f0ff', si: 2.4, sd: [0.12, -0.42, 0.9], hs: '#5aa8b8', hg: '#2a6a78', hi: 0.8, ex: 1.15, top: '#020608', hor: '#04141a', bot: '#04141a', glow: 0, dust: '#8ff5e8', da: 0.5, ga: 0.5, env: 1 },
     };
     const FIELDS = ['fog3', 'fd', 'sun3', 'si', 'sd3', 'hs3', 'hg3', 'hi', 'ex', 'top3', 'hor3', 'bot3', 'glow', 'dust3', 'da', 'ga', 'env'];
-    const vec = m => { const o = []; for (const f of FIELDS) { const k = f.replace('3', ''); const v = m[k]; if (f.endsWith('3')) { if (typeof v === 'string') o.push(...lin(v)); else { const l = Math.hypot(...v); o.push(v[0] / l, v[1] / l, v[2] / l); } } else o.push(v); } return o; };
+    const vec = m => { const o = []; for (const f of FIELDS) { const k = f.replace('3', ''); const v = f === 'fd' ? m.fd / WS : m[k]; if (f.endsWith('3')) { if (typeof v === 'string') o.push(...lin(v)); else { const l = Math.hypot(...v); o.push(v[0] / l, v[1] / l, v[2] / l); } } else o.push(v); } return o; };
     const MV = {}; for (const k in MOODS) MV[k] = vec(MOODS[k]); const NF = MV.board.length;
     const NB = 1024, LUT = new Float32Array(NB * NF); const W = WAYPOINTS, wu = route.wu;
     const order = W.map((w, i) => i).sort((a, b) => wu[a] - wu[b]);
@@ -109,7 +138,7 @@ export default {
     }
     const sp = sunBoard.clone().multiplyScalar(40);
     const warmEnv = pmrem.fromScene(envScene('#4a5c80', '#8a6450', '#1a140f', [
-      { pos: [sp.x, sp.y + 2, sp.z], w: 34, h: 10, c: '#ffc080', i: 14 }, { pos: [0, 45, 0], w: 50, h: 50, c: '#9fb6ff', i: 1.4 }, { pos: [30, 14, -30], w: 8, h: 40, c: '#ffffff', i: 3 }, { pos: [-20, 8, -42], w: 30, h: 4, c: '#ffe2c0', i: 4 }]), 0.02).texture;
+      { pos: [sp.x, sp.y + 2, sp.z], w: 34, h: 10, c: '#ffc080', i: 14 }, { pos: [0, 45, 0], w: 50, h: 50, c: '#9fb6ff', i: 1.4 }, { pos: [30, 14, -30], w: 8, h: 40, c: '#ffffff', i: 3 }, { pos: [-20, 8, -42], w: 30, h: 4, c: '#ffe2c0', i: 4 }, { pos: [-sp.x * 0.9, 16, -sp.z * 0.9], w: 44, h: 7, c: '#9cc0ff', i: 7 }]), 0.02).texture;
     const coolEnv = pmrem.fromScene(envScene('#2a2660', '#5a6ad0', '#0a0c18', [
       { pos: [-10, 30, -30], w: 60, h: 3, c: '#ffffff', i: 8 }, { pos: [20, 28, 30], w: 60, h: 3, c: '#bfe0ff', i: 8 },
       { pos: [14, 40, 10], w: 30, h: 30, c: '#cfe0ff', i: 6 }, { pos: [-40, 12, 0], w: 6, h: 40, c: '#ff7ad9', i: 5 }, { pos: [40, 10, -20], w: 6, h: 40, c: '#5ffff0', i: 5 }, { pos: [0, 6, 45], w: 40, h: 5, c: '#ffd080', i: 4 }]), 0.02).texture;
@@ -129,11 +158,12 @@ export default {
       pathDist(x, z, y) { let b = 1e9; for (let i = 0; i < NS; i++) { if (Math.abs(SP[i * 3 + 1] - y) > 10) continue; const d = Math.hypot(SP[i * 3] - x, SP[i * 3 + 2] - z); if (d < b) b = d; } return b; }
     };
 
-    const B = buildBoard(ctx, E); prog(0.55); const tB = performance.now() - t0;
-    const S = buildSets(ctx, E, B); prog(0.8); const tS = performance.now() - t0;
-    const zoneOf = new Map(); B.meshes.forEach(m => zoneOf.set(m, 'board')); S.meshes.forEach(m => zoneOf.set(m, m.userData.zone));
-    const meshes = [...B.meshes, ...S.meshes];
-    const addM = (g, mat, name, zone) => { const m = new T.Mesh(g, mat); m.name = name; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); meshes.push(m); zoneOf.set(m, zone); return m; };
+    const B = buildBoard(lctx, E); prog(0.55); const tB = performance.now() - t0;
+    const S = buildSets(lctx, E, B); prog(0.8); const tS = performance.now() - t0;
+    const X = buildExtras(lctx, E, B);
+    const zoneOf = new Map(); B.meshes.forEach(m => zoneOf.set(m, 'board')); S.meshes.forEach(m => zoneOf.set(m, m.userData.zone)); X.meshes.forEach(m => zoneOf.set(m, m.userData.zone));
+    const meshes = [...B.meshes, ...S.meshes, ...X.meshes];
+    const addM = (g, mat, name, zone) => { const m = new T.Mesh(g, mat); m.name = name; m.matrixAutoUpdate = false; m.updateMatrix(); root.add(m); meshes.push(m); zoneOf.set(m, zone); return m; };
     const miscMat = vmat({ env: 1.0 });
     addM(B.miscGB.build(), miscMat, 'misc', 'all');
     addM(B.miscEdge.build(), miscMat, 'boardEdge', 'board');
@@ -141,7 +171,7 @@ export default {
     addM(S.pouch.build(), miscMat, 'pouch', 'batt');
     const moldMat = new T.MeshStandardMaterial({ vertexColors: true, map: B.moldTex, roughness: 0.62, metalness: 0, envMapIntensity: 0.8 });
     addM(B.moldGB.build(), moldMat, 'mould', 'all');
-    const atm = buildAtmos(ctx, E, B.glints.concat(S.glints || []));
+    const atm = buildAtmos(ctx, E, B.glints.concat(S.glints || [], X.glints), root);
     meshes.forEach(m => { m.frustumCulled = m.frustumCulled && !(m.isInstancedMesh); });
 
     /* ---------- culling: precomputed per zone along the route ---------- */
@@ -155,9 +185,9 @@ export default {
       screen: { b: box(SCREEN.x0, SCREEN.y - 1, SCREEN.z0, SCREEN.x1, SCREEN.y + 8, SCREEN.z1), see: p => p.y > 12 && p.z > 140, now: p => p.y > 8 },
       batt: { b: box(BATT.x - 60, -1, BATT.zb - 25, BATT.x + 60, 60, BATT.zf + 25), see: p => p.y > -5 && p.x > 100 }
     };
-    const NBins = 512, vis = {}; const pp = new T.Vector3(), win = Math.round(95 / (L / NS));
+    const NBins = 512, vis = {}; const pp = new T.Vector3(), win = Math.round(150 / (L / NS));
     for (const z in ZONES) { const Z = ZONES[z], a = new Uint8Array(NBins);
-      for (let b = 0; b < NBins; b++) { const c = Math.round(b / NBins * NS) % NS; pp.set(SP[c * 3], SP[c * 3 + 1], SP[c * 3 + 2]); if (Z.now && !Z.now(pp)) continue; for (let k = -win; k <= win; k++) { const i = ((c + k) % NS + NS) % NS; pp.set(SP[i * 3], SP[i * 3 + 1], SP[i * 3 + 2]); if (Z.see(pp) && Z.b.distanceToPoint(pp) < 115) { a[b] = 1; break; } } }
+      for (let b = 0; b < NBins; b++) { const c = Math.round(b / NBins * NS) % NS; pp.set(SP[c * 3], SP[c * 3 + 1], SP[c * 3 + 2]); if (Z.now && !Z.now(pp)) continue; for (let k = -win; k <= win; k++) { const i = ((c + k) % NS + NS) % NS; pp.set(SP[i * 3], SP[i * 3 + 1], SP[i * 3 + 2]); if (Z.see(pp) && Z.b.distanceToPoint(pp) < 150) { a[b] = 1; break; } } }
       vis[z] = a; }
     const wrapU = u => ((u % 1) + 1) % 1;
     const cullables = meshes.filter(m => zoneOf.get(m) !== 'all').map(m => { const a = vis[zoneOf.get(m)]; return { obj: m, test: u => a[Math.floor(wrapU(u) * NBins) % NBins] === 1 }; });
@@ -180,9 +210,21 @@ export default {
       set3(U.dust.uCol.value, 29); U.dust.uAmt.value = cur[32] * 0.5; set3(U.gl.uCol.value, 4); U.gl.uAmt.value = cur[33];
       const want = cur[34] > 0.5 ? 1 : 0; if (want !== envNow) { envNow = want; scene.environment = want ? coolEnv : warmEnv; }
     }
+    /* ---------- find targets (v3 game layer): markers parented to the culled set meshes, so hidden sets are not pickable ---------- */
+    const byName = n => meshes.find(m => m.name === n);
+    const spots = Object.assign({}, B.spots || {}, S.spots || {}, X.spots || {});
+    const nearest = (list, p) => { let best = null, bd = 1e9; for (const q of list) { const d = Math.hypot(q.x - p[0], q.z - p[2]); if (d < bd) { bd = d; best = q; } } return best; };
+    const sp0 = WAYPOINTS[route.stopIdx[0]].p;
+    const pick = { cap: nearest(B.parts.filter(p => p.near && p.ty.t === 1 && p.ty.L >= 3), sp0), res: nearest(B.parts.filter(p => p.near && p.ty.t === 0 && p.ty.L >= 1.8), [40, 0, -14]),
+      ind: nearest(B.parts.filter(p => p.ty.t === 2), [-90, 0, 86]), tan: nearest(B.parts.filter(p => p.near && p.ty.t === 3), [27, 0, -10]), can: nearest(B.cans || [], [-24, 0, 110]) };
+    const tg = []; const markers = [];
+    for (const t of TARGETS(B, spots, pick)) { if (!t.pos) continue; const par = byName(t.parent) || root; const o = new T.Object3D(); o.name = 'target:' + t.label; o.position.set(t.pos[0], t.pos[1], t.pos[2]); par.add(o); o.updateMatrixWorld(true); markers.push(o);
+      tg.push([o, { tag: t.tag, label: t.label, fact: t.fact, radius: (t.r || 1.2) * WS, range: 24 }]); }
+    if (ctx.game && typeof ctx.game.target === 'function') tg.forEach(([o, opt]) => { try { ctx.game.target(o, opt); } catch (e) { console.warn('[phone] target', opt.label, e && e.message); } });
+    info.targets = tg.length;
     applyMood(stops[0].u - 0.03);
     info.buildMs = Math.round(performance.now() - t0); window.__phone = { info, meshes, zoneOf, route, vis };
-    console.log('[phone] env', Math.round(tEnv), 'board', Math.round(tB), 'sets', Math.round(tS), 'built in', info.buildMs, 'ms; route length', Math.round(L), 'm; legs', route.legs.map(Math.round).join(','));
+    info.legs = route.legs.map(Math.round); info.L = Math.round(L * WS);
     prog(1);
     return {
       cullables,

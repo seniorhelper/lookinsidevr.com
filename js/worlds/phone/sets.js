@@ -2,7 +2,8 @@
 // the antenna frame, the OLED screen and the battery jelly roll. Plus sky, dust and glints.
 import * as THREE from 'three';
 import { rng, noise2, lin, GB, rbox, addGeo, vmat, wpPatch, canvas, ctex, brushedCanvas, speckleCanvas } from './lib.js';
-import { BOARD, PKG, PMIC, MEM, FRAME, ANT, HALL, SCREEN, BATT, rollInfo } from './layout.js';
+import { BOARD, PKG, PMIC, MEM, FRAME, ANT, HALL, SCREEN, BATT, WS, rollInfo, tagIdx } from './layout.js';
+import { WSI } from './lib.js';
 
 const C_GOLD = lin('#f0c060'), C_TIN = lin('#c9ccd0');
 
@@ -58,8 +59,8 @@ export function buildSets(ctx, E, B) {
     return gb;
   }
   const wu = E.wu;
-  { const uEA = E.uCross(0, HALL.x + HALL.sx / 2 + 2, wu[7], wu[8]), uSB = E.uCross(2, HALL.z + HALL.sz / 2, wu[15], wu[16]);
-    const g1 = corridor(wu[5], uEA, 4.6, 1.8, 3.4), g2 = corridor(uSB, wu[19], 4.6, 1.8, 3.4);
+  { const W_ = t => wu[tagIdx(t)]; const uEA = E.uCross(0, HALL.x + HALL.sx / 2 + 2, W_('wallA0'), W_('wallA1')), uSB = E.uCross(2, HALL.z + HALL.sz / 2, W_('wallB0'), W_('wallB1'));
+    const g1 = corridor(W_('cA0'), uEA, 4.6, 1.8, 3.4), g2 = corridor(uSB, W_('cB1'), 4.6, 1.8, 3.4);
     // hole walls (edges of the board openings), down to the corridor ceilings
     const hw = (x0, z0, x1, z1, y0, nx, nz) => { const s = g1.vc; g1.v(x0, y0, z0, nx, 0, nz, [1, 1, 1], 0, 0, [0, 1]); g1.v(x1, y0, z1, nx, 0, nz, [1, 1, 1], 0, 0, [0, 1]); g1.v(x1, 0, z1, nx, 0, nz, [1, 1, 1], 0, 0, [0, 1]); g1.v(x0, 0, z0, nx, 0, nz, [1, 1, 1], 0, 0, [0, 1]); g1.quad(s, s + 1, s + 2, s + 3); };
     const h = PKG.hole; hw(h[0], h[3], h[0], h[2], -9, 1, 0); hw(h[0], h[2], h[1], h[2], -9, 0, 1); hw(h[1], h[3], h[0], h[3], -9, 0, -1); hw(h[1], h[2], h[1], h[3], -3, -1, 0);
@@ -80,7 +81,7 @@ export function buildSets(ctx, E, B) {
     // fine routing in each block, alternating direction like stacked metal layers
     for (let by = 0; by < 2; by++) for (let bx = 0; bx < 2; bx++) { const ox = (bx * 12 + 0.8) * k, oy = (by * 12 + 0.8) * k, s = 10.4 * k; const horiz = (bx + by) % 2 === 0;
       x.fillStyle = horiz ? '#5c6170' : '#777c8c'; x.fillRect(ox, oy, s, s);
-      x.fillStyle = horiz ? '#9aa0b0' : '#4a4e5a'; for (let i = 0; i < s; i += 6) { if (horiz) x.fillRect(ox, oy + i, s, 2); else x.fillRect(ox + i, oy, 2, s); }
+      x.fillStyle = horiz ? '#848a9a' : '#565a66'; for (let i = 0; i < s; i += 12) { if (horiz) x.fillRect(ox, oy + i, s, 5); else x.fillRect(ox + i, oy, 5, s); }   // coarse, low-contrast routing: no moire or shimmer
       if ((bx + by) % 3 === 0) { x.fillStyle = '#2c2f38'; for (let j = 8; j < s - 8; j += 14) for (let i = 8; i < s - 8; i += 14) x.fillRect(ox + i, oy + j, 7, 7); } }
     // power/clock "streets"
     x.fillStyle = '#c8b27a'; for (const p of [0, 12]) { x.fillRect(0, p * k - 0.8 * k, 1024, 1.6 * k); x.fillRect(p * k - 0.8 * k, 0, 1.6 * k, 1024); }
@@ -195,7 +196,7 @@ export function buildSets(ctx, E, B) {
   /* ---------- OLED screen: diamond subpixels showing a giant home screen ---------- */
   { const W = SCREEN.x1 - SCREEN.x0, D = SCREEN.z1 - SCREEN.z0; const g = new T.PlaneGeometry(W, D, 1, 1); g.rotateX(-Math.PI / 2); g.translate((SCREEN.x0 + SCREEN.x1) / 2, SCREEN.y, (SCREEN.z0 + SCREEN.z1) / 2);
     const sm = new T.ShaderMaterial({ uniforms: { uTime: E.uTime, uFogC: E.fogC, uFogD: E.fogD, uP: { value: 0.62 } }, extensions: { derivatives: true },
-      vertexShader: `varying vec3 vW; varying float vD; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      vertexShader: `varying vec3 vW; varying float vD; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz * ${WSI}; vec4 mv = viewMatrix * w; vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying vec3 vW; varying float vD; uniform float uTime; uniform vec3 uFogC; uniform float uFogD; uniform float uP;
       float rbox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q,0.0)) + min(max(q.x,q.y),0.0) - r; }
       vec3 image(vec2 w){
@@ -269,6 +270,18 @@ export function buildSets(ctx, E, B) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float w = 0.5 + 0.5 * sin(vWP.z * 0.11 + vWP.y * 0.05 - uTime * 0.9); totalEmissiveRadiance += vec3(0.05, 0.40, 0.48) * (0.035 + 0.16 * w * w) * step(vMR.x, 0.6) * step(0.3, vMR.y); }')
       .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 g = vWP.xz * 9.0 + vWP.y * 4.0; vec2 i = floor(g), f = fract(g); f = f * f * (3.0 - 2.0 * f); float a = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5), b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5), c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5), d = fract(sin(dot(i + vec2(1.0), vec2(12.9898, 78.233))) * 43758.5); float h = mix(mix(a, b, f.x), mix(c, d, f.x), f.y); diffuseColor.rgb *= 0.8 + 0.45 * h * step(0.3, vMR.y); }'); } });
     add(new T.Mesh(gb.build(), bm), 'roll', 'batt');
+    // pouch skin: aluminium laminate wrapped around the roll with soft wrinkles, cut away at both ends so you can ride in and out
+    { const sk = new GB(), rr = ri.rMax + 0.7, NA = 220, z0 = zb + 3, z1 = zf - 7, NZ = Math.ceil((z1 - z0) / 1.2); const C = lin('#a7abb2'), MR = [1, 0.36];
+      const ring = []; for (let i = 0; i <= NA; i++) ring.push(st(rr, i / NA));
+      for (let j = 0; j <= NZ; j++) { const zz = z0 + (z1 - z0) * j / NZ; const wr = Math.max(0, Math.min(1, (zz - z0) / 4, (z1 - zz) / 4));
+        for (let i = 0; i <= NA; i++) { const q = ring[i]; const w1 = N2(i * 0.11, zz * 0.09), w2 = N2(i * 0.31 + 50, zz * 0.23 + 9); const bump = (w1 - 0.5) * 0.5 + (w2 - 0.5) * 0.25;
+          const nx = q[2] + (N2(i * 0.11 + 0.3, zz * 0.09) - w1) * 2.2, ny = q[3] + (N2(i * 0.31 + 50, zz * 0.23 + 9.2) - w2) * 1.5, nz = (w1 - 0.5) * 0.25; const l = Math.hypot(nx, ny, nz);
+          const sh = 0.75 + 0.25 * Math.min(1, (q[1] + rr) / rr);
+          sk.v(Bx + q[0] + q[2] * bump * wr, cy + q[1] + q[3] * bump * wr, zz, nx / l, ny / l, nz / l, [C[0] * sh, C[1] * sh, C[2] * sh], 0, 0, MR); } }
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i; sk.quad(a, a + 1, a + NA + 2, a + NA + 1); }
+      // folded seal flange along the top, like a real pouch cell
+      rbox(sk, { c: [Bx, cy + rr + 0.9, (z0 + z1) / 2], s: [3.2, 1.6, z1 - z0], r: 0.3, col: lin('#b9bdc4'), mr: [1, 0.3] });
+      add(new T.Mesh(sk.build(), vmat({ env: 1.1, params: { side: T.DoubleSide } })), 'pouchSkin', 'batt'); out.spots = Object.assign(out.spots || {}, { pouch: [Bx - a - rr * 0.7, cy + rr * 0.7, z1 - 4] }); }
     // pouch floor (aluminium laminate)
     const fg = new GB(); rbox(fg, { c: [Bx, -0.2, (zf + zb) / 2 + 4], s: [2 * (a + ri.rMax) + 20, 0.4, zf - zb + 40], r: 0.1, col: lin('#9aa0a8'), mr: [1, 0.42] }); out.pouch = fg;
     // lithium ions drifting across the gap (very slow, soft)
@@ -278,8 +291,8 @@ export function buildSets(ctx, E, B) {
     const imat = new T.ShaderMaterial({ uniforms: { uTime: E.uTime, uTop: { value: top }, uBot: { value: bot }, uFogC: E.fogC, uFogD: E.fogD, uScale: E.pointScale }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       vertexShader: `attribute float aSeed; uniform float uTime, uTop, uBot, uScale; varying float vA;
         void main(){ float ph = fract(uTime * 0.05 + aSeed * 7.0); vec3 p = position; p.y = mix(uTop, uBot, ph); p.x += sin(uTime * 0.3 + aSeed * 40.0) * 0.4;
-          vA = sin(ph * 3.14159); vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = -mv.z; vA *= exp(-0.0004 * d * d);
-          gl_PointSize = clamp(0.22 * uScale / d, 1.0, 22.0); gl_Position = projectionMatrix * mv; }`,
+          vA = sin(ph * 3.14159); vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = -mv.z; vA *= exp(-${(0.0004 / WS / WS).toFixed(6)} * d * d);
+          gl_PointSize = clamp(${(0.22 * WS).toFixed(4)} * uScale / d, 2.0, 22.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float r = dot(c, c) * 4.0; float a = exp(-r * 3.0) * vA; gl_FragColor = vec4(vec3(0.45, 1.0, 0.95) * a * 0.9, 1.0); }` });
     const ions = new T.Points(ig, imat); ions.frustumCulled = false; add(ions, 'ions', 'batt');
   }
@@ -287,7 +300,7 @@ export function buildSets(ctx, E, B) {
 }
 
 /* ---------- sky dome, dust motes, glints (shared by all sets) ---------- */
-export function buildAtmos(ctx, E, glints) {
+export function buildAtmos(ctx, E, glints, root) {
   const { THREE: T, scene } = ctx; const R = rng(9); const out = {};
   const sky = new T.Mesh(new T.SphereGeometry(360, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
     uniforms: { uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uBot: { value: new T.Color() }, uSun: { value: new T.Vector3(1, 0.2, 0) }, uSunC: { value: new T.Color() }, uGlow: { value: 1 } },
@@ -306,12 +319,12 @@ export function buildAtmos(ctx, E, glints) {
   const dm = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending,
     uniforms: { uTime: E.uTime, uCam: { value: new T.Vector3() }, uSun: E.sunDirU, uCol: { value: new T.Color() }, uAmt: { value: 1 }, uScale: E.pointScale },
     vertexShader: `attribute float aSeed; uniform float uTime, uAmt, uScale; uniform vec3 uCam, uSun; varying float vA;
-      void main(){ const float B = 26.0; vec3 p = position * B + vec3(sin(uTime * 0.05 + aSeed * 9.0) * 2.0, uTime * (0.05 + aSeed * 0.08), cos(uTime * 0.04 + aSeed * 5.0) * 2.0);
+      void main(){ const float S = ${WS.toFixed(3)}; const float B = 26.0 * S; vec3 p = position * B + vec3(sin(uTime * 0.05 + aSeed * 9.0) * 2.0, uTime * (0.05 + aSeed * 0.08), cos(uTime * 0.04 + aSeed * 5.0) * 2.0) * S;
         vec3 w = uCam + mod(p - uCam + B * 0.5, B) - B * 0.5; vec3 d = w - uCam; float r = length(d);
         float edge = 1.0 - smoothstep(B * 0.36, B * 0.5, max(abs(d.x), max(abs(d.y), abs(d.z))));
         float fwd = pow(max(dot(d / max(r, 0.001), normalize(uSun)), 0.0), 6.0);
-        vA = edge * (0.12 + 1.6 * fwd) * uAmt * smoothstep(0.4, 1.5, r);
-        vec4 mv = viewMatrix * vec4(w, 1.0); gl_PointSize = clamp((0.035 + aSeed * 0.04) * uScale / -mv.z, 1.0, 9.0); gl_Position = projectionMatrix * mv; }`,
+        vA = edge * (0.12 + 1.6 * fwd) * uAmt * smoothstep(0.4 * S, 1.5 * S, r);
+        vec4 mv = viewMatrix * vec4(w, 1.0); gl_PointSize = clamp((0.035 + aSeed * 0.04) * S * uScale / -mv.z, 2.0, 9.0); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: 'varying float vA; uniform vec3 uCol; void main(){ vec2 c = gl_PointCoord - 0.5; float a = exp(-dot(c,c) * 14.0) * vA; gl_FragColor = vec4(uCol * a, 1.0); }' });
   const dust = new T.Points(dg, dm); dust.frustumCulled = false; scene.add(dust); out.dust = dust;
   // glints: tiny sun sparkles on metal edges that come and go as you glide (view-dependent)
@@ -322,10 +335,10 @@ export function buildAtmos(ctx, E, glints) {
     uniforms: { uSun: E.sunDirU, uCol: { value: new T.Color() }, uAmt: { value: 1 }, uFogD: E.fogD, uScale: E.pointScale },
     vertexShader: `uniform vec3 uSun; uniform float uAmt, uFogD, uScale; varying float vA;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vec3 V = normalize(cameraPosition - w.xyz); vec3 Rf = reflect(-normalize(uSun), normalize(normal));
-        float s = pow(max(dot(Rf, V), 0.0), 40.0); vec4 mv = viewMatrix * w; float d = -mv.z; vA = s * uAmt * exp(-uFogD * uFogD * d * d);
-        gl_PointSize = clamp(0.5 * uScale / d, 2.0, 26.0) * (0.4 + 0.6 * s); gl_Position = projectionMatrix * mv; }`,
+        float s = pow(max(dot(Rf, V), 0.0), 28.0) * 0.8; vec4 mv = viewMatrix * w; float d = -mv.z; vA = s * uAmt * exp(-uFogD * uFogD * d * d);
+        gl_PointSize = max(3.0, clamp(${(0.5 * WS).toFixed(3)} * uScale / d, 2.0, 26.0) * (0.4 + 0.6 * s)); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; uniform vec3 uCol; void main(){ vec2 c = gl_PointCoord - 0.5; float r = length(c) * 2.0; float a = (exp(-r * r * 9.0) + 0.5 * exp(-abs(c.x) * 40.0) * (1.0 - r) + 0.5 * exp(-abs(c.y) * 40.0) * (1.0 - r)) * vA;
       gl_FragColor = vec4(uCol * a * 1.6, 1.0); }` });
-  const gl = new T.Points(gg, gm); gl.frustumCulled = false; scene.add(gl); out.glints = gl;
+  const gl = new T.Points(gg, gm); gl.frustumCulled = false; root.add(gl); out.glints = gl;
   return out;
 }
