@@ -646,7 +646,8 @@ function pick(useMouse) {
   const hits = ray.intersectObjects(interactives.filter(b => visibleDeep(b.mesh)).map(b => b.mesh), false);
   return hits.length ? hits[0].object.userData.button : null;
 }
-function activate(b) { click(); dwell = 0; dwellNeed = DWELL * 2; b.onSelect(); }   // staring at one button repeats slowly, never rapidly
+const activations = []; let actN = 0;   // QA: selection count + last few selections (read via __liv.ui())
+function activate(b) { click(); dwell = 0; dwellNeed = DWELL * 2; actN++; activations.push(b.label + "@" + state); if (activations.length > 12) activations.shift(); b.onSelect(); }   // staring at one button repeats slowly, never rapidly
 
 /* ---------------- UI guard: no pop-up can get stuck or lost ---------------- */
 const _hq = new THREE.Quaternion(), _hq2 = new THREE.Quaternion(), _he = new THREE.Euler();
@@ -751,7 +752,7 @@ window.__liv = { stops, hideUI() { uiAnchor.visible = false; reticle.scale.setSc
   seat: () => ({ q: seat.quaternion.toArray(), p: seat.position.toArray() }), showMap() { setMap(true); drawMap(riderS / L); }, hideMap() { setMap(false); },
   // read-only view of every pop-up, for tools/popup-test.mjs
   ui: () => ({ state, paused, info: visibleDeep(info.mesh), settings: visibleDeep(settingsGroup), map: visibleDeep(mapPanel.mesh), toast: toastP.mesh.visible, toastT, toastTitle,
-    lapTime, currentStop, nextStop: nextStopIdx, hovered: hovered ? hovered.label : null, buttons: interactives.filter(b => visibleDeep(b.mesh)).map(b => b.label), uiYaw: uiAnchor.rotation.y }),
+    lapTime, currentStop, nextStop: nextStopIdx, activations: activations.slice(), actN, hovered: hovered ? hovered.label : null, buttons: interactives.filter(b => visibleDeep(b.mesh)).map(b => b.label), uiYaw: uiAnchor.rotation.y }),
   // QA: point the on-screen gaze at a visible button (dwell then selects it, exactly like a headset)
   aim(label) { const b = interactives.find(x => x.label === label && visibleDeep(x.mesh)); if (!b || renderer.xr.isPresenting) return false; mouseActive = false;
     b.mesh.getWorldPosition(tmpA); camera.getWorldPosition(tmpB); camera.parent.getWorldQuaternion(tmpQ); tmpA.sub(tmpB).normalize().applyQuaternion(tmpQ.invert());

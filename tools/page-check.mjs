@@ -9,7 +9,7 @@ const DEFAULT = ['/', '/human-body/', '/inside-a-tree/', '/inside-a-volcano/', '
   '/play/?w=body', '/play/?w=tree', '/play/?w=volcano', '/play/?w=phone', '/play/?w=ant'];
 const paths = process.argv.length > 4 ? process.argv.slice(4) : DEFAULT;
 mkdirSync(OUT, { recursive: true });
-const b = await launch(9790, { width: 1280, height: 900 });
+const b = await launch(9890, { width: 1280, height: 900 });
 let bad = 0;
 for (const path of paths) {
   const p = await b.open(BASE + path);

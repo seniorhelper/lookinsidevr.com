@@ -1,5 +1,5 @@
 // Tiny headless-Chrome driver for LookInsideVR QA (no dependencies; Node 24 has a global WebSocket).
-// import { launch } from './cdp.mjs'; const b = await launch(9770); const p = await b.open(url); await p.eval('1+1'); await p.shot('x.png'); b.close();
+// import { launch } from './cdp.mjs'; const b = await launch(9870); const p = await b.open(url); await p.eval('1+1'); await p.shot('x.png'); b.close();
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,9 @@ import { join } from 'node:path';
 const CHROME = process.env.CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-export async function launch(port = 9770, { width = 1280, height = 800 } = {}) {
+export async function launch(port = 9870, { width = 1280, height = 800 } = {}) {
+  // never attach to someone else's Chrome: skip any debug port that already answers
+  for (let k = 0; k < 50; k++, port++) { try { await fetch(`http://127.0.0.1:${port}/json/version`); } catch (e) { break; } }
   const dir = mkdtempSync(join(tmpdir(), 'liv-cdp-'));
   const proc = spawn(CHROME, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
     `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });

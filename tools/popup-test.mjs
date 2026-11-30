@@ -16,31 +16,37 @@ const MONITOR = `(() => { if (window.__mon) return; const m = window.__mon = { v
   }, 100); })()`;
 
 async function run(world) {
-  const b = await launch(9770 + results.length);
+  const b = await launch(9870 + results.length);
   const log = [];
   const fail = msg => { log.push('FAIL ' + msg); };
   const ok = msg => log.push('ok   ' + msg);
-  let p;
+  let p, lastUi = null;
   try {
     p = await b.open(`${BASE}/play/?${EXTRA ? EXTRA + '&' : ''}w=${world}`);
     if (!await p.until('!!window.__liv && __liv.ui().state === "intro"', 30000)) throw new Error('ride never reached intro');
     await p.eval(MONITOR);
-    const ui = () => p.eval('__liv.ui()');
+    const ui = async () => (lastUi = await p.eval('__liv.ui()'));
     const away = () => p.eval('__liv.look(0, 1.1)');   // look up at nothing
     // gaze at a button until cond is true (dwell ~1.1 s); checks the button is the one the gaze ray actually hits
-    async function gaze(label, cond, what, ms = 6000) {
-      const t0 = Date.now(); let reached = false;
+    // Gaze at a button and hold still until the dwell selects it exactly once, then look away and check cond.
+    // Fails if the button is missing, if the gaze ray keeps hitting a different button, or if cond never holds.
+    async function gaze(label, cond, what, ms = 8000) {
+      const t0 = Date.now(); const n0 = (await ui()).actN; let wrong = 0, last = null;
       while (Date.now() - t0 < ms) {
-        if (Date.now() - t0 > 0 && await p.eval(wrapC(cond)) && reached) { await away(); ok(what); return true; }
         const aimed = await p.eval(`__liv.aim(${JSON.stringify(label)})`);
-        if (!aimed && reached && await p.eval(wrapC(cond))) { await away(); ok(what); return true; }
-        if (!aimed) { fail(`${what}: button "${label}" not visible (have: ${(await ui()).buttons.join(' | ')})`); await away(); return false; }
-        const u = await ui(); if (u.hovered === label) reached = true;
-        else if (u.hovered && Date.now() - t0 > 600) { fail(`${what}: gaze at "${label}" hits "${u.hovered}" instead`); await away(); return false; }
-        if (await p.eval(wrapC(cond))) { await away(); ok(what); return true; }
-        await wait(120);
+        const u = await ui();
+        if (u.actN > n0) {   // selected: stop looking at it so it cannot repeat
+          await away(); const sel = u.activations[u.activations.length - 1].split('@')[0];
+          if (sel !== label) { fail(`${what}: gaze at "${label}" selected "${sel}" instead`); return false; }
+          if (await p.until(wrapC(cond), 3000, 100)) { ok(what); return true; }
+          fail(`${what}: "${label}" selected but expected result never came ${JSON.stringify(await ui())}`); return false;
+        }
+        if (!aimed) { fail(`${what}: button "${label}" not visible (have: ${u.buttons.join(' | ')})`); await away(); return false; }
+        if (u.hovered && u.hovered !== label) { if (++wrong >= 4) { fail(`${what}: gaze at "${label}" keeps hitting "${u.hovered}"`); await away(); return false; } }
+        else wrong = 0;
+        last = u; await wait(100);
       }
-      await away(); fail(`${what}: timed out (reached=${reached}) ${JSON.stringify(await ui())}`); return false;
+      await away(); fail(`${what}: timed out ${JSON.stringify(last)}`); return false;
     }
     const S = 'const u=__liv.ui(); return';
     // intro -> settings -> back to intro
@@ -105,7 +111,7 @@ async function run(world) {
     if (st0 !== 'ride') fail('ride did not end in ride state: ' + st0);
     p.errors.forEach(e => fail('console: ' + e));
     p.logs.filter(l => l.includes('did not match')).forEach(l => fail('guard fired: ' + l));
-  } catch (e) { fail('crash: ' + e.message); }
+  } catch (e) { fail('crash: ' + e.message); if (p) { try { fail('url now: ' + await p.eval('location.href')); } catch (x) {} } if (lastUi) fail('last ui: ' + JSON.stringify(lastUi)); }
   if (p) p.close(); b.close();
   const fails = log.filter(l => l.startsWith('FAIL'));
   results.push({ world, fails: fails.length, checks: log.length });
