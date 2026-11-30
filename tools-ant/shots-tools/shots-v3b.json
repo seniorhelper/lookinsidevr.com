@@ -1,0 +1,72 @@
+[
+{
+"name": "e1",
+"js": "__liv.at(0.4175); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4500
+},
+{
+"name": "e2",
+"js": "__liv.at(0.4215); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4500
+},
+{
+"name": "e3",
+"js": "__liv.at(0.426); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4500
+},
+{
+"name": "e3up",
+"js": "__ant.camera.rotation.set(1.1,0,0,'YXZ'); 1",
+"wait": 800
+},
+{
+"name": "e4",
+"js": "__liv.at(0.432); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4500
+},
+{
+"name": "t1",
+"js": "__liv.at(0.56); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4500
+},
+{
+"name": "t1down",
+"js": "__ant.camera.rotation.set(-0.9,0,0,'YXZ'); 1",
+"wait": 800
+},
+{
+"name": "s5",
+"js": "__liv.jump(5); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4000
+},
+{
+"name": "s6",
+"js": "__liv.jump(6); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4000
+},
+{
+"name": "x2",
+"js": "__liv.at(0.986); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4500
+},
+{
+"name": "g_front",
+"js": "__liv.jump(2); 1",
+"wait": 5000
+},
+{
+"name": "g_front",
+"js": "window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,1.75).addScaledVector(r,0.25);w.y+=0.42;c.position.copy(c.parent.worldToLocal(w));const t=p.clone().addScaledVector(f,0.45);t.y+=0.26;c.lookAt(t);})(); 1",
+"wait": 900
+},
+{
+"name": "g_side",
+"js": "window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,0.75).addScaledVector(r,1.0);w.y+=0.36;c.position.copy(c.parent.worldToLocal(w));const t=p.clone().addScaledVector(f,0.45);t.y+=0.26;c.lookAt(t);})(); 1",
+"wait": 900
+},
+{
+"name": "g_head",
+"js": "window.__antHold=1; (()=>{const c=__ant.camera,T=__ant.THREE,m=new T.Matrix4();__ant.guide.getMatrixAt(0,m);const p=new T.Vector3().setFromMatrixPosition(m),f=new T.Vector3(0,0,1).transformDirection(m),r=new T.Vector3().crossVectors(new T.Vector3(0,1,0),f).normalize();const w=p.clone().addScaledVector(f,1.2).addScaledVector(r,0.5);w.y+=0.3;c.position.copy(c.parent.worldToLocal(w));const t=p.clone().addScaledVector(f,0.45);t.y+=0.26;c.lookAt(t);})(); 1",
+"wait": 900
+}
+]

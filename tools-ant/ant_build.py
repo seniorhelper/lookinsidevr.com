@@ -13,7 +13,7 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 ROOT = argv[0] if argv else os.getcwd()
 FAST = '--fast' in argv
 RENDER = '--norender' not in argv
-SHOTS = 'C:/Users/zachw/Sites/lookinsidevr-shots/ant'
+SHOTS = 'C:/Users/zachw/Sites/lookinsidevr-shots/v3-ant'
 OUT = os.path.join(ROOT, 'assets', 'ant'); TMP = os.path.join(ROOT, 'tools-ant', 'out')
 os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
 T0 = time.time()
@@ -100,6 +100,7 @@ def superellipse(a, b, th, e):
     return np.sign(c) * np.abs(c) ** (2 / e) * a, np.sign(s) * np.abs(s) ** (2 / e) * b
 
 # ------------------------------------------------------------------ anatomy (one function builds any resolution)
+SOCK = None
 def build_parts(res, queen=False):
     """res: 'hi' | 'lo' | 'l2'. Returns list of Part."""
     R = {'hi': 1.0, 'lo': 0.0, 'l2': -1.0}[res]
@@ -125,50 +126,54 @@ def build_parts(res, queen=False):
         p = Part(name, P, sec, nt, nth, up_hint=(0, 0, 1), rig=rig, piv=piv, kind=kind)
         return p
 
-    # ---- head (quadrate, flattened, wider than the mesosoma)
+    # ---- head: a deep, boxy capsule (quadrate in face view, about two thirds as deep as long), wider than the mesosoma
     head_keys = [(0.283, 0.262, 0.226, 0.03), (0.292, 0.29, 0.196, 0.10), (0.31, 0.308, 0.178, 0.138), (0.34, 0.317, 0.170, 0.150),
                  (0.42, 0.322, 0.166, 0.155), (0.50, 0.312, 0.174, 0.150), (0.54, 0.298, 0.184, 0.136), (0.562, 0.276, 0.198, 0.095), (0.574, 0.252, 0.210, 0.03)]
     # lofted side to side (poles hidden under the compound eyes), so the face and dorsum have no pinch point
-    HW, HL, HH, HC = 0.155, 0.145, 0.078, (0.43, 0.243)
+    HW, HL, HH, HC = 0.155, 0.145, 0.093, (0.43, 0.250)
     Ph = np.stack([np.linspace(-HW, HW, 64), np.full(64, HC[0]), np.full(64, HC[1])], 1)
     def hsec(tt, hh):
         x = (tt * 2 - 1); k = np.clip(1 - np.abs(x) ** 4.5, 0, 1) ** (1 / 4.5)
-        a, b = superellipse(HL * k, HH * (0.55 + 0.45 * k), hh - math.pi / 2, 2.7)
+        a, b = superellipse(HL * k, HH * (0.6 + 0.4 * k), hh - math.pi / 2, 2.35)
         return a, b
     head = Part('head', Ph, hsec, n(260, 26, 6), n(260, 24, 6), up_hint=(0, 0, 1), rig=HEAD, piv=NECK, kind='head')
     g = head.grid
     yy = g[..., 1]; zz = g[..., 2]
-    g[..., 2] = HC[1] + (zz - HC[1]) * (1 - 0.28 * ss(0.47, 0.575, yy))          # face slopes down to the clypeus
-    g[..., 2] -= 0.012 * ss(0.47, 0.575, yy) * (zz > HC[1])
+    g[..., 2] = HC[1] + (zz - HC[1]) * (1 - 0.10 * ss(0.47, 0.575, yy))          # the face stays tall: a blunt front, not a bill
+    g[..., 1] -= 0.016 * ss(0.5, 0.575, yy) * ss(0.02, 0.09, zz - HC[1])           # forehead leans back a little above the antennae
+    g[..., 2] = HC[1] - 0.006 + (g[..., 2] - HC[1] + 0.006) * (1 - 0.16 * ss(0.41, 0.29, yy))   # lower toward the back of the head
     back = ss(0.335, 0.29, yy); g[..., 1] += 0.03 * back * np.clip(1 - (g[..., 0] / 0.15) ** 2, 0, 1) * ss(0.2, 0.24, zz)
     parts.append(head)
+    global SOCK
+    if res == 'hi' or SOCK is None:   # antennal sockets: points on the face, low between the eyes (same for every LOD)
+        Gh = head.grid.reshape(-1, 3); SOCK = [Gh[np.argmin(np.sum((Gh - np.array([s * 0.046, 0.575, 0.258])) ** 2, 1))].copy() for s in (1, -1)]
     # clypeus: low plate on the front of the face, between the antennal sockets
     if res != 'l2':
         # clypeus: a low flat plate on the front of the face, front margin slightly concave
-        cly_keys = [(0.528, 0.262, 0.248, 0.02), (0.538, 0.266, 0.240, 0.062), (0.556, 0.262, 0.234, 0.07), (0.568, 0.254, 0.233, 0.064), (0.575, 0.246, 0.236, 0.02)]
+        cly_keys = [(0.530, 0.236, 0.214, 0.02), (0.542, 0.242, 0.200, 0.066), (0.560, 0.240, 0.190, 0.076), (0.572, 0.232, 0.188, 0.07), (0.580, 0.222, 0.192, 0.02)]
         cl = body_loft('clypeus', cly_keys, 2.6, n(90, 8, 4), n(120, 10, 4), rig=HEAD, piv=NECK, kind='clypeus')
-        cl.grid[..., 1] -= 0.009 * np.clip(1 - (cl.grid[..., 0] / 0.068) ** 2, 0, 1) * ss(0.55, 0.575, cl.grid[..., 1])
+        cl.grid[..., 1] -= 0.008 * np.clip(1 - (cl.grid[..., 0] / 0.072) ** 2, 0, 1) * ss(0.555, 0.58, cl.grid[..., 1])
         parts.append(cl)
     # compound eyes, oval, at the middle of the head sides
     for s in (1, -1):
-        cx = s * 0.141
+        cx = s * 0.147
         P = np.stack([np.full(32, cx), np.linspace(0.40, 0.475, 32), np.full(32, 0.258)], 1)
         def sec(tt, hh, s=s):
             k = np.sqrt(np.clip(1 - (2 * tt - 1) ** 2, 0, 1))
-            return superellipse(0.02 * k, 0.03 * k, hh, 2.0)
+            return superellipse(0.023 * k, 0.033 * k, hh, 2.0)
         parts.append(Part('eye', P, sec, n(120, 9, 4), n(140, 10, 4), rig=HEAD, piv=NECK, kind='eye'))
-    # mandibles: triangular toothed blades, closed and overlapping at the tips
+    # mandibles: stout toothed triangles hinged at the lower front corners of the head, angled forward and down, tips crossing
     for s in (1, -1):
-        base, mid, tip = np.array([s * 0.042, 0.555, 0.214]), np.array([s * 0.03, 0.63, 0.206]), np.array([-s * 0.012, 0.69, 0.198])
+        base, mid, tip = np.array([s * 0.074, 0.552, 0.186]), np.array([s * 0.058, 0.612, 0.160]), np.array([-s * 0.010, 0.652, 0.140])
         P = spline([base, mid, tip], 48)
         def sec(tt, hh, s=s):
-            lat = 0.078 * (1 - tt) ** 0.9 + 0.004
+            lat = 0.052 * (1 - tt) ** 0.9 + 0.004
             teeth = 0.0
             if res == 'hi' or res == 'lo':
                 ph = np.clip((tt - 0.12) / 0.88, 0, 1) * 6.5
                 saw = (ph - np.floor(ph)); teeth = 0.013 * (1 - saw) ** 1.6 * (tt > 0.12) * (0.6 + 0.4 * tt)
             med = 0.004 + teeth
-            thick = 0.021 * (1 - 0.5 * tt) * (1 - 0.6 * ss(0.85, 1.0, tt))
+            thick = 0.03 * (1 - 0.5 * tt) * (1 - 0.6 * ss(0.85, 1.0, tt))
             c, sn = np.cos(hh), np.sin(hh)
             side = -s   # the frame's S axis points +X for this path direction only roughly; resolve with sign below
             a = np.where(c * s > 0, c * lat, c * med)
@@ -254,29 +259,33 @@ def build_parts(res, queen=False):
                 fwd = (tip - ank) / np.linalg.norm(tip - ank); side = np.cross(fwd, [0, 0, 1]); side /= np.linalg.norm(side)
                 cb = tip - fwd * 0.004; ce = tip + fwd * 0.016 + side * c * 0.007 + np.array([0, 0, -0.006])
                 seg('claw', cb, ce, lambda tt: 0.002 * (1 - tt) ** 0.8 + 0.0003, n(24, 4, 3), n(16, 4, 3), bend=np.array([0, 0, 0.004]), kind='claw')
-    # ---- antennae: socket at the front between the eyes; long scape to eye level; elbow; 12-segment funiculus with a slight club
+    # ---- antennae (geniculate): ball-jointed scape rising from a socket on the face, elbow above the eye, then ONE continuous
+    # funiculus of 12 segments (pedicel + 11) that only narrows a little at each joint and thickens into a 4-segment club.
     for si, s in enumerate((1, -1)):
-        sock, elbow = np.array([s * 0.056, 0.528, 0.278]), np.array([s * 0.172, 0.382, 0.366])
+        sock, elbow = SOCK[si].copy(), np.array([s * 0.214, 0.462, 0.368])
         rid = 6 + si
         def aseg(a, b, rfun, nt, nth, w, kind='antenna', bend=None):
             P = spline([a, (a + b) / 2 + (bend if bend is not None else 0), b], 16)
             def sec(tt, hh): r = rfun(tt); return r * np.cos(hh), r * np.sin(hh)
             parts.append(Part('ant', P, sec, nt, nth, rig=(rid, w, 0), piv=sock, piv2=elbow, kind=kind, cluster=1.0))
-        capA = lambda tt, k=0.15: np.sqrt(np.clip(1 - ((np.clip(tt, 0, k) - k) / k) ** 2, 0, 1)) * np.sqrt(np.clip(1 - ((np.clip(tt, 1 - k, 1) - (1 - k)) / k) ** 2, 0, 1))
-        aseg(sock, elbow, lambda tt: (0.0085 + 0.004 * tt ** 1.5) * capA(tt, 0.08) + 0.0015, n(120, 9, 3), n(48, 8, 3), 0.3, bend=np.array([0, 0, 0.018]))
-        fun = spline([elbow, np.array([s * 0.255, 0.56, 0.392]), np.array([s * 0.322, 0.74, 0.31]), np.array([s * 0.35, 0.83, 0.235])], 200)
+        endc = lambda tt, k=0.06: np.sqrt(np.clip(1 - ((np.clip(tt, 1 - k, 1) - (1 - k)) / k) ** 2, 0, 1))
+        # scape: basal bulb seated in the socket, a short neck, then a shaft that thickens slightly toward the elbow
+        aseg(sock, elbow, lambda tt: (0.0070 + 0.0042 * tt ** 1.5) * (1 - 0.28 * np.exp(-((tt - 0.1) / 0.04) ** 2)) * endc(tt) + 0.0052 * np.exp(-(tt / 0.05) ** 2) + 0.0012,
+             n(120, 9, 3), n(48, 8, 3), 0.3, bend=np.array([s * 0.006, 0.012, 0.014]))
+        fun = spline([elbow, np.array([s * 0.262, 0.61, 0.378]), np.array([s * 0.305, 0.765, 0.305]), np.array([s * 0.325, 0.85, 0.232])], 200)
         cum = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(fun, axis=0), axis=1))]); Lf = cum[-1]
-        # segment lengths: pedicel, 7 short, then a 4-segment club (slightly longer, wider)
-        lens = np.array([1.1, 0.8, 0.75, 0.75, 0.75, 0.78, 0.8, 0.85, 1.0, 1.05, 1.1, 1.5]); lens = lens / lens.sum() * Lf
         if res == 'l2':
             aseg(elbow, fun[-1], lambda tt: 0.008, 3, 3, 1.0, bend=np.array([0, 0, 0.05]))
             continue
-        acc = 0
-        for k in range(12):
-            a = np.array([np.interp(acc - 0.002, cum, fun[:, j]) for j in range(3)]); acc += lens[k]
-            b = np.array([np.interp(acc + 0.001, cum, fun[:, j]) for j in range(3)])
-            rb = 0.0072 + (0.0032 * (k - 7) / 4 if k >= 8 else 0) + (0.0012 if k == 0 else 0)
-            aseg(a, b, lambda tt, rb=rb, k=k: (rb * (0.8 + 0.3 * tt ** 1.5)) * capA(tt, 0.07) + 0.0018, n(48 if k < 11 else 60, 5, 3), n(32, 6, 3), 1.0)
+        # segment lengths: pedicel, 7 short, then the club (longer, wider)
+        lens = np.array([1.1, 0.8, 0.75, 0.75, 0.75, 0.78, 0.8, 0.85, 1.0, 1.05, 1.1, 1.5]); joints = (np.cumsum(lens) / lens.sum())[:-1]
+        def frad(tt):
+            base = 0.0062 + 0.0012 * np.exp(-(tt / 0.07) ** 2) + 0.0034 * ss(0.6, 0.9, tt)
+            groove = sum(np.exp(-((tt - j) / 0.0055) ** 2) for j in joints)
+            start = 0.55 + 0.45 * np.sqrt(np.clip(1 - ((0.03 - np.clip(tt, 0, 0.03)) / 0.03) ** 2, 0, 1))
+            return base * (1 - 0.17 * groove) * endc(tt, 0.035) * start + 0.0012
+        def fsec(tt, hh): r = frad(tt); return r * np.cos(hh), r * np.sin(hh)
+        parts.append(Part('ant', fun, fsec, n(560, 30, 3), n(36, 6, 3), rig=(rid, 1.0, 0), piv=sock, piv2=elbow, kind='antenna', cluster=0.0))
     return parts
 
 # ------------------------------------------------------------------ sculpt-level surface detail (high only)
@@ -298,16 +307,16 @@ def detail(p, V, N):
         rid = 0.5 + 0.5 * np.cos(ang * 175 + warp * 2.2)
         rid = rid ** 2.2 * ss(0.575, 0.53, y) * (0.4 + 0.6 * ss(0.28, 0.33, y))   # rugae fade out on the face / occiput poles
         fine = cell(160, (1, 0.35, 1))
-        vent = ss(0.21, 0.185, z)                               # underside: much weaker sculpture
+        vent = ss(0.20, 0.17, z)                               # underside: much weaker sculpture
         eyezone = np.exp(-((y - 0.4375) / 0.05) ** 2 - ((np.abs(x) - 0.145) / 0.03) ** 2 - ((z - 0.258) / 0.04) ** 2)
         rid2 = (0.5 + 0.5 * np.cos(ang * 410 + warp * 4.0)) ** 3 * ss(0.575, 0.53, y)
         pits = ss(0.13, 0.0, np.array([noise.noise(Vector(v * 260), noise_basis='VORONOI_F1') for v in V]))
         out = (0.0028 * rid + 0.0009 * rid2 + 0.0008 * (1 - ss(0.0, 0.12, fine))) * (1 - 0.7 * vent) * (1 - eyezone) + 0.0004 * nz(80) - 0.0008 * pits * (1 - eyezone)
-        # antennal fossae: shallow pits just behind the sockets
-        for s in (1, -1):
-            out -= 0.012 * np.exp(-((x - s * 0.06) / 0.03) ** 2 - ((y - 0.52) / 0.03) ** 2 - ((z - 0.285) / 0.03) ** 2)
+        # antennal sockets: a shallow dish around each scape base (no deep pit, no ring)
+        for sk in SOCK:
+            out -= 0.0035 * np.exp(-np.sum((V - sk) ** 2, 1) / 0.022 ** 2)
     elif k == 'clypeus':
-        out = 0.0018 * (0.5 + 0.5 * np.cos(V[:, 0] * 260 + nz(30) * 2)) ** 3 + 0.0004 * nz(90)
+        out = 0.0006 * (0.5 + 0.5 * np.cos(V[:, 0] * 420 + nz(30) * 2)) ** 2 + 0.0004 * nz(90)
     elif k == 'eye':
         # ommatidia: hexagonal lattice of small domes over the eye surface
         x, y, z = V[:, 1] - V[:, 1].mean(), V[:, 2] - 0.258, V[:, 0]
@@ -467,13 +476,13 @@ def make_hairs(parts_hi, queen=False):
             strands.append((np.array(pts), 0.0009 if p.kind not in ('antenna', 'tarsus', 'leg') else 0.0006, (p.rig[0], W, p.rig[2]), p.piv, p.piv2))
     # psammophore: basket of long J-shaped hairs under the head (and the mandible bases)
     head = [p for p in parts_hi if p.kind == 'head'][0]
-    for i in range(110 if not queen else 120):
+    for i in range(150 if not queen else 160):
         u = RNG.random(); a = (RNG.random() - 0.5) * 2
         root = np.array([a * 0.115 * (1 - 0.3 * u), 0.33 + u * 0.22, 0.0])
         # find the head underside height at (x, y) from the grid
-        G = head.grid.reshape(-1, 3); m = (G[:, 2] < 0.22)
+        G = head.grid.reshape(-1, 3); m = (G[:, 2] < 0.20)
         j = np.argmin(np.sum((G[m][:, :2] - root[:2]) ** 2, 1)); root = G[m][j].copy()
-        L = 0.065 + 0.035 * RNG.random() * (0.6 + 0.4 * u)
+        L = 0.085 + 0.045 * RNG.random() * (0.6 + 0.4 * u)
         pts = [root + np.array([0, 0, 0.002])]; d = np.array([a * 0.15, 0.12, -1.0]); d /= np.linalg.norm(d)
         for s in range(4):
             t = (s + 1) / 4
@@ -718,5 +727,5 @@ export_mesh(L2, os.path.join(OUT, 'ant_lod2.bin'))
 Q = queen_from(LO, hiP); export_mesh(Q, os.path.join(OUT, 'queen_lod0.bin'), extra_color=True)
 strands = make_hairs(hiP); export_hairs(strands, os.path.join(OUT, 'ant_hair.bin')); log('hair strands', len(strands))
 if RENDER:
-    reference_render(HI, strands, os.path.join(SHOTS, 'cycles_ref_side.png'), (2.3, 0.9, 0.75), (0, 0.0, 0.2), 50)
+    reference_render(HI, strands, os.path.join(SHOTS, 'cycles_ref_front.png'), (0.7, 1.55, 0.36), (0, 0.42, 0.26), 62)
 log('done')

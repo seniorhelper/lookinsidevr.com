@@ -1,0 +1,37 @@
+[
+{
+"name": "s6",
+"js": "__liv.jump(6); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4500
+},
+{
+"name": "s6queen",
+"js": "(()=>{const q=__ant.chambers[3].queenPos.clone(); q.y+=0.5; __ant.camera.lookAt(q);})(); 1",
+"wait": 900
+},
+{
+"name": "s5",
+"js": "__liv.jump(5); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4000
+},
+{
+"name": "s4",
+"js": "__liv.jump(4); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4000
+},
+{
+"name": "s3",
+"js": "__liv.jump(3); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4000
+},
+{
+"name": "e3",
+"js": "__liv.at(0.409); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+},
+{
+"name": "q1",
+"js": "__liv.at(0.905); __ant.camera.position.set(0,0,0); __ant.camera.rotation.set(0,0,0,'YXZ'); 1",
+"wait": 4300
+}
+]

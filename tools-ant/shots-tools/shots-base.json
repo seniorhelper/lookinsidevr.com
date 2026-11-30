@@ -1,0 +1,9 @@
+[
+{"name":"b_stop0","js":"__liv.jump(0); 1","wait":3500},
+{"name":"b_stop3","js":"__liv.jump(3); 1","wait":3500},
+{"name":"b_desc1","js":"__liv.at(0.440); 1","wait":2500},
+{"name":"b_desc2","js":"__liv.at(0.452); 1","wait":2500},
+{"name":"b_desc3","js":"__liv.at(0.462); 1","wait":2500},
+{"name":"b_tun","js":"__liv.at(0.55); 1","wait":2500},
+{"name":"b_stop6","js":"__liv.jump(6); 1","wait":3500}
+]

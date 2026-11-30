@@ -1,0 +1,12 @@
+[
+{"name":"d_start","js":"__liv.at(0.0); 1","wait":3000},
+{"name":"d_e0","js":"__liv.at(0.405); 1","wait":2500},
+{"name":"d_e1","js":"__liv.at(0.415); 1","wait":2500},
+{"name":"d_e2","js":"__liv.at(0.421); 1","wait":2500},
+{"name":"d_e3","js":"__liv.at(0.427); 1","wait":2500},
+{"name":"d_e4","js":"__liv.at(0.436); 1","wait":2500},
+{"name":"d_e5","js":"__liv.at(0.46); 1","wait":2500},
+{"name":"d_s3","js":"__liv.jump(3); 1","wait":3500},
+{"name":"d_x1","js":"__liv.at(0.975); 1","wait":2500},
+{"name":"d_x2","js":"__liv.at(0.99); 1","wait":2500}
+]

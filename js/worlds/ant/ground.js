@@ -1,5 +1,5 @@
-// Ground for the ant world: baked macro sand (tools-ant/ground_build.py) with parallax, a compacted foraging trail,
-// world-locked 3D sand grains around the rider, and triplanar moist soil for the tunnels.
+// Ground for the ant world: baked macro sand (tools-ant/ground_build.py), a compacted foraging trail,
+// world-locked 3D sand grains around the rider, and packed soil for the tunnels and chambers (tools-ant/soil_build.py).
 import { noise3 } from './tex.js';
 
 const HASH = `float gHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -14,18 +14,13 @@ export async function imagePixels(url) {
 export function sampleSoilH(P, u, v) { const x = ((Math.floor(u * P.w) % P.w) + P.w) % P.w, y = ((Math.floor(v * P.h) % P.h) + P.h) % P.h; return P.d[(y * P.w + x) * 4 + 3] / 255; }
 
 // info texture over the 200 m surface: R = ground height (matches the mesh), G = trail, B = nest disc, A = not-the-hole
-export function buildGround({ THREE, groundGeo, GN, GS, pathDist2D, ss, HOLE, sandA, sandN, macro, envMap }) {
-  const N = 512, data = new Uint16Array(N * N * 4), H = new Float32Array(N * N), pos = groundGeo.attributes.position, G1 = GN + 1, toH = THREE.DataUtils.toHalfFloat;
-  const meshH = (x, z) => {   // exact height of the plane's triangles (a,b,d / b,c,d split)
-    const fx = Math.min(GN - 1e-4, Math.max(0, (x + GS / 2) / GS * GN)), fz = Math.min(GN - 1e-4, Math.max(0, (z + GS / 2) / GS * GN));
-    const ix = Math.floor(fx), iz = Math.floor(fz), t = fx - ix, u = fz - iz;
-    const a = pos.getY(iz * G1 + ix), b = pos.getY((iz + 1) * G1 + ix), c = pos.getY((iz + 1) * G1 + ix + 1), d = pos.getY(iz * G1 + ix + 1);
-    return t + u <= 1 ? a + t * (d - a) + u * (b - a) : c + (1 - t) * (b - c) + (1 - u) * (d - c);
-  };
+// heightAt(x, z): the rendered surface height (coarse mesh or the fine patch around the mound); mask(x, z): 0 where no loose grains may sit
+export function buildGround({ THREE, heightAt, mask, GS, pathDist2D, ss, sandA, sandN, macro, envMap }) {
+  const N = 512, data = new Uint16Array(N * N * 4), H = new Float32Array(N * N), toH = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = (i + 0.5) / N * GS - GS / 2, z = (j + 0.5) / N * GS - GS / 2, r = Math.hypot(x, z), k = (j * N + i) * 4, h = meshH(x, z);
+    const x = (i + 0.5) / N * GS - GS / 2, z = (j + 0.5) / N * GS - GS / 2, r = Math.hypot(x, z), k = (j * N + i) * 4, h = heightAt(x, z);
     const pd = pathDist2D(x, z)[0];
-    H[j * N + i] = h; data[k] = toH(h); data[k + 1] = toH(1 - ss(2.3, 3.7, pd)); data[k + 2] = toH(1 - ss(11, 15.5, r)); data[k + 3] = toH(ss(HOLE + 0.25, HOLE + 1.1, r));
+    H[j * N + i] = h; data[k] = toH(h); data[k + 1] = toH(1 - ss(2.3, 3.7, pd)); data[k + 2] = toH(1 - ss(11, 15.5, r)); data[k + 3] = toH(mask(x, z));
   }
   const info = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.HalfFloatType); info.magFilter = info.minFilter = THREE.LinearFilter; info.needsUpdate = true;
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMap, envMapIntensity: 0.35 });
@@ -35,27 +30,23 @@ export function buildGround({ THREE, groundGeo, GN, GS, pathDist2D, ss, HOLE, sa
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWP; varying vec3 vNw; uniform sampler2D uSandA, uSandN, uMacro, uInfo; ${HASH}
-vec4 gN1, gN2, gNt; float gBl, gTrail, gGloss, gTw; const mat2 GROT = mat2(0.8, -0.6, 0.6, 0.8);`)
+vec4 gN1, gN2, gNt; float gBl, gTrail, gGloss, gTw, gDist; const mat2 GROT = mat2(0.8, -0.6, 0.6, 0.8);`)
       .replace('#include <map_fragment>', `
 { vec4 inf = texture2D(uInfo, (vWP.xz + 100.0) / 200.0); gTrail = inf.g; float disc = inf.b;
-  vec3 Vw = normalize(cameraPosition - vWP);
   vec2 g1 = vec2(vWP.x, -vWP.z) / 1.7, g2 = GROT * g1 * 0.71 + vec2(0.37, 0.11);
   gBl = smoothstep(0.3, 0.7, gNoise(vWP.xz * 0.23) * 0.7 + gNoise(vWP.xz * 0.9) * 0.3);
-  float h0 = mix(texture2D(uSandA, g1).a, texture2D(uSandA, g2).a, gBl);
-  vec2 par = vec2(Vw.x, -Vw.z) / max(Vw.y, 0.35) * (h0 - 0.5) * 0.012 * (1.0 - 0.7 * gTrail);   // offset parallax
-  vec4 a1 = texture2D(uSandA, g1 + par), a2 = texture2D(uSandA, g2 + GROT * par * 0.71);
-  gN1 = texture2D(uSandN, g1 + par); gN2 = texture2D(uSandN, g2 + GROT * par * 0.71);
+  vec4 a1 = texture2D(uSandA, g1), a2 = texture2D(uSandA, g2);
+  gN1 = texture2D(uSandN, g1); gN2 = texture2D(uSandN, g2);
   vec4 sa = mix(a1, a2, gBl);
   // the trail: worn to finer, compacted grains (same set at a finer scale), darker, with dust packed between
   vec2 gt = g1 * 2.4 + vec2(0.53, 0.21); gTw = smoothstep(0.3, 0.85, gTrail); gNt = texture2D(uSandN, gt);
   sa = mix(sa, texture2D(uSandA, gt), gTw); vec3 alb = sa.rgb; float h = sa.a;
-  // the trail: compacted and darker, fine dust packed between flattened grains
   vec3 dust = vec3(0.30, 0.22, 0.16);
   alb = mix(alb, mix(alb * 0.8, dust, 0.55 * (1.0 - smoothstep(0.15, 0.6, h))), gTrail * 0.8);
   alb *= mix(1.0, 1.07, disc * (1.0 - gTrail));
   diffuseColor.rgb *= alb * texture2D(uMacro, (vWP.xz + 100.0) / 200.0).rgb * 1.3;
-  gGloss = mix(gN1.a, gN2.a, gBl) * (1.0 - 0.5 * gTrail); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.95, 0.28, gGloss * gGloss);')
+  gGloss = mix(gN1.a, gN2.a, gBl) * (1.0 - 0.5 * gTrail); gDist = distance(cameraPosition, vWP); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(mix(0.95, 0.4, gGloss * gGloss), smoothstep(3.0, 16.0, gDist) * 0.85);')
       .replace('#include <normal_fragment_maps>', `
 { vec2 n1 = gN1.xy * 2.0 - 1.0, n2 = transpose(GROT) * (gN2.xy * 2.0 - 1.0);
   vec2 nxy = mix(mix(n1, n2, gBl), gNt.xy * 2.0 - 1.0, gTw) * (1.0 - 0.35 * gTrail) * 1.25; float nz = sqrt(max(0.05, 1.0 - dot(nxy, nxy)));
@@ -63,7 +54,7 @@ vec4 gN1, gN2, gNt; float gBl, gTrail, gGloss, gTw; const mat2 GROT = mat2(0.8, 
   vec3 nW = normalize(T * nxy.x + B * nxy.y + Ng * nz);
   normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }`);
   };
-  mat.customProgramCacheKey = () => 'liv-ground2';
+  mat.customProgramCacheKey = () => 'liv-ground3';
   return { mat, info: { tex: info, H, N, GS } };
 }
 
@@ -100,47 +91,53 @@ mvPosition.xyz = mvPosition.xyz * gScale + gPos;
 mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGl; varying float vAO;')
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 0.45 + 0.55 * vAO;')
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.9, 0.18, vGl * vGl);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.92, 0.45, vGl * vGl);')   // no mirror-like grains: tiny glints flicker
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.06 * smoothstep(0.7, 0.9, vGl);');   // quartz: light scattered inside the grain
     };
-    mat.customProgramCacheKey = () => 'liv-grain';
+    mat.customProgramCacheKey = () => 'liv-grain2';
     im.material = mat; im.frustumCulled = false; im.matrixAutoUpdate = false;
     im.onBeforeRender = (r, s, camera) => { cam.value.setFromMatrixPosition(camera.matrixWorld); };
     return im;
   };
-  return [mk(geoNear, 480, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1700, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
+  return [mk(geoNear, 360, 5.2, [1.9, 2.5, -1, 0], 0.018, 0.075), mk(geoFar, 1400, 13, [5.4, 6.4, 1.8, 2.5], 0.025, 0.09)];
 }
 
-// moist packed soil, triplanar: baked albedo*AO + normal; darker and wetter deeper down; smoother floor where ants walk
-export function soilMaterial({ THREE, soilA, soilN, envMap }) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.BackSide, envMap, envMapIntensity: 0.14 });
+// Packed nest soil. Baked set (tools-ant/soil_build.py): albedo*AO + height, tangent normal + gloss.
+// Vertex colour carries the baked light and corner occlusion, vertex attribute aWet the damp patches (darker, a little shiny).
+// mode 'uv': tunnels, one projection along the tube (2 texture reads). mode 'room': chambers, floor/roof planar + wall wrap (4 reads).
+export function soilMaterial({ THREE, soilA, soilN, envMap, mode }) {
+  const room = mode === 'room';
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.BackSide, envMap, envMapIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { uSoilA: { value: soilA }, uSoilN: { value: soilN } });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aSuv; attribute float aWet; varying vec2 vSuv; varying float vWet; varying vec3 vW; varying vec3 vWN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSuv = aSuv; vWet = aWet; vW = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoilA, uSoilN; vec3 sBw; float sWet, sFloor;`)
+varying vec2 vSuv; varying float vWet; varying vec3 vW; varying vec3 vWN; uniform sampler2D uSoilA, uSoilN; vec4 sNt; float sK; vec3 sNg;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-{ vec3 Nn = normalize(vWN);
+{ sNg = normalize(vWN);
 #ifdef FLIP_SIDED
-  Nn = -Nn;
+  sNg = -sNg;
 #endif
-  sBw = pow(abs(Nn), vec3(4.0)); sBw /= (sBw.x + sBw.y + sBw.z); const float S = 0.55;
-  vec4 ts = texture2D(uSoilA, vW.zy * S) * sBw.x + texture2D(uSoilA, vW.xz * S) * sBw.y + texture2D(uSoilA, vW.xy * S) * sBw.z;
-  sWet = smoothstep(-3.5, -14.0, vW.y); sFloor = smoothstep(0.55, 0.85, Nn.y);
-  diffuseColor.rgb *= ts.rgb * mix(1.6, 1.1, sWet) * mix(1.0, 0.86, sFloor); }`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.96, 0.7, sWet) * mix(1.0, 0.92, sFloor);')
+  ${room ? `sK = smoothstep(0.45, 0.8, abs(sNg.y)); vec2 pu = vW.xz * 0.55;
+  vec4 ts = mix(texture2D(uSoilA, vSuv), texture2D(uSoilA, pu), sK); sNt = mix(texture2D(uSoilN, vSuv), texture2D(uSoilN, pu), sK);`
+    : `sK = 0.0; vec4 ts = texture2D(uSoilA, vSuv); sNt = texture2D(uSoilN, vSuv);`}
+  float wet = clamp(vWet + (0.5 - ts.a) * 0.5, 0.0, 1.0);            // water sits in the low spots between grains first
+  diffuseColor.rgb *= ts.rgb * mix(1.12, 0.5, wet); sNt.a = mix(sNt.a * 0.5, 0.35 + 0.65 * sNt.a, wet); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.97, 0.52, sNt.a * sNt.a);')
       .replace('#include <normal_fragment_maps>', `
-{ vec3 Nn = normalize(vWN);
-#ifdef FLIP_SIDED
-  Nn = -Nn;
-#endif
-  float k = 1.5 * mix(1.0, 0.45, sFloor);
-  vec2 tx = texture2D(uSoilN, vW.zy * 0.55).xy * 2.0 - 1.0, ty = texture2D(uSoilN, vW.xz * 0.55).xy * 2.0 - 1.0, tz = texture2D(uSoilN, vW.xy * 0.55).xy * 2.0 - 1.0;
-  vec3 nW = normalize(Nn + k * (sBw.x * vec3(0.0, tx.y, tx.x) + sBw.y * vec3(ty.x, 0.0, ty.y) + sBw.z * vec3(tz.x, tz.y, 0.0)));
-  normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz); }`);
+{ vec2 nxy = (sNt.xy * 2.0 - 1.0) * 1.35;
+  ${room ? `vec3 Tw = normalize(mix(normalize(vec3(-sNg.z, 0.0, sNg.x) + vec3(1e-4, 0.0, 0.0)), vec3(1.0, 0.0, 0.0), sK)); Tw = normalize(Tw - sNg * dot(Tw, sNg));
+  vec3 Bw = mix(cross(sNg, Tw), cross(Tw, sNg) * sign(sNg.y + 1e-4), sK);
+  vec3 nW = normalize(Tw * nxy.x + Bw * nxy.y + sNg * sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
+  normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`
+    : `vec3 q0 = dFdx(vW), q1 = dFdy(vW); vec2 st0 = dFdx(vSuv), st1 = dFdy(vSuv);
+  vec3 q1p = cross(q1, sNg), q0p = cross(sNg, q0); vec3 Tw = q1p * st0.x + q0p * st1.x, Bw = q1p * st0.y + q0p * st1.y;
+  float det = max(dot(Tw, Tw), dot(Bw, Bw)), sc = det == 0.0 ? 0.0 : inversesqrt(det);
+  vec3 nW = normalize(Tw * (nxy.x * sc) + Bw * (nxy.y * sc) + sNg * sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
+  normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`} }`);
   };
-  m.customProgramCacheKey = () => 'liv-soil2';
+  m.customProgramCacheKey = () => 'liv-soil3' + mode;
   return m;
 }
 export { noise3 };
