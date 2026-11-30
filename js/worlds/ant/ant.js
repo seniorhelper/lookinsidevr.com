@@ -23,58 +23,62 @@ export async function loadAntAssets(base, renderer) {
   return { lod0, lod1, lod2, queen, hair, col, nrm };
 }
 
-// ---- shared rig (GLSL). Instanced aAnim = (gait rad/s, phase, antenna rate, mode). mode 1 = antennation, 3 = folded pupa.
+// ---- shared rig (GLSL). Instanced aAnim = (leg amplitude 0..1, leg phase in radians, antenna rate, antennation 0..1).
+// The leg phase is integrated on the CPU per ant (crowd.js), so a change of walking speed can never make legs jump or race,
+// and amplitude / antennation are eased values: every pose change is continuous. uFold = 1 folds the limbs (pupa).
 const RIG = `
 attribute vec3 aRig; attribute vec3 aPivot; attribute vec3 aPivot2; attribute vec4 aAnim;
-uniform float uWalk; uniform float uTime; uniform float uFold;
+uniform float uTime; uniform float uFold;
 varying float vThin;
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
 mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 void rig(inout vec3 p, inout vec3 n) {
-  float rid = aRig.x, w = aRig.y, gz = aRig.z, mode = aAnim.w + uFold * 3.0;
-  float on = step(0.001, aAnim.x);
-  float ph = uWalk * aAnim.x + aAnim.y;
+  float rid = aRig.x, w = aRig.y, gz = aRig.z, meet = aAnim.w;
+  float on = aAnim.x, ph = aAnim.y, seed = fract(aAnim.z * 7.31) * 6.2832;
   float bob = (0.006 * sin(2.0 * ph) - 0.004) * on;                 // the body dips with every step
   vThin = (rid > -0.5 && rid < 7.5) ? 1.0 : 0.0;
   if (rid > -0.5 && rid < 5.5) {                                     // legs: alternating tripod gait
     float sd = sign(aPivot.x); float pair = floor(rid / 2.0); float grp = mod(pair + (sd > 0.0 ? 0.0 : 1.0), 2.0);
     float lp = ph + grp * 3.14159;
-    float sw = sin(lp) * (pair > 0.5 && pair < 1.5 ? 0.3 : 0.24) * on + (1.0 - on) * 0.025 * sin(uTime * 0.6 + aAnim.y * 3.0 + rid);
+    float sw = sin(lp) * (pair > 0.5 && pair < 1.5 ? 0.3 : 0.24) * on + (1.0 - on) * 0.025 * sin(uTime * 0.6 + seed * 3.0 + rid);
     vec3 q = p - aPivot;
-    if (mode > 2.5) { q.x *= 0.3; q.y = q.y * 0.4 - 0.05 * w; q.z = q.z * 0.55 - 0.08 * w; }
+    if (uFold > 0.5) { q.x *= 0.3; q.y = q.y * 0.4 - 0.05 * w; q.z = q.z * 0.55 - 0.08 * w; }
     mat3 R = rotY(-sw * sd); q = R * q; n = R * n;
     q.y += max(0.0, cos(lp)) * 0.055 * on * smoothstep(0.3, 0.9, w);
     p = aPivot + q; p.y += bob * (1.0 - smoothstep(0.1, 0.55, w));
     return;
   }
   p.y += bob;
-  if (gz > 0.0) { vec3 c = vec3(0.0, 0.24, -0.27); float a = (0.035 * sin(ph * 2.0 + 1.0) * on + 0.025 * sin(uTime * 0.5 + aAnim.y)) * gz; mat3 R = rotX(a); p = c + R * (p - c); n = R * n; }
+  if (gz > 0.0) { vec3 c = vec3(0.0, 0.24, -0.27); float a = (0.035 * sin(ph * 2.0 + 1.0) * on + 0.025 * sin(uTime * 0.5 + seed)) * gz; mat3 R = rotX(a); p = c + R * (p - c); n = R * n; }
   if (rid > 5.5) {
     if (rid < 7.5) {                                                 // antennae: sweep at the socket, flex at the elbow
-      float side = sign(aPivot.x); float t = uTime * aAnim.z + aAnim.y * 1.7 + side;
+      float side = sign(aPivot.x); float t = uTime * aAnim.z + seed * 1.7 + side;
       float sweep = 0.22 * sin(t * 1.3) + 0.08 * sin(t * 3.7 + 1.0), nod = -0.04 + 0.13 * sin(t * 0.9 + 0.5), flex = 0.22 * sin(t * 2.3 + side);
-      if (mode > 0.5 && mode < 1.5) { sweep = 0.28 + 0.16 * sin(uTime * 9.0 + side * 1.7); nod = 0.42 + 0.14 * sin(uTime * 12.0 + side); flex = 0.35; }
-      if (mode > 2.5) { sweep = -0.9; nod = 1.0; flex = 0.6; }
+      // antennation (two ants greeting): antennae reach forward and tap about once a second; blended in and out smoothly
+      sweep = mix(sweep, 0.28 + 0.12 * sin(uTime * 5.0 + side * 1.7), meet); nod = mix(nod, 0.42 + 0.1 * sin(uTime * 6.3 + side), meet); flex = mix(flex, 0.35, meet);
+      if (uFold > 0.5) { sweep = -0.9; nod = 1.0; flex = 0.6; }
       mat3 Re = rotX(flex * step(0.5, w)); p = aPivot2 + Re * (p - aPivot2); n = Re * n;
       mat3 Rs = rotY(sweep * side) * rotX(nod); p = aPivot + Rs * (p - aPivot); n = Rs * n;
     }
     // head turns: slow looks around, steadier while walking, still while touching antennae
     vec3 neck = vec3(0.0, 0.245, 0.30);
-    float hy = (0.12 * sin(uTime * 0.41 + aAnim.y * 2.1) + 0.05 * sin(uTime * 1.13 + aAnim.y)) * (1.0 - 0.6 * on) * (mode > 0.5 ? 0.3 : 1.0);
-    float hp = 0.06 * sin(uTime * 0.29 + aAnim.y) + (mode > 0.5 && mode < 1.5 ? 0.12 : 0.0);
+    float hy = (0.12 * sin(uTime * 0.41 + seed * 2.1) + 0.05 * sin(uTime * 1.13 + seed)) * (1.0 - 0.6 * on) * (1.0 - 0.7 * meet);
+    float hp = 0.06 * sin(uTime * 0.29 + seed) + 0.12 * meet;
     mat3 Rh = rotY(hy) * rotX(hp); p = neck + Rh * (p - neck); n = Rh * n;
   }
 }`;
 
 function commonUniforms(o) {
-  return { uWalk: { value: 0 }, uTime: o.uTime || { value: 0 }, uFold: { value: o.fold || 0 }, uRim: { value: 0.4 }, uFuzz: { value: o.fuzz || 0 }, uRimCol: { value: new THREE.Color(o.rimCol || 0xffd7a0) },
+  return { uTime: o.uTime || { value: 0 }, uFold: { value: o.fold || 0 }, uRim: { value: 0.4 }, uFuzz: { value: o.fuzz || 0 }, uRimCol: { value: new THREE.Color(o.rimCol || 0xffd7a0) },
     uSunDir: o.sunDir || { value: new THREE.Vector3(0.8, 0.34, -0.5).normalize() }, uSunI: o.sunI || { value: 1 }, uPale: { value: o.pale || 0 } };
 }
 
 // Chitin: baked albedo*AO (rgb) + gloss (a), baked normal map, clearcoat, warm translucency on thin parts when backlit.
+// o.hero: physical material with a clearcoat lobe (guide, avatar, queen, close-up ants). Crowd ants use the standard model:
+// one specular lobe, far cheaper per pixel, and they are never close enough for the coat to read.
 export function antMaterial(o = {}) {
-  const m = new THREE.MeshPhysicalMaterial({ map: o.col, normalMap: o.nrm || null, normalScale: new THREE.Vector2(1, 1), roughness: 0.5, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.2,
-    envMap: o.envMap || null, envMapIntensity: 0.5, vertexColors: !!o.vertexColors });
+  const base = { map: o.col, normalMap: o.nrm || null, normalScale: new THREE.Vector2(1, 1), roughness: 0.5, metalness: 0, envMap: o.envMap || null, envMapIntensity: 0.5, vertexColors: !!o.vertexColors };
+  const m = o.hero ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 1, clearcoatRoughness: 0.2 }) : new THREE.MeshStandardMaterial(base);
   const U = commonUniforms(o); m.userData.U = U;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -87,15 +91,15 @@ uniform float uRim; uniform float uFuzz; uniform vec3 uRimCol; uniform vec3 uSun
 gGloss = diffuseColor.a; diffuseColor.a = 1.0; diffuseColor.rgb *= 0.95;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.85, 0.76) * (0.8 + 0.4 * diffuseColor.r), uPale);`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(0.86, 0.34, smoothstep(0.15, 0.85, gGloss));`)
-      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-material.clearcoat = 0.3 * smoothstep(0.55, 0.8, gGloss) * (1.0 - 0.6 * uPale); material.clearcoatRoughness = mix(0.5, 0.22, gGloss);`)
+      .replace('#include <lights_physical_fragment>', o.hero ? `#include <lights_physical_fragment>
+material.clearcoat = 0.3 * smoothstep(0.55, 0.8, gGloss) * (1.0 - 0.6 * uPale); material.clearcoatRoughness = mix(0.5, 0.22, gGloss);` : '#include <lights_physical_fragment>')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 vv = normalize(vViewPosition); float fr = pow(1.0 - clamp(dot(vv, normal), 0.0, 1.0), 3.0);
   vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   float back = pow(max(dot(-vv, L), 0.0), 6.0) * vThin;            // light shining through thin legs and antennae
   totalEmissiveRadiance += uRimCol * fr * uRim * 0.25 + vec3(0.7, 0.46, 0.2) * pow(fr, 1.6) * uFuzz * (0.15 + 0.35 * uSunI) + diffuseColor.rgb * vec3(1.0, 0.45, 0.2) * back * 1.6 * uSunI; }`);
   };
-  m.customProgramCacheKey = () => 'liv-ant2';
+  m.customProgramCacheKey = () => 'liv-ant3' + (o.hero ? 'h' : 's');
   return m;
 }
 
@@ -106,7 +110,7 @@ export function hairMaterial(o = {}) {
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + RIG + `
-attribute vec3 aTan; attribute vec4 aHair; varying vec2 vH; varying vec3 vTW; varying vec3 vWH;`)
+attribute vec3 aTan; attribute vec4 aHair; attribute float aHK; varying vec2 vH; varying vec3 vTW; varying vec3 vWH; varying float vHA;`)
       .replace('#include <beginnormal_vertex>', `vec3 rp = position; vec3 tl = aTan; rig(rp, tl);
 mat4 IM = modelMatrix;
 #ifdef USE_INSTANCING
@@ -114,31 +118,42 @@ IM = modelMatrix * instanceMatrix;
 #endif
 mat3 M3 = mat3(IM); vec3 wp = (IM * vec4(rp, 1.0)).xyz; vec3 tw = normalize(M3 * tl); vec3 vw = normalize(cameraPosition - wp);
 vec3 sw = normalize(cross(tw, vw)); float s2 = dot(M3[0], M3[0]);
-float wdt = aHair.z * (1.0 - aHair.y);
-rp += (transpose(M3) * sw) / s2 * wdt * aHair.x;
+// a strand is never drawn thinner than about 1.5 pixels (it fades instead), so hair cannot shimmer; aHK fades a whole coat
+float sc = sqrt(s2), wdt = aHair.z * (1.0 - aHair.y) * sc, wMin = distance(cameraPosition, wp) * 0.0016, wUse = max(wdt, wMin);
+vHA = aHK * min(1.0, wdt / wUse + 0.2);
+rp += (transpose(M3) * sw) / s2 * wUse / sc * aHair.x;
 vec3 objectNormal = (transpose(M3) * normalize(cross(sw, tw))) / s2;
 vH = aHair.xy; vTW = tw; vWH = wp;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = rp;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec3 uSunDir; uniform float uSunI; varying vec2 vH; varying vec3 vTW; varying vec3 vWH;`)
+uniform vec3 uSunDir; uniform float uSunI; varying vec2 vH; varying vec3 vTW; varying vec3 vWH; varying float vHA;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 diffuseColor.rgb *= mix(0.5, 1.1, vH.y);
-diffuseColor.a = clamp((1.0 - vH.x * vH.x) * 1.4, 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, vH.y)) * 0.9;`)
+diffuseColor.a = clamp((1.0 - vH.x * vH.x) * 1.4, 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, vH.y)) * 0.9 * vHA;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 V = normalize(cameraPosition - vWH); vec3 H = normalize(uSunDir + V); float th = dot(vTW, H);
   float kk = pow(sqrt(max(0.0, 1.0 - th * th)), 90.0); float back = pow(max(dot(-V, uSunDir), 0.0), 6.0);
   totalEmissiveRadiance += (vec3(1.0, 0.86, 0.6) * kk * 0.3 + diffuseColor.rgb * vec3(1.2, 0.8, 0.4) * back * 1.6) * uSunI; }`)
       .replace('#include <opaque_fragment>', 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);');
   };
-  m.customProgramCacheKey = () => 'liv-hair2';
+  m.customProgramCacheKey = () => 'liv-hair3';
   return m;
 }
 
+// Every nth strand of a hair set (a strand is one connected ribbon; a new one starts where the root parameter drops back to 0).
+export function thinHair(base, keep = 3) {
+  const g = new THREE.BufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
+  const ix = base.index.array, H = base.attributes.aHair.array, sid = new Int32Array(H.length / 4), out = []; let strand = -1, last = 2;
+  for (let v = 0; v < sid.length; v++) { const y = H[v * 4 + 1]; if (y < last - 1e-6 && y < 1e-6 && last > 1e-6) strand++; sid[v] = Math.max(0, strand); last = y; }
+  for (let t = 0; t < ix.length; t += 3) if (sid[ix[t]] % keep === 0) out.push(ix[t], ix[t + 1], ix[t + 2]);
+  g.setIndex(out); g.boundingSphere = base.boundingSphere; return g;
+}
 // Each instanced mesh needs its own aAnim buffer; wrap the shared vertex buffers in a fresh geometry.
-export function instanceGeo(base, count, anim) {
+export function instanceGeo(base, count, anim, fade) {
   const g = new THREE.BufferGeometry();
   for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
   g.setIndex(base.index); g.boundingSphere = base.boundingSphere;
   g.setAttribute('aAnim', anim || new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
+  if (base.attributes.aHair) g.setAttribute('aHK', fade || new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1));
   return g;
 }

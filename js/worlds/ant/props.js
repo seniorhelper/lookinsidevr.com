@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { noise3, fbm3, rng } from './tex.js';
 
 export function seedGeo() { // grass seed: plump teardrop with a groove
-  const g = new THREE.SphereGeometry(1, 8, 5); const p = g.attributes.position;
+  const g = new THREE.SphereGeometry(1, 7, 4); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const t = (z + 1) / 2; const k = 0.55 + 0.6 * Math.sin(Math.PI * Math.pow(t, 0.8)); x *= k; y *= k * (1 - 0.18 * Math.exp(-x * x * 40) * (y > 0 ? 1 : 0)); p.setXYZ(i, x * 0.11, y * 0.085, z * 0.2); }
   g.computeVertexNormals(); g.deleteAttribute('uv'); return g;
 }
@@ -13,7 +13,7 @@ export function pebbleGeo(detail = 1, seed = 1) {
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.78 + 0.42 * noise3(x * 1.7 + seed, y * 1.7, z * 1.7) + 0.08 * noise3(x * 5, y * 5, z * 5 + seed); p.setXYZ(i, x * k, y * k * 0.8, z * k); }
   g.deleteAttribute('uv'); const nn = g.attributes.normal; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i) * 1.25, p.getZ(i)).normalize(); nn.setXYZ(i, v.x, v.y, v.z); } return g;
 }
-export function eggGeo() { const g = new THREE.SphereGeometry(1, 10, 7); g.scale(0.075, 0.075, 0.115); g.deleteAttribute('uv'); return g; }
+export function eggGeo() { const g = new THREE.SphereGeometry(1, 8, 5); g.scale(0.075, 0.075, 0.115); g.deleteAttribute('uv'); return g; }
 export function larvaGeo() { // C-shaped, segmented grub with a small head at one end
   const pts = []; for (let i = 0; i <= 10; i++) { const a = -0.3 + i / 10 * 3.6; pts.push(new THREE.Vector3(Math.cos(a) * 0.22, 0.2 + Math.sin(a) * 0.17, Math.sin(a) * 0.05)); }
   const curve = new THREE.CatmullRomCurve3(pts); const g = new THREE.TubeGeometry(curve, 40, 1, 12, false); const p = g.attributes.position, n = g.attributes.normal;
@@ -55,34 +55,34 @@ export function seedHeadGeo() {
     for (let i = 0; i < g.index.count; i++) I[io + i] = g.index.array[i] + o; o += g.attributes.position.count; io += g.index.count; });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aBuv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
 }
-// pebbles: mineral, not candy - granular speckle of crystals, rough, with a micro bump (object space, so it sticks to the rock)
+// pebbles: mineral, not candy - soft crystal mottling in object space (it sticks to the rock).
+// Flash safety: the mottling is band-limited by the pixel footprint (each octave fades out before it gets finer than a pixel)
+// and there is no derivative bump, so a rock can never sparkle or crawl as the rider moves. The lit shape comes from the mesh.
 export function rockMaterial(envMap) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0, envMap, envMapIntensity: 0.4 });
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, envMap, envMapIntensity: 0.3 });
   m.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vOP; float rH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float rN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(rH(i), rH(i + vec3(1,0,0)), f.x), mix(rH(i + vec3(0,1,0)), rH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rH(i + vec3(0,0,1)), rH(i + vec3(1,0,1)), f.x), mix(rH(i + vec3(0,1,1)), rH(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float rG;`)
+  return mix(mix(mix(rH(i), rH(i + vec3(1,0,0)), f.x), mix(rH(i + vec3(0,1,0)), rH(i + vec3(1,1,0)), f.x), f.y), mix(mix(rH(i + vec3(0,0,1)), rH(i + vec3(1,0,1)), f.x), mix(rH(i + vec3(0,1,1)), rH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-{ float a = rN(vOP * 9.0), b = rN(vOP * 31.0 + 7.0), c = rN(vOP * 70.0 + 3.0); rG = a * 0.5 + b * 0.35 + c * 0.15;
-  diffuseColor.rgb *= 0.72 + 0.5 * rG;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.07, 0.065), smoothstep(0.72, 0.8, c) * 0.8);       // dark mafic crystals
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.74, 0.68), smoothstep(0.78, 0.86, b) * 0.6); }`)   // pale quartz/feldspar grains
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-{ vec3 pp = -vViewPosition; vec3 dpx = dFdx(pp), dpy = dFdy(pp); float hx = dFdx(rG), hy = dFdy(rG);
-  vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1); normal = normalize(abs(det) * normal - 0.02 * (hx * r1 + hy * r2) * sign(det)); }`);
+{ float fw = length(fwidth(vOP));                                   // object units per pixel
+  float w1 = 1.0 - smoothstep(0.12, 0.35, fw * 7.0), w2 = 1.0 - smoothstep(0.12, 0.35, fw * 22.0);
+  float a = mix(0.5, rN(vOP * 7.0), w1), b = mix(0.5, rN(vOP * 22.0 + 7.0), w2);
+  diffuseColor.rgb *= 0.74 + 0.36 * a + 0.16 * b;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.09, 0.085), smoothstep(0.66, 0.86, b) * 0.55 * w2);    // dark mafic crystals
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.59, 0.54), smoothstep(0.26, 0.10, b) * 0.4 * w2); }`); // pale feldspar
   };
-  m.customProgramCacheKey = () => 'liv-rock';
+  m.customProgramCacheKey = () => 'liv-rock3';
   return m;
 }
-export function rootGeo(curvePts, r0, r1, seed) {
-  const curve = new THREE.CatmullRomCurve3(curvePts); const segs = Math.max(12, Math.round(curve.getLength() * 2));
-  const g = new THREE.TubeGeometry(curve, segs, 1, 8, false); const p = g.attributes.position, n = g.attributes.normal; const c = new THREE.Vector3();
+export function rootGeo(curvePts, r0, r1, seed, sides = 8) {
+  const curve = new THREE.CatmullRomCurve3(curvePts); const segs = sides < 8 ? 6 : Math.max(12, Math.round(curve.getLength() * 2));
+  const g = new THREE.TubeGeometry(curve, segs, 1, sides, false); const p = g.attributes.position, n = g.attributes.normal; const c = new THREE.Vector3();
   const col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
-    const ring = Math.floor(i / 9), t = ring / segs; curve.getPointAt(Math.min(1, t), c);
+    const ring = Math.floor(i / (sides + 1)), t = ring / segs; curve.getPointAt(Math.min(1, t), c);
     const r = (r0 + (r1 - r0) * t) * (0.9 + 0.2 * noise3(c.x * 2 + seed, c.y * 2, c.z * 2));
     p.setXYZ(i, c.x + n.getX(i) * r, c.y + n.getY(i) * r, c.z + n.getZ(i) * r);
     const k = 0.75 + 0.35 * noise3(c.x * 6, c.y * 6, c.z * 6 + i % 9); col[i * 3] = 0.62 * k; col[i * 3 + 1] = 0.48 * k; col[i * 3 + 2] = 0.33 * k;
@@ -99,4 +99,18 @@ export function broodMaterial(color, envMap, o = {}) {
   };
   m.customProgramCacheKey = () => 'liv-brood' + (o.glow ?? 1);
   return m;
+}
+
+// loose soil crumb / dug pellet: a lumpy little clod (object-space lumps, flat shading left to the vertex normals)
+export function crumbGeo(seed = 1) {
+  const g = new THREE.IcosahedronGeometry(1, 1); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 0.7 + 0.5 * noise3(x * 2.3 + seed, y * 2.3, z * 2.3) + 0.14 * noise3(x * 6 + seed, y * 6, z * 6); p.setXYZ(i, x * k, y * k * 0.75, z * k); }
+  g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
+}
+// a thin hanging rootlet with a few side hairs (never thinner than about a centimetre in the scene, so it cannot flicker)
+export function rootletGeo(p0, len, seed, R) {
+  const pts = [p0.clone()]; let x = p0.x, y = p0.y, z = p0.z; const n = 5;
+  for (let i = 1; i <= n; i++) { x += (R() - 0.5) * 0.16; z += (R() - 0.5) * 0.16; y -= len / n * (0.7 + R() * 0.6); pts.push(new THREE.Vector3(x, y, z)); }
+  const g = rootGeo(pts, 0.018 + R() * 0.01, 0.008, seed, 5), c = g.attributes.color.array; for (let i = 0; i < c.length; i++) c[i] *= 0.72;   // soil-stained
+  return g;
 }

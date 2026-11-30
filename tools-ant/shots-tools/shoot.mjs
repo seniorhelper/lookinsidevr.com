@@ -3,7 +3,7 @@
 import fs from 'fs';
 const out = process.argv[2] || '.'; fs.mkdirSync(out, { recursive: true });
 const shots = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : [];
-const list = await (await fetch('http://127.0.0.1:9885/json/list')).json();
+const list = await (await fetch('http://127.0.0.1:' + (process.env.LIV_CDP || 9793) + '/json/list')).json();
 const page = list.find(p => p.type === 'page');
 const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0; const pend = new Map(); const logs = [];
@@ -18,7 +18,7 @@ const ev = async (expr) => { const r = await send('Runtime.evaluate', { expressi
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: 'http://localhost:8785/play/?w=ant&noadapt=1&t=' + Date.now() });
+await send('Page.navigate', { url: 'http://localhost:' + (process.env.LIV_PORT || 8773) + '/play/?w=ant&noadapt=1' + (process.env.LIV_Q || '') + '&t=' + Date.now() });
 for (let i = 0; i < 60; i++) { await sleep(500); if (await ev('!!(window.__liv && window.__ant)')) break; }
 console.log('build', await ev('window.__ant && window.__ant.buildMs'));
 await ev(`document.getElementById('play-screen').click(); __liv.hideUI(); 1`);
