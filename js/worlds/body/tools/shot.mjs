@@ -36,9 +36,9 @@ const stats = [];
 for (const s of shots) {
   const [kind, v, yaw = '0', pitch = '0'] = s.split(':');
   if (kind === 'stop') await ev(`__liv.jump(${v})`); else await ev(`__liv.at(${v})`);
-  await ev(`__liv.hideUI(); __body.camera.rotation.set(${pitch}*Math.PI/180, ${yaw}*Math.PI/180, 0, 'YXZ'); 1`);
+  await ev(`__body.face(__liv.u); __liv.hideUI(); __body.camera.rotation.set(${pitch}*Math.PI/180, ${yaw}*Math.PI/180, 0, 'YXZ'); 1`);
   await sleep(2500);
-  await ev(`__body.camera.rotation.set(${pitch}*Math.PI/180, ${yaw}*Math.PI/180, 0, 'YXZ'); 1`);
+  await ev(`__body.face(__liv.u); __body.camera.rotation.set(${pitch}*Math.PI/180, ${yaw}*Math.PI/180, 0, 'YXZ'); 1`);
   await sleep(400);
   const info = await ev('JSON.stringify(__liv.info())');
   const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });

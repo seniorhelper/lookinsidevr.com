@@ -104,17 +104,17 @@ function buildBody(ctx) {
 
   /* ---------- materials ---------- */
   const M = {
-    vessel: () => tissue(THREE, U, { map: T.endo.map, nmap: T.endo.nmap, normal: 1.0, rough: 0.42, clearcoat: 1, ccRough: 0.14, env: 0.9,
+    vessel: () => tissue(THREE, U, { vertexColors: true, map: T.endo.map, nmap: T.endo.nmap, normal: 1.0, rough: 0.42, clearcoat: 1, ccRough: 0.14, env: 0.9,
       sss: 0xff2a18, sssAmt: 0.85, thin: 0.8, rim: 0.18, rimCol: 0xff5a4a, pulse: true, caustic: true, causAmt: 0.55, causScale: [1.1, 1.6], holes: true }),
-    branch: tissue(THREE, U, { map: T.endo.map, nmap: T.endo.nmap, rough: 0.45, clearcoat: 1, ccRough: 0.16, env: 0.8, sss: 0xff2a18, sssAmt: 0.85, thin: 0.8, rim: 0.15, caustic: true, causAmt: 0.4, pulse: true }),
-    heart: () => tissue(THREE, U, { map: T.muscle.map, nmap: T.muscle.nmap, normal: 1.2, rough: 0.38, clearcoat: 1, ccRough: 0.12, sheen: 0.55, sheenColor: 0xff8f8a, sheenRough: 0.4,
+    branch: () => tissue(THREE, U, { clip: true, map: T.endo.map, nmap: T.endo.nmap, rough: 0.45, clearcoat: 1, ccRough: 0.16, env: 0.8, sss: 0xff2a18, sssAmt: 0.85, thin: 0.8, rim: 0.15, caustic: true, causAmt: 0.4, pulse: true }),
+    heart: () => tissue(THREE, U, { vertexColors: true, map: T.muscle.map, nmap: T.muscle.nmap, normal: 0.75, rough: 0.38, clearcoat: 1, ccRough: 0.12, sheen: 0.55, sheenColor: 0xff8f8a, sheenRough: 0.4,
       env: 1.0, sss: 0xff2010, sssAmt: 0.9, thin: 0.7, rim: 0.22, rimCol: 0xff6050, pulse: true, pulseMode: 1, caustic: true, causAmt: 0.45, causScale: [0.8, 1.2] }),
-    marrow: tissue(THREE, U, { map: T.marrow.map, nmap: T.marrow.nmap, normal: 1.0, rough: 0.5, clearcoat: 0.8, ccRough: 0.2, env: 0.8,
+    marrow: tissue(THREE, U, { vertexColors: true, map: T.marrow.map, nmap: T.marrow.nmap, normal: 1.0, rough: 0.5, clearcoat: 0.8, ccRough: 0.2, env: 0.8,
       sss: 0xff5a20, sssAmt: 0.9, thin: 0.6, rim: 0.2, rimCol: 0xffa060, pulse: true, pulseMode: 2, caustic: true, causAmt: 0.35 }),
     membrane: (o = {}) => tissue(THREE, U, Object.assign({ map: T.endo.map, nmap: T.endo.nmap, normal: 0.8, rough: 0.3, clearcoat: 1, ccRough: 0.1, env: 1.0,
       sss: 0xff3a30, sssAmt: 0.9, thin: 0.8, rim: 0.4, rimCol: 0xff7a7a, transparent: true, fresAlpha: true, opMin: 0.22, opMax: 0.95, pulse: true, caustic: true, causAmt: 0.35 }, o)),
     capillary: tissue(THREE, U, { map: T.endoCap.map, nmap: T.endoCap.nmap, normal: 1.0, rough: 0.35, clearcoat: 1, ccRough: 0.1, env: 0.9,
-      sss: 0xff3a1c, sssAmt: 1.4, thin: 0.9, rim: 0.2, rimCol: 0xff7050, pulse: true, caustic: true, causAmt: 0.5, causScale: [2.0, 1.0] })
+      sss: 0xff3a1c, sssAmt: 0.85, thin: 0.9, rim: 0.2, rimCol: 0xff7050, pulse: true, caustic: true, causAmt: 0.5, causScale: [2.0, 1.0] })
   };
 
   /* ---------- the vessel loop: one continuous wall, split into segments with their own tissue ---------- */
@@ -126,16 +126,20 @@ function buildBody(ctx) {
     for (let i = 0; i < n; i++) { const u = ua + (ub - ua) * i / (n - 1); basis(u, B); rings.push({ p: B.p.toArray(), x: B.X.toArray(), y: B.Y.toArray(), r: radAt(u), s: u * L, u }); }
     return rings;
   }
+  let lastShade = 1;
+  const shadeFn = () => lastShade;
   const dispFor = kind => (i, a, R) => {
     const x = R.p[0] + (R.x[0] * Math.cos(a) + R.y[0] * Math.sin(a)) * R.r, y = R.p[1] + (R.x[1] * Math.cos(a) + R.y[1] * Math.sin(a)) * R.r, z = R.p[2] + (R.x[2] * Math.cos(a) + R.y[2] * Math.sin(a)) * R.r;
     if (kind === 'heart') {
       const w = sm(4, 8, R.r), n = fbm3(x * 0.12, y * 0.12, z * 0.12);
-      const ridge = Math.pow(Math.abs(Math.sin(a * 5 + R.s * 0.11 + n * 4)), 5) + 0.7 * Math.pow(Math.abs(Math.sin(a * 9 - R.s * 0.17 + n * 6)), 7);
-      return 1 + (n - 0.5) * 0.2 - w * 0.13 * ridge;
+      const ridgeS = Math.pow(Math.abs(Math.sin(a * 5 + R.s * 0.11 + n * 4)), 3) + 0.7 * Math.pow(Math.abs(Math.sin(a * 9 - R.s * 0.17 + n * 6)), 4);
+      lastShade = 0.42 + 0.58 * Math.min(1, ridgeS * 0.9 + n * 0.4) * (0.6 + 0.4 * (1 - w)) + 0.3 * (1 - w);
+      return 1 + (n - 0.5) * 0.18 - w * 0.12 * ridgeS;
     }
-    if (kind === 'marrow') return 1 + (fbm3(x * 0.1, y * 0.1, z * 0.1) - 0.5) * 0.35 * sm(4, 8, R.r);
+    if (kind === 'marrow') { const n = fbm3(x * 0.1, y * 0.1, z * 0.1); lastShade = 0.35 + 0.9 * n; return 1 + (n - 0.5) * 0.35 * sm(4, 8, R.r); }
     if (kind === 'cap') return 1 + (noise3(x * 0.5, y * 0.5, z * 0.5) - 0.5) * 0.06;
-    return 1 + (fbm3(x * 0.13, y * 0.13, z * 0.13) - 0.5) * 0.12 + 0.025 * Math.sin(a * 3 + R.s * 0.07);
+    const n = fbm3(x * 0.13, y * 0.13, z * 0.13); lastShade = 0.55 + 0.75 * n;
+    return 1 + (n - 0.5) * 0.12 + 0.025 * Math.sin(a * 3 + R.s * 0.07);
   };
   const segs = [];
   const n = SET.length;
@@ -151,13 +155,13 @@ function buildBody(ctx) {
     let mat, kind = 'vessel', step = 0.75, radial = 36, around = 3;
     const id = g.kind;
     if (id === 'heartR' || id === 'heartL') { mat = M.heart(); kind = 'heart'; step = 0.6; radial = 64; around = 7; }
-    else if (id === 'marrow') { mat = M.marrow; kind = 'marrow'; step = 0.8; radial = 56; around = 6; }
+    else if (id === 'marrow') { mat = M.marrow; kind = 'marrow'; step = 0.8; radial = 56; around = 10; }
     else if (id === 'toes') { mat = M.capillary; kind = 'cap'; step = 0.5; radial = 28; around = 1; }
-    else if (id === 'liver') { mat = M.membrane({ map: T.fen.map, nmap: T.fen.nmap, opMin: 0.55, opMax: 1.0, sss: 0xff6a40, rimCol: 0xffa070 }); around = 2; }
+    else if (id === 'liver') { mat = M.membrane({ map: T.fen.map, nmap: T.fen.nmap, opMin: 0.3, opMax: 0.95, sss: 0xff6a40, rimCol: 0xffa070 }); around = 2; }
     else if (id === 'vessel') { mat = M.vessel(); }
-    else { mat = M.membrane(id === 'brain' ? { sss: 0xff4a60, rimCol: 0xffa0c0, opMin: 0.16 } : id === 'lungs' ? { sss: 0xff5a5a, opMin: 0.14, rimCol: 0xffc0c0 } : {}); around = 2; }
+    else { mat = M.membrane(id === 'brain' ? { sss: 0xff4a80, rimCol: 0xffa0d0, opMin: 0.07, opMax: 0.8 } : id === 'lungs' ? { sss: 0xff5a5a, opMin: 0.14, rimCol: 0xffc0c0 } : {}); around = 2; }
     const rings = buildRings(g.ua, g.ub, step);
-    const geo = ringTube(THREE, rings, radial, { inward: true, around, texLen: kind === 'heart' ? 7 : kind === 'cap' ? 3 : 9, pulse: true, disp: dispFor(kind) });
+    const geo = ringTube(THREE, rings, radial, { inward: true, around, texLen: kind === 'heart' ? 7 : kind === 'cap' ? 3 : 9, pulse: true, disp: dispFor(kind), twist: kind === 'heart' ? 0.9 : 0, shade: (kind === 'heart' || kind === 'marrow' || kind === 'vessel') ? shadeFn : null });
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
     if (mat.transparent) mesh.renderOrder = 3;
     scene.add(mesh); g.mesh = mesh; g.mat = mat; segMeshes.push(mesh);
@@ -181,7 +185,7 @@ function buildBody(ctx) {
       const pts = [];
       for (let q = 0; q <= 6; q++) {
         const t = q / 6 * 42;
-        tv.copy(B.p).addScaledVector(dir, r - rb * 1.6).addScaledVector(D, t).addScaledVector(dir, t * t * 0.004).addScaledVector(B.T, -t * t * 0.002);
+        tv.copy(B.p).addScaledVector(dir, r * 0.35).addScaledVector(D, t).addScaledVector(dir, t * t * 0.004).addScaledVector(B.T, -t * t * 0.002);
         pts.push(new THREE.Vector3().copy(tv));
       }
       const curve = new THREE.CatmullRomCurve3(pts);
@@ -191,12 +195,14 @@ function buildBody(ctx) {
       // hole centre sits on the main wall where the branch leaves
       tv.copy(B.p).addScaledVector(dir, r * 0.98).addScaledVector(B.T, rb * 0.25);
       if (hi < 4) holes[hi++].set(tv.x, tv.y, tv.z, rb * 0.93);
+      g.clips = g.clips || []; g.clips.push([B.p.clone(), B.T.clone(), r * 1.0]);
     }
   });
   // one draw call per vessel segment for its branches
   segs.filter(g => g.kind === 'vessel').forEach(g => {
     const list = brGeos.filter(b => b.seg === g).map(b => b.g); if (!list.length) return;
-    const mesh = new THREE.Mesh(mergeGeos(THREE, list), M.branch); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh);
+    const bm = M.branch(); (g.clips || []).forEach((c, k) => { if (k < 2) { bm.userData.u.uCylA.value[k].set(c[0].x, c[0].y, c[0].z, c[2]); bm.userData.u.uCylD.value[k].copy(c[1]); } });
+    const mesh = new THREE.Mesh(mergeGeos(THREE, list), bm); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh);
     cullables.push({ obj: mesh, test: spanTest(g.ua, g.ub, 90) });
   });
 
@@ -209,13 +215,13 @@ function buildBody(ctx) {
 
   /* ---------- moods per place: fog, light colour, back-light anchor ---------- */
   const mood = (fog, dens, backCol, backI, sky, ground, hemiI) => ({ fog: new THREE.Color(fog), dens, backCol: new THREE.Color(backCol), backI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI });
-  const VESSEL = mood(0x2a050b, 0.042, 0xff2a14, 30, 0xff7a70, 0x120204, 0.28);
+  const VESSEL = mood(0x2a050b, 0.042, 0xff2a14, 18, 0xff7a70, 0x120204, 0.28);
   const MOODS = {
-    marrow: mood(0x3e1608, 0.036, 0xffa050, 120, 0xffb880, 0x1e0604, 0.4),
+    marrow: mood(0x3a1206, 0.046, 0xffa050, 120, 0xffb880, 0x1e0604, 0.4),
     heartR: mood(0x2c0308, 0.04, 0xff3a26, 100, 0xff8a7a, 0x120203, 0.3),
     lungs: mood(0x5a2230, 0.028, 0xffd6d0, 150, 0xffe0e4, 0x30101a, 0.55),
     heartL: mood(0x360409, 0.04, 0xff4a30, 110, 0xff9a8a, 0x140203, 0.32),
-    brain: mood(0x160818, 0.032, 0xc890ff, 100, 0xc8a8ff, 0x10040c, 0.3),
+    brain: mood(0x1a0a20, 0.026, 0xc890ff, 140, 0xc8a8ff, 0x10040c, 0.3),
     liver: mood(0x301006, 0.036, 0xffb070, 100, 0xffb890, 0x180604, 0.35),
     kidney: mood(0x3a1408, 0.032, 0xffc070, 110, 0xffd0a0, 0x1a0604, 0.4),
     toes: mood(0x200306, 0.06, 0xff3a1e, 50, 0xff7060, 0x100203, 0.25)
@@ -224,10 +230,11 @@ function buildBody(ctx) {
   const camPos = new THREE.Vector3(), aheadB = mkB(), anchor = new THREE.Vector3();
 
   // pre-compile everything up front (no hitches on the first look at a set)
+  const preCompileMs = Math.round(performance.now() - t0);
   try { renderer.compile(scene, camera); } catch (e) { /* engine may warm up itself */ }
   const buildMs = Math.round(performance.now() - t0);
-  console.info('[body] built in', buildMs, 'ms');
-  if (ctx.params && ctx.params.has('dev')) window.__body = { camera, rig, scene, buildMs, radAt, SET, segs, U, renderer };
+  console.info('[body] built in', buildMs, 'ms (geometry+textures', preCompileMs, 'ms), programs', renderer.info.programs ? renderer.info.programs.length : '?');
+  if (ctx.params && ctx.params.has('dev')) window.__body = { camera, rig, scene, buildMs, radAt, SET, segs, U, renderer, face(u) { basis(u + 0.004, aheadB); rig.quaternion.setFromAxisAngle(UPV, Math.atan2(-aheadB.T.x, -aheadB.T.z)); } };
 
   let flow = 1.2;
   function update(dt, t, u, riderVel, state) {
@@ -235,6 +242,7 @@ function buildBody(ctx) {
     U.uBeat.value = (typeof ctx.beat === 'number' ? ctx.beat : t / BEAT);
     camera.getWorldPosition(camPos);
     lamp.position.copy(camPos); lamp.position.y += 0.25;
+    { const rr = radAt(u); lamp.intensity = Math.min(22, 0.3 + 2.2 * rr * rr / (1 + rr)); }
     U.uLampPos.value.copy(lamp.position);
 
     // nearest set and how strongly we are "in" it

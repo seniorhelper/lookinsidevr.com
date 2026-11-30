@@ -59,7 +59,7 @@ uniform vec3 uLampPos; uniform vec3 uLampCol; uniform vec3 uBackPos; uniform vec
 uniform vec3 uSSS; uniform float uSSSAmt; uniform float uThin; uniform float uRimAmt; uniform vec3 uRimCol;
 uniform sampler2D uCaust; uniform float uCausAmt; uniform vec2 uCausScale;
 uniform float uOpMin; uniform float uOpMax;
-uniform vec4 uHoles[4];
+uniform vec4 uHoles[4]; uniform vec4 uCylA[2]; uniform vec3 uCylD[2];
 uniform vec3 uSigCol; uniform float uFlow;
 varying vec3 vBWP; varying vec3 vBWN; varying vec2 vBUv;
 #ifdef BODY_SIGNAL
@@ -71,6 +71,9 @@ const FRAG_CLIP = `
 float holeLip = 0.0;
 #ifdef BODY_HOLES
 for (int i = 0; i < 4; i++) { vec4 h = uHoles[i]; if (h.w > 0.0) { float d = distance(vBWP, h.xyz); if (d < h.w) discard; holeLip = max(holeLip, 1.0 - smoothstep(h.w, h.w*1.5, d)); } }
+#endif
+#ifdef BODY_CLIP
+for (int i = 0; i < 2; i++) { vec4 c = uCylA[i]; if (c.w > 0.0) { vec3 v = vBWP - c.xyz; float al = dot(v, uCylD[i]); if (length(v - uCylD[i]*al) < c.w && abs(al) < c.w*4.0) discard; } }
 #endif
 `;
 const FRAG_OUT = `
@@ -87,7 +90,7 @@ const FRAG_OUT = `
   float trans = pow(clamp(dot(Vw, -Lb), 0.0, 1.0), 4.0);
   float wrapB = clamp((dot(Nw, Lb) + 0.7) / 1.7, 0.0, 1.0);
   vec3 Ll = uLampPos - vBWP; float dl = length(Ll); Ll /= max(dl, 0.001);
-  float attL = 1.0 / (1.0 + dl*dl*0.012);
+  float attL = 1.0 / (1.0 + dl*dl*0.03);
   float wrapL = clamp((dot(Nw, Ll) + 0.6) / 1.6, 0.0, 1.0) - max(dot(Nw, Ll), 0.0) * 0.6;
   float fres = pow(1.0 - clamp(dot(Nw, Vw), 0.0, 1.0), 2.5);
   vec3 sss = uSSS * uSSSAmt * (uBackCol * attB * (trans * 1.4 * thin + wrapB * 0.3 * (0.5 + 0.5*thin)) + uLampCol * attL * max(wrapL, 0.0) * 0.45 * thin);
@@ -99,9 +102,9 @@ const FRAG_OUT = `
 #endif
 #ifdef BODY_SIGNAL
   if (vSig.y >= 0.0) {
-    float ph = fract(vSig.x * 0.06 - uTime * 0.18 + vSig.y);
-    float sig = exp(-pow((ph - 0.5) * 22.0, 2.0));
-    outgoingLight += uSigCol * sig * 2.2;
+    float ph = fract(vSig.x * 0.085 - uTime * 0.25 + vSig.y);
+    float sig = exp(-pow((ph - 0.5) * 13.0, 2.0));
+    outgoingLight += uSigCol * sig * 3.5 + uSigCol * 0.05;
   }
 #endif
 #ifdef BODY_FLOW
@@ -133,6 +136,7 @@ export function tissue(THREE, U, o = {}) {
   if (o.pulse) defs.push('BODY_PULSE');
   if (o.caustic) defs.push('BODY_CAUSTIC');
   if (o.holes) defs.push('BODY_HOLES');
+  if (o.clip) defs.push('BODY_CLIP');
   if (o.fresAlpha) defs.push('BODY_FRES_ALPHA');
   if (o.signal) defs.push('BODY_SIGNAL');
   if (o.flow) defs.push('BODY_FLOW');
@@ -142,7 +146,7 @@ export function tissue(THREE, U, o = {}) {
     uSSS: { value: new THREE.Color(o.sss ?? 0xff2a1a) }, uSSSAmt: { value: o.sssAmt ?? 0.7 }, uThin: { value: o.thin ?? 0.6 },
     uRimAmt: { value: o.rim ?? 0.25 }, uRimCol: { value: new THREE.Color(o.rimCol ?? 0xff6a6a) },
     uCausAmt: { value: o.causAmt ?? 0.5 }, uCausScale: { value: new THREE.Vector2(...(o.causScale || [1.4, 1.4])) },
-    uOpMin: { value: o.opMin ?? 0.2 }, uOpMax: { value: o.opMax ?? 0.9 }, uHoles: { value: holes },
+    uOpMin: { value: o.opMin ?? 0.2 }, uOpMax: { value: o.opMax ?? 0.9 }, uHoles: { value: holes }, uCylA: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uCylD: { value: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)] },
     uSigCol: { value: new THREE.Color(o.sigCol ?? 0x7fe8ff) }, uFlow: { value: o.flowSpeed ?? 0.35 },
     uPulseMode: { value: o.pulseMode ?? 0 }
   };

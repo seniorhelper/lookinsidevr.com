@@ -102,7 +102,7 @@ export function muscle(THREE, o = {}) {
     const vy = ((v + warp) % 1 + 1) % 1;
     const vo = voronoi(0.5, vy, sites, 1, 10, 1, 1);
     const edge = vo.f2 - vo.f1;
-    const bundle = sm(0.0, 0.03, edge);
+    const bundle = sm(0.0, 0.06, edge);
     const fib = 0.5 + 0.5 * Math.sin((vy * 44 + tnoise(u * 16, vy * 16, 16, 4) * 3) * Math.PI);
     const stri = 0.5 + 0.5 * Math.sin(u * Math.PI * 2 * 16 + tnoise(u * 8, v * 8, 8, 6) * 2);
     const n = tfbm(u * 16, v * 16, 16, 3, 8);
@@ -110,7 +110,7 @@ export function muscle(THREE, o = {}) {
     H[y * S + x] = h;
     let t = 0.3 + 0.7 * bundle * (0.85 + 0.15 * fib);
     let r = mix(dark[0], base[0], t), g = mix(dark[1], base[1], t), b = mix(dark[2], base[2], t);
-    const f = (1 - bundle) * 0.55; r = mix(r, fas[0], f); g = mix(g, fas[1], f); b = mix(b, fas[2], f);
+    const f = (1 - bundle) * 0.28; r = mix(r, fas[0], f); g = mix(g, fas[1], f); b = mix(b, fas[2], f);
     const tint = (n - 0.5) * 0.15 + (sites[vo.id][2] - 0.5) * 0.1; r += tint; g += tint * 0.4; b += tint * 0.4;
     const o4 = (y * S + x) * 4;
     rgba[o4] = Math.max(0, Math.min(255, r * 255)); rgba[o4 + 1] = Math.max(0, Math.min(255, g * 255)); rgba[o4 + 2] = Math.max(0, Math.min(255, b * 255));
@@ -145,13 +145,13 @@ export function marrow(THREE, o = {}) {
   const S = o.size || 512; seed(o.seed || 44);
   const sites = makeSites(13, 13, 0.9);
   const rgba = new Uint8Array(S * S * 4), H = new Float32Array(S * S);
-  const fat = hex(0xe8c088), red = hex(0x8c1626), dk = hex(0x3d050b);
+  const fat = hex(0xb8704c), red = hex(0x8c1626), dk = hex(0x3d050b);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x / S, v = y / S;
     const vo = voronoi(u, v, sites, 13, 13, 1, 1);
     const n = tfbm(u * 16, v * 16, 16, 3, 3);
-    const isFat = sites[vo.id][2] > 0.55;
-    const dome = Math.sqrt(sm(0.0, 0.035, vo.f2 - vo.f1)) * (1 - Math.min(1, vo.f1 * 9) * 0.5);
+    const isFat = sites[vo.id][2] > 0.62 && vo.f1 < 0.03 + 0.02 * sites[vo.id][2];
+    const dome = isFat ? Math.sqrt(Math.max(0, 1 - Math.pow(vo.f1 / (0.03 + 0.02 * sites[vo.id][2]), 2))) : 0;
     const h = isFat ? 0.3 + dome * 0.7 : 0.2 + n * 0.35;
     H[y * S + x] = h;
     let c = isFat ? fat : red; const k = isFat ? 0.25 + 0.6 * dome : 0.35 + n * 0.7;

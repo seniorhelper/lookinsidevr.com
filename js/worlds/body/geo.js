@@ -15,7 +15,7 @@ export const fbm3 = (x, y, z) => (noise3(x, y, z) * 0.57 + noise3(x * 2.1, y * 2
    disp(i, ang, ring) -> radius multiplier. inward=true: normals face the lumen (for riding inside). */
 export function ringTube(THREE, rings, radial, o = {}) {
   const n = rings.length, cols = radial + 1;
-  const pos = new Float32Array(n * cols * 3), uv = new Float32Array(n * cols * 2), aS = new Float32Array(n * cols), aR = new Float32Array(n * cols);
+  const col = o.shade ? new Float32Array(n * cols * 3) : null, pos = new Float32Array(n * cols * 3), uv = new Float32Array(n * cols * 2), aS = new Float32Array(n * cols), aR = new Float32Array(n * cols);
   const around = o.around || 1, texLen = o.texLen || 9;
   for (let i = 0; i < n; i++) {
     const R = rings[i];
@@ -23,10 +23,11 @@ export function ringTube(THREE, rings, radial, o = {}) {
       const a = (j % radial) / radial * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
       const r = R.r * (o.disp ? o.disp(i, a, R) : 1);
       const k = (i * cols + j);
+      if (col) { const sh = o.shade(i, a, R); col[k * 3] = sh; col[k * 3 + 1] = sh; col[k * 3 + 2] = sh; }
       pos[k * 3] = R.p[0] + (R.x[0] * c + R.y[0] * s) * r;
       pos[k * 3 + 1] = R.p[1] + (R.x[1] * c + R.y[1] * s) * r;
       pos[k * 3 + 2] = R.p[2] + (R.x[2] * c + R.y[2] * s) * r;
-      uv[k * 2] = R.s / texLen; uv[k * 2 + 1] = j / radial * around;
+      uv[k * 2] = R.s / texLen; uv[k * 2 + 1] = j / radial * around + (o.twist ? R.s / texLen * o.twist : 0);
       aS[k] = R.s; aR[k] = R.r;
     }
   }
@@ -38,6 +39,7 @@ export function ringTube(THREE, rings, radial, o = {}) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   if (o.pulse) { g.setAttribute('aS', new THREE.BufferAttribute(aS, 1)); g.setAttribute('aR', new THREE.BufferAttribute(aR, 1)); }
   g.setIndex(idx); g.computeVertexNormals();
   // weld the seam normals
@@ -117,14 +119,12 @@ export function rbcGeo(THREE, size, steps, segs) {
   const pts = [];
   for (let i = 0; i <= steps; i++) { const r = Math.sin(i / steps * Math.PI / 2); pts.push(new THREE.Vector2(Math.max(0.0001, r * size), hh(r) * size)); }
   for (let i = steps - 1; i >= 0; i--) { const r = Math.sin(i / steps * Math.PI / 2); pts.push(new THREE.Vector2(Math.max(0.0001, r * size), -hh(r) * size)); }
-  const g = new THREE.LatheGeometry(pts, segs);
-  g.computeVertexNormals();
-  return g;
+  return new THREE.LatheGeometry(pts, segs);
 }
 
 /* hourglass strut (bone trabecula), unit length along +Y from 0..1, radius 1 at ends */
 export function strutGeo(THREE, radial = 8) {
   const pts = []; const n = 8;
   for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new THREE.Vector2(0.62 + 0.38 * Math.pow(Math.abs(t * 2 - 1), 1.6), t)); }
-  const g = new THREE.LatheGeometry(pts, radial); g.computeVertexNormals(); return g;
+  return new THREE.LatheGeometry(pts, radial);
 }

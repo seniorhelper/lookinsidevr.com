@@ -8,3 +8,5 @@
    heartbeat sound), body already uses it: `typeof ctx.beat === 'number'` (note: needs to be a getter or updated value on ctx).
 4. **Tone mapping.** Body sets `renderer.toneMapping = ACESFilmic`, exposure 0.95 in `build()` unless `ctx.toneMappingSet` is true.
 5. **Debug hook.** With `?dev=1` body exposes `window.__body = { camera, rig, scene, ... }` so the headless tool can aim the camera.
+6. **Build time.** Geometry + procedural textures take about 1.1-1.6 s on desktop (23 shader programs). On Quest this may approach 3-4 s;
+   an async build with `ctx.progress` would let body spread texture generation over frames.

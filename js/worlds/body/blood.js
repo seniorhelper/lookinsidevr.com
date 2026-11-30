@@ -6,7 +6,7 @@ import { tissue } from './mats.js';
 export function makeBlood(C) {
   const { THREE, scene, U, L, radAt, frameAt, mkF, wrap, oxyAt, softDot, quality } = C;
   const q = Math.max(0.5, Math.min(1, quality));
-  const NEAR = 42, FAR = Math.round(230 * q), BACK = 24, FWD = 62, WIN = BACK + FWD;
+  const NEAR = 50, FAR = Math.round(210 * q), BACK = 24, FWD = 62, WIN = BACK + FWD;
 
   // thickness map for the disc: thin centre glows when back-lit, thick rim stays deep red
   const tw = 4, th = 64, td = new Uint8Array(tw * th * 4);
@@ -16,15 +16,15 @@ export function makeBlood(C) {
   const rbcMat = tissue(THREE, U, { map: thick, rough: 0.3, clearcoat: 1, ccRough: 0.08, sheen: 0.35, sheenColor: 0xff7a6a, sheenRough: 0.35,
     sss: 0xff2412, sssAmt: 1.25, thin: 0.95, rim: 0.32, rimCol: 0xff4a3a, env: 1.1 });
   const near = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 10, 24), rbcMat, NEAR);
-  const far = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 5, 12), rbcMat, FAR);
+  const far = new THREE.InstancedMesh(rbcGeo(THREE, 0.5, 5, 13), rbcMat, FAR);
   const train = new THREE.InstancedMesh(near.geometry, rbcMat, 12);
   [near, far, train].forEach(m => { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color(1, 0, 0)); m.instanceColor.setUsage(THREE.DynamicDrawUsage); scene.add(m); });
 
   const wbcMat = tissue(THREE, U, { color: 0xf3e6ea, rough: 0.55, clearcoat: 0.6, ccRough: 0.3, sheen: 0.8, sheenColor: 0xfff0f8, sheenRough: 0.6,
     sss: 0xffb0c0, sssAmt: 0.7, thin: 0.3, rim: 0.35, rimCol: 0xffe0ff, env: 0.7 });
   const wbc = new THREE.InstancedMesh(blob(THREE, 1.0, 3, 0.16, 2.6, 3.3), wbcMat, 5); wbc.frustumCulled = false; scene.add(wbc);
-  const pltMat = tissue(THREE, U, { color: 0xf2cf7a, rough: 0.45, clearcoat: 0.7, sss: 0xffa040, sssAmt: 0.6, rim: 0.3, rimCol: 0xffe0a0, env: 0.8 });
-  const pg = blob(THREE, 1, 1, 0.25, 1.8, 7.1, [0.24, 0.08, 0.19]);
+  const pltMat = tissue(THREE, U, { color: 0xe6d2a4, rough: 0.45, clearcoat: 0.7, sss: 0xffa040, sssAmt: 0.6, rim: 0.3, rimCol: 0xffe0a0, env: 0.8 });
+  const pg = blob(THREE, 1, 2, 0.22, 1.8, 7.1, [0.2, 0.07, 0.16]);
   const plt = new THREE.InstancedMesh(pg, pltMat, Math.round(64 * q)); plt.frustumCulled = false; scene.add(plt);
 
   // plasma motes: static points wrapped around the camera in the shader (no per-frame buffer writes)

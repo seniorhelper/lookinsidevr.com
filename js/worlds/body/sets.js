@@ -23,7 +23,7 @@ export function buildSets(C) {
   // shared materials
   const extMat = tissue(THREE, U, { map: T.endo.map, nmap: T.endo.nmap, color: 0xc84a50, rough: 0.35, clearcoat: 1, ccRough: 0.12, sss: 0xff2a1a, sssAmt: 1.2, thin: 0.7,
     rim: 0.5, rimCol: 0xff6050, flow: true, flowSpeed: 0.3, env: 0.9 });
-  const cellMat = tissue(THREE, U, { color: 0xffffff, rough: 0.42, clearcoat: 0.9, ccRough: 0.15, sheen: 0.3, sheenColor: 0xffd0e0, sss: 0xff6080, sssAmt: 0.9, thin: 0.5, rim: 0.35, rimCol: 0xffc0e0, env: 0.9 });
+  const cellMat = tissue(THREE, U, { nmap: T.bone.nmap, normal: 0.7, color: 0xffffff, rough: 0.6, clearcoat: 0.35, ccRough: 0.35, sheen: 0.9, sheenColor: 0xffd8e8, sheenRough: 0.7, sss: 0xff5070, sssAmt: 1.1, thin: 0.6, rim: 0.3, rimCol: 0xffb0c8, env: 0.6 });
   const threadMat = tissue(THREE, U, { color: 0xffe2d8, rough: 0.2, clearcoat: 1, ccRough: 0.05, sheen: 0.9, sheenColor: 0xffffff, sss: 0xffa080, sssAmt: 1.0, rim: 0.7, rimCol: 0xfff0e8, env: 1.2 });
   const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); unitCyl.translate(0, 0.5, 0);
 
@@ -87,10 +87,10 @@ export function buildSets(C) {
     const cm = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.09, 2.2, 1.1), cellMat, cells.length);
     cells.forEach((c, k) => { qq.identity(); m4.compose(c.w, qq, sv.set(c.s, c.s * 0.92, c.s)); cm.setMatrixAt(k, m4); cm.setColorAt(k, c.c); });
     add(g, cm);
-    const fatMat = tissue(THREE, U, { color: 0xf6dc9c, rough: 0.2, clearcoat: 1, ccRough: 0.04, env: 1.2, sss: 0xffb050, sssAmt: 1.4, thin: 0.4, rim: 0.55, rimCol: 0xfff0c8 });
+    const fatMat = tissue(THREE, U, { color: 0xe2cc90, rough: 0.12, clearcoat: 1, ccRough: 0.03, env: 1.3, sss: 0xffb050, sssAmt: 0.7, thin: 0.6, rim: 0.8, rimCol: 0xfff0c0 });
     const fats = [];
     for (let k = 0; k < 60 && fats.length < 30; k++) { const dm = R(-27, 27), rc = rAt(i, dm); if (rc < 8) continue; const a = R(0, 6.283), rho = R(rc - 4.5, rc - 1); fats.push({ w: P(i, dm, Math.cos(a) * rho, Math.sin(a) * rho), s: R(1.4, 2.7) }); }
-    const fm = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.05, 1.4, 8.2), fatMat, fats.length);
+    const fm = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.05, 1.4, 8.2), fatMat, fats.length);
     fats.forEach((f, k) => { qq.identity(); m4.compose(f.w, qq, sv.set(f.s, f.s, f.s)); fm.setMatrixAt(k, m4); });
     add(g, fm);
     // erythroblasts pushing out their nucleus (how a new red cell is born)
@@ -121,7 +121,7 @@ export function buildSets(C) {
   /* ======================= 1 & 3. THE HEART: huge beating chamber, valves and chordae ======================= */
   function heart(i, left) {
     seed(left ? 303 : 202); const S = SET[i], g = group(i);
-    const valveMat = tissue(THREE, U, { color: left ? 0xf4d0c8 : 0xf0c4bc, rough: 0.3, clearcoat: 1, ccRough: 0.08, sheen: 0.6, sheenColor: 0xffe6e0, sheenRough: 0.4,
+    const valveMat = tissue(THREE, U, { color: left ? 0xe8a8a0 : 0xe09890, rough: 0.3, clearcoat: 1, ccRough: 0.08, sheen: 0.6, sheenColor: 0xffe6e0, sheenRough: 0.4,
       sss: 0xff4a30, sssAmt: 1.7, thin: 0.9, rim: 0.45, rimCol: 0xffb4a0, side: THREE.DoubleSide, env: 1.1 });
     const muscleMat = tissue(THREE, U, { map: T.muscle.map, nmap: T.muscle.nmap, normal: 1.2, rough: 0.38, clearcoat: 1, ccRough: 0.12, sheen: 0.55, sheenColor: 0xff8f8a,
       env: 1.0, sss: 0xff2010, sssAmt: 1.0, thin: 0.7, rim: 0.25, rimCol: 0xff6050 });
@@ -140,7 +140,7 @@ export function buildSets(C) {
           p.copy(Bp).addScaledVector(e, ra * (1 - 0.16 * t * (semilunar ? 1.4 : 1))).addScaledVector(Tt, len * t * sc);
           pos.push(p.x, p.y, p.z);
           const cr = ra * (1 - t * (0.97 - 0.05 * Math.sin(Math.PI * a)));
-          p.copy(Bp).addScaledVector(e, cr).addScaledVector(Tt, len * (0.2 * t - 0.32 * Math.sin(Math.PI * t) * (0.6 + 0.4 * Math.sin(Math.PI * a))));
+          p.copy(Bp).addScaledVector(e, cr).addScaledVector(Tt, len * (0.2 * t - (semilunar ? 0.75 : 0.35) * Math.sin(Math.PI * t) * (0.4 + 0.6 * Math.sin(Math.PI * a))));
           cl.push(p.x, p.y, p.z); uv.push(a, t);
         }
         for (let tq = 0; tq < Tn; tq++) for (let aq = 0; aq < A; aq++) { const q0 = base + tq * (A + 1) + aq; idx.push(q0, q0 + 1, q0 + A + 1, q0 + 1, q0 + A + 2, q0 + A + 1); }
@@ -150,7 +150,7 @@ export function buildSets(C) {
       const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(cl, 3)); gc.setIndex(idx); gc.computeVertexNormals();
       geo.morphAttributes.position = [gc.attributes.position]; geo.morphAttributes.normal = [gc.attributes.normal];
       const mesh = new THREE.Mesh(geo, valveMat); mesh.morphTargetInfluences = [0]; add(g, mesh);
-      const ring = new THREE.TorusGeometry(ra, 0.32, 8, 56); ring.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Tt).setPosition(Bp));
+      const ring = new THREE.TorusGeometry(ra * 1.01, 0.2, 8, 56); ring.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Tt).setPosition(Bp));
       const v = { mesh, dmV, semilunar, edges, open: new Float32Array(pos), closed: new Float32Array(cl), ring, c: 0 };
       valves.push(v); return v;
     }
@@ -160,7 +160,7 @@ export function buildSets(C) {
     const outV = valve(findR(1, 4.6), 3, 0.6, true);                           // pulmonary / aortic
     add(g, new THREE.Mesh(mergeGeos(THREE, [inV.ring, outV.ring]), valveMat));
     // papillary muscles rising from the wall, chordae tendineae to the leaflet edges
-    const nP = left ? 2 : 3, paps = [], papGeo = (() => { const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector2(Math.max(0.05, 1 - 0.75 * Math.pow(t, 1.4)) * (1 + 0.15 * Math.sin(t * 3)), t)); } const gg = new THREE.LatheGeometry(pts, 12); gg.computeVertexNormals(); return gg; })();
+    const nP = left ? 2 : 3, paps = [], papGeo = (() => { const pts = []; for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector2(Math.max(0.05, 1 - 0.75 * Math.pow(t, 1.4)) * (1 + 0.15 * Math.sin(t * 3)), t)); } return new THREE.LatheGeometry(pts, 12); })();
     const pm = new THREE.InstancedMesh(papGeo, muscleMat, nP);
     for (let k = 0; k < nP; k++) {
       const a = k * 6.2832 / nP + (left ? 1.0 : 0.9) + 3.1416 / (left ? 2 : 3);
@@ -178,10 +178,10 @@ export function buildSets(C) {
     bands.push(extTube(bandPts(-2, left ? 3.6 : 4.2, 6, left ? 5.2 : 5.9, 0.38), t => 0.55 + 0.25 * Math.pow(Math.abs(t * 2 - 1), 2), 12, 0.5));
     bands.push(extTube(bandPts(-6, 1.2, 3, 0.3, 0.22), t => 0.45 + 0.2 * Math.pow(Math.abs(t * 2 - 1), 2), 10, 0.5));
     // trabeculae carneae: muscle columns running over the wall
-    for (let k = 0; k < 10; k++) { const d0 = R(-half * 0.55, half * 0.2), d1 = d0 + R(6, 12), a0 = R(0, 6.283), a1 = a0 + R(-0.8, 0.8);
-      bands.push(extTube(bandPts(d0, a0, d1, a1, R(0.04, 0.1)), t => R(0.3, 0.32) + 0.25 * Math.sin(t * 3.1416) * (0.6 + 0.4 * Math.sin(t * 9)), 9, 0.5)); }
+    for (let k = 0; k < 22; k++) { const d0 = R(-half * 0.6, half * 0.3), d1 = d0 + R(6, 12), a0 = R(0, 6.283), a1 = a0 + R(-0.8, 0.8);
+      bands.push(extTube(bandPts(d0, a0, d1, a1, R(0.04, 0.1)), t => 0.35 + 0.4 * Math.sin(t * 3.1416) * (0.6 + 0.4 * Math.sin(t * 9)), 9, 0.5)); }
     add(g, new THREE.Mesh(mergeGeos(THREE, bands), muscleMat));
-    const anchor = P(i, outV.dmV + 5, 0, 1.5);
+    const anchor = P(i, 4, -3.5, 5.5);
     const a = V(), b = V();
     return { group: g, anchor, update(dt, t, u, beat) {
       const ph = beat - Math.floor(beat);
@@ -191,7 +191,7 @@ export function buildSets(C) {
       const cSL = 1 - sm(0.06, 0.2, ph) * (1 - sm(0.36, 0.52, ph));
       valves.forEach(v => { const target = (v.semilunar ? cSL : cAV) * sm(4, 10, Math.abs(rdm - v.dmV)); v.c = target; v.mesh.morphTargetInfluences[0] = target; });
       const o = inV.open, c = inV.closed, k = inV.c;
-      for (let q = 0; q < chords.length; q++) { const e = chords[q].e, j = e.vi * 3; a.set(o[j] + (c[j] - o[j]) * k, o[j + 1] + (c[j + 1] - o[j + 1]) * k, o[j + 2] + (c[j + 2] - o[j + 2]) * k); b.copy(chords[q].pap.tip).add(chords[q].jit); setStrand(ch, q, a, b, 0.075); }
+      for (let q = 0; q < chords.length; q++) { const e = chords[q].e, j = e.vi * 3; a.set(o[j] + (c[j] - o[j]) * k, o[j + 1] + (c[j + 1] - o[j + 1]) * k, o[j + 2] + (c[j + 2] - o[j + 2]) * k); b.copy(chords[q].pap.tip).add(chords[q].jit); setStrand(ch, q, a, b, 0.06); }
       ch.instanceMatrix.needsUpdate = true;
     } };
   }
@@ -204,16 +204,16 @@ export function buildSets(C) {
     const alvMat = tissue(THREE, U, { map: T.net.map, nmap: T.net.nmap, normal: 0.6, color: 0xffffff, rough: 0.22, clearcoat: 1, ccRough: 0.05, env: 1.3, sss: 0xff6a74, sssAmt: 1.3, thin: 0.3,
       rim: 0.9, rimCol: 0xffd6dc, transparent: true, fresAlpha: true, opMin: 0.35, opMax: 1.0, depthWrite: false });
     const sph = [];
-    for (let c = 0; c < 15; c++) {
-      const dm = -33 + c * 4.7 + R(-1.5, 1.5), a = R(0, 6.283), D = R(8.5, 19);
-      for (let k = 0; k < 11; k++) {
-        const r = R(2.0, 4.0), oa = a + R(-0.5, 0.5), oD = D + R(-3, 4), odm = dm + R(-4, 4);
+    for (let c = 0; c < 13; c++) {
+      const dm = -33 + c * 5.4 + R(-1.5, 1.5), a = R(0, 6.283), D = R(8.5, 19);
+      for (let k = 0; k < 9; k++) {
+        const r = R(2.2, 4.2), oa = a + R(-0.5, 0.5), oD = D + R(-3, 4), odm = dm + R(-4, 4);
         if (oD - r < 4.4) continue;
         if (sph.some(s => Math.hypot(s.dm - odm, s.x - Math.cos(oa) * oD, s.y - Math.sin(oa) * oD) < (s.r + r) * 0.78)) continue;
         sph.push({ dm: odm, x: Math.cos(oa) * oD, y: Math.sin(oa) * oD, r, w: P(i, odm, Math.cos(oa) * oD, Math.sin(oa) * oD) });
       }
     }
-    const am = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 20, 14), alvMat, sph.length);
+    const am = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 24, 16), alvMat, sph.length);
     sph.forEach((s, k) => { qq.setFromAxisAngle(sv.set(rand() - .5, rand() - .5, rand() - .5).normalize(), rand() * 6); m4.compose(s.w, qq, sv.set(s.r, s.r, s.r)); am.setMatrixAt(k, m4); });
     am.renderOrder = 1; add(g, am);
     // capillaries hugging the alveoli
@@ -237,7 +237,7 @@ export function buildSets(C) {
     const geos = [], sparks = [];
     const rv = 2.6;
     for (let nI = 0; nI < 7; nI++) {
-      const dm = -26 + nI * 8.5 + R(-2, 2), a = R(0, 6.283), D = R(8, 15);
+      const dm = -26 + nI * 8.5 + R(-2, 2), a = nI * 2.4 + R(-0.5, 0.5), D = R(6.5, 11);
       const c = P(i, dm, Math.cos(a) * D, Math.sin(a) * D), ph = rand();
       const soma = blob(THREE, 1.5, 3, 0.12, 1.8, nI * 1.3, [1, 1.35, 1]);
       soma.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(qq.setFromAxisAngle(sv.set(rand() - .5, rand() - .5, rand() - .5).normalize(), rand() * 3)).setPosition(c));
@@ -270,8 +270,8 @@ export function buildSets(C) {
         geos.push(extTube([c.toArray(), mid.toArray(), end.toArray()], t => q < 4 ? 0.22 + 0.25 * Math.pow(t, 6) : 0.2 * (1 - t) + 0.03, 6, 0.5, [0, -1]));
       }
     }
-    const neuMat = tissue(THREE, U, { color: 0xeccbe6, rough: 0.32, clearcoat: 0.9, ccRough: 0.12, sheen: 0.5, sheenColor: 0xffd8ff, sss: 0xc060ff, sssAmt: 1.2, thin: 0.5,
-      rim: 0.55, rimCol: 0xd8a8ff, signal: true, sigCol: 0x7fe8ff, env: 0.8 });
+    const neuMat = tissue(THREE, U, { color: 0xb88ac8, rough: 0.3, clearcoat: 1, ccRough: 0.1, sheen: 0.6, sheenColor: 0xffd8ff, sss: 0xb050ff, sssAmt: 0.8, thin: 0.6,
+      rim: 0.9, rimCol: 0xe0b8ff, signal: true, sigCol: 0x7fe8ff, env: 0.9, emissive: 0x2a1040 });
     add(g, new THREE.Mesh(mergeGeos(THREE, geos), neuMat));
     const sc = sparks.map(() => new THREE.Color(rand() < 0.5 ? 0x8ff0ff : 0xffd27f));
     g.add(drift(sparks, sparks, sc, 0.22, 0.06));
@@ -282,8 +282,8 @@ export function buildSets(C) {
   {
     const i = 5; seed(606); const g = group(i);
     const cubeG = (() => { let gg = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4).toNonIndexed(); gg = mergeVerts(THREE, gg); const p = gg.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), l = Math.hypot(x, y, z), n = noise3(x * 3, y * 3, z * 3) - 0.5; const f = 0.55; p.setXYZ(k, (x + (x / l * 0.62 - x) * f) * (1 + n * 0.1), (y + (y / l * 0.62 - y) * f) * (1 + n * 0.1), (z + (z / l * 0.62 - z) * f) * (1 + n * 0.1)); } gg.computeVertexNormals(); return gg; })();
-    const hepMat = tissue(THREE, U, { nmap: T.bone.nmap, normal: 0.5, color: 0xffffff, rough: 0.42, clearcoat: 0.7, ccRough: 0.18, sss: 0xff7040, sssAmt: 0.9, thin: 0.5, rim: 0.3, rimCol: 0xffb080, env: 0.9 });
-    const hp = [0xa85a44, 0x9a4a3a, 0xb46650, 0x8e4434].map(c => new THREE.Color(c));
+    const hepMat = tissue(THREE, U, { nmap: T.marrow.nmap, normal: 0.8, color: 0xffffff, rough: 0.5, clearcoat: 0.5, ccRough: 0.25, sss: 0xff6030, sssAmt: 0.6, thin: 0.5, rim: 0.15, rimCol: 0xffa070, env: 0.7 });
+    const hp = [0x8a3a26, 0x7c3020, 0x96462c, 0x70281c].map(c => new THREE.Color(c));
     const cells = [];
     for (let pl = 0; pl < 4; pl++) { const th = Math.PI / 4 + pl * Math.PI / 2; for (let row = 0; row < 3; row++) { const rho = 4.5 + row * 3.25; for (let dm = -27; dm <= 27; dm += 3.3) { const j = R(-0.3, 0.3); cells.push({ dm: dm + R(-0.3, 0.3), x: Math.cos(th + j * 0.05) * (rho + j), y: Math.sin(th + j * 0.05) * (rho + j), th }); } } }
     const hm = new THREE.InstancedMesh(cubeG, hepMat, cells.length);
