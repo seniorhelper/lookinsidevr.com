@@ -25,7 +25,8 @@ export function buildSets(C) {
   // shared materials
   const extMat = tissue(THREE, U, { map: T.endo.map, nmap: T.endo.nmap, color: 0xc84a50, rough: 0.35, clearcoat: 1, ccRough: 0.12, sss: 0xff2a1a, sssAmt: 1.2, thin: 0.7,
     rim: 0.5, rimCol: 0xff6050, flow: true, flowSpeed: 0.3, env: 0.9 });
-  const cellMat = tissue(THREE, U, { nmap: T.bone.nmap, normal: 0.7, color: 0xffffff, rough: 0.6, clearcoat: 0.35, ccRough: 0.35, sheen: 0.9, sheenColor: 0xffd8e8, sheenRough: 0.7, sss: 0xff5070, sssAmt: 1.1, thin: 0.6, rim: 0.3, rimCol: 0xffb0c8, env: 0.6 });
+  // marrow cells: soft, slightly granular and translucent, not plastic
+  const cellMat = tissue(THREE, U, { nmap: T.marrow.nmap, normal: 1.1, color: 0xf4e4ea, rough: 0.72, clearcoat: 0.15, ccRough: 0.5, sheen: 0.35, sheenColor: 0xffe0ec, sheenRough: 0.8, sss: 0xff4a6a, sssAmt: 1.35, thin: 0.85, rim: 0.22, rimCol: 0xffb0c8, env: 0.45 });
   const threadMat = tissue(THREE, U, { color: 0xffe2d8, rough: 0.2, clearcoat: 1, ccRough: 0.05, sheen: 0.9, sheenColor: 0xffffff, sss: 0xffa080, sssAmt: 1.0, rim: 0.7, rimCol: 0xfff0e8, env: 1.2 });
   const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); unitCyl.translate(0, 0.5, 0);
 
@@ -287,7 +288,7 @@ export function buildSets(C) {
     const hepMat = tissue(THREE, U, { nmap: T.marrow.nmap, normal: 0.8, color: 0xffffff, rough: 0.5, clearcoat: 0.5, ccRough: 0.25, sss: 0xff6030, sssAmt: 0.6, thin: 0.5, rim: 0.15, rimCol: 0xffa070, env: 0.7 });
     const hp = [0x8a3a26, 0x7c3020, 0x96462c, 0x70281c].map(c => new THREE.Color(c));
     const cells = [];
-    for (let pl = 0; pl < 4; pl++) { const th = Math.PI / 4 + pl * Math.PI / 2; for (let row = 0; row < 3; row++) { const rho = 4.5 + row * 3.25; for (let dm = -27; dm <= 27; dm += 3.3) { const j = R(-0.3, 0.3); cells.push({ dm: dm + R(-0.3, 0.3), x: Math.cos(th + j * 0.05) * (rho + j), y: Math.sin(th + j * 0.05) * (rho + j), th }); } } }
+    for (let pl = 0; pl < 4; pl++) { const th = Math.PI / 4 + pl * Math.PI / 2; for (let row = 0; row < 4; row++) { const rho = 4.5 + row * 3.25; for (let dm = -27; dm <= 27; dm += 3.3) { const j = R(-0.3, 0.3); cells.push({ dm: dm + R(-0.3, 0.3), x: Math.cos(th + j * 0.05) * (rho + j), y: Math.sin(th + j * 0.05) * (rho + j), th }); } } }
     const hm = new THREE.InstancedMesh(cubeG, hepMat, cells.length);
     const mb = new THREE.Matrix4();
     cells.forEach((c, k) => { const w = P(i, c.dm, c.x, c.y); basisAt(i, c.dm, B2); mb.makeBasis(B2.X, B2.Y, B2.T); qq.setFromRotationMatrix(mb); const q2 = new THREE.Quaternion().setFromAxisAngle(B2.T, c.th); qq.premultiply(q2); m4.compose(w, qq, sv.set(R(2.9, 3.3), R(1.6, 1.9), R(2.9, 3.4))); hm.setMatrixAt(k, m4); hm.setColorAt(k, hp[Math.floor(rand() * hp.length)]); });
@@ -298,8 +299,8 @@ export function buildSets(C) {
     add(g, new THREE.Mesh(mergeGeos(THREE, tubes), extMat));
     // Kupffer cells (the liver's clean-up crew) clinging to the inside of our sinusoid
     const kupMat = tissue(THREE, U, { color: 0xf0d8dc, rough: 0.5, clearcoat: 0.7, sheen: 0.7, sheenColor: 0xffffff, sss: 0xffa0b0, sssAmt: 0.8, rim: 0.4, rimCol: 0xfff0f0, env: 0.8 });
-    const kup = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.42, 2.8, 2.2, [1.3, 0.45, 1.0]), kupMat, 5);
-    for (let k = 0; k < 5; k++) { const dm = -20 + k * 10 + R(-2, 2), a = R(0, 6.283), rr = rAt(i, dm) - 0.32; const w = P(i, dm, Math.cos(a) * rr, Math.sin(a) * rr); const n = V().subVectors(P(i, dm, 0, 0), w).normalize(); qq.setFromUnitVectors(qY, n); m4.compose(w, qq, sv.set(0.9, 0.9, 0.9)); kup.setMatrixAt(k, m4); }
+    const kup = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.42, 2.8, 2.2, [1.3, 0.45, 1.0]), kupMat, 9);
+    for (let k = 0; k < 9; k++) { const dm = -22 + k * 5.5 + R(-2, 2), a = R(0, 6.283), rr = rAt(i, dm) - 0.32; const w = P(i, dm, Math.cos(a) * rr, Math.sin(a) * rr); const n = V().subVectors(P(i, dm, 0, 0), w).normalize(); qq.setFromUnitVectors(qY, n); m4.compose(w, qq, sv.set(0.9, 0.9, 0.9)); kup.setMatrixAt(k, m4); }
     add(g, kup);
     out[i] = { group: g, anchor: P(i, 14, 0, 6) };
   }

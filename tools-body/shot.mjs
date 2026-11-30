@@ -31,7 +31,7 @@ for (const s0 of shots) {
   if (kind === 'stop' || kind === 'seg') { await p.eval(`__body.face(); __body.camera.rotation.set(${pitch}*Math.PI/180, ${yaw}*Math.PI/180, 0, 'YXZ'); 1`); await wait(2200);
     await p.eval(`__body.face(); __body.camera.rotation.set(${pitch}*Math.PI/180, ${yaw}*Math.PI/180, 0, 'YXZ'); 1`); }
   else if (kind === 'map') { await p.eval(`__liv.look(-0.72, 0.02)`); await wait(1500); }
-  await wait(500);
+  { const f0 = await p.eval('__liv.info().frame'); await p.until(`__liv.info().frame > ${f0 + 7}`, 30000, 200); }   // let culling and the world catch up (software GL is slow)
   const info = await p.eval('JSON.stringify(Object.assign({}, __liv.info(), { seg: __liv.ui().seg, state: __liv.ui().state }))');
   const fn = `${outDir}/${s.replace(/[:.]/g, '_')}.png`;
   await p.shot(fn);

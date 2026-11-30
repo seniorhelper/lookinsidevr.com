@@ -161,7 +161,7 @@ async function buildBody(ctx) {
     if (kind === 'vein') return M.vein(c);
     if (kind === 'artery') return M.artery(c);
     if (kind === 'cap') return M.capillary(c);
-    if (kind === 'liver') return M.membrane(Object.assign({ map: T.fen.map, nmap: T.fen.nmap, opMin: 0.3, opMax: 0.95, sss: 0xff6a40, rimCol: 0xffa070 }, c));
+    if (kind === 'liver') return M.membrane(Object.assign({ map: T.fen.map, nmap: T.fen.nmap, opMin: 0.16, opMax: 0.9, sss: 0xff6a40, rimCol: 0xffa070 }, c));
     if (kind === 'brain') return M.membrane(Object.assign({ sss: 0xff4a80, rimCol: 0xffa0d0, opMin: 0.08, opMax: 0.8 }, c));
     if (kind === 'alveoli') return M.membrane(Object.assign({ sss: 0xff5a5a, opMin: 0.14, rimCol: 0xffc0c0 }, c));
     if (kind === 'gut') return M.membrane(Object.assign({ sss: 0xff6a50, opMin: 0.2, rimCol: 0xffb090 }, c));
