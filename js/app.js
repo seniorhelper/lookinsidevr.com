@@ -730,6 +730,7 @@ function setMode(m) {
   if (state === 'intro') showIntro();
 }
 function beginRide() {
+  riderTargetQuat(riderS / L + 0.004, targetQ); rig.quaternion.copy(targetQ); rig.updateMatrixWorld(true);
   state = 'ride'; showInfo(false); nextStopIdx = 0; faceHead(); game.begin(); rideDist = 0;
   if (game.mode === 'mission') factToast('Your missions', game.missions.map(m => m.title).join(' · ') + '. Glance down for the menu and your score.', 9);
   else toast('Glance down for the menu', 'Pause · Speed · Settings · Map · View · Recenter · Exit', 6);
@@ -971,6 +972,8 @@ vrBtn.addEventListener('click', async () => {
     session.addEventListener('end', () => { overlay.hidden = false; seat.quaternion.identity(); seat.position.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); yaw = pitch = 0; });
     session.addEventListener('select', () => { if (hovered) activate(hovered); });
     session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible' && !paused) togglePause(); });
+    const refSpace = renderer.xr.getReferenceSpace();
+    if (refSpace && refSpace.addEventListener) refSpace.addEventListener('reset', () => { autoRecenterT = 0.4; });
   } catch (e) { note.textContent = 'Could not start VR: ' + e.message; }
 });
 screenBtn.addEventListener('click', () => { startAudio(); overlay.hidden = true; });
@@ -1161,7 +1164,7 @@ renderer.setAnimationLoop(() => {
 
 function goSeg(k, s) { if (state === 'choose') { choiceJ = null; state = 'ride'; } rSeg = k; rS = Math.max(0, Math.min(SEGS[k].len, s)); blendOn = false; stopPtr = 0; prevSeg = SEGS[k].pred; riderS = SEGS[k].off + rS; }
 /* small hook for automated QA */
-window.__liv = { stops, hideUI() { uiAnchor.visible = false; reticle.scale.setScalar(0.0001); document.getElementById('back-btn').style.display = 'none'; },
+window.__liv = { stops, hzAt(u) { const f = mkF(); frameAt(u, f); return Math.round(Math.hypot(f.T.x, f.T.z) * 100) / 100; }, yawAt(u) { const f = mkF(); frameAt(u, f); return Math.round(Math.atan2(-f.T.x, -f.T.z) * 180 / Math.PI); }, ru() { return Math.round(riderS / L * 1000) / 1000; }, heading() { const e = new THREE.Euler().setFromQuaternion(rig.quaternion, "YXZ"); const T = riderF.T; if (Math.hypot(T.x, T.z) < 0.5) return 0; const ty = Math.atan2(-T.x, -T.z); let d = e.y - ty; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.round(d * 180 / Math.PI); }, hideUI() { uiAnchor.visible = false; reticle.scale.setScalar(0.0001); document.getElementById('back-btn').style.display = 'none'; },
   jump(i) { if (GRAPH) { goSeg(stops[i].segK, stops[i].at); stopPtr = segStops[rSeg].indexOf(stops[i]) + 1; } else riderS = stops[i].u * L; cullTimer = 0; arriveStop(i); },
   at(u) { if (GRAPH) { const x = wrap(u) * L, g = segOfGlobal(x); goSeg(g.k, x - g.off); } else riderS = wrap(u) * L; cullTimer = 0; },
   // route graph QA: put the rider on a segment (id or index) at metres s; read the route state

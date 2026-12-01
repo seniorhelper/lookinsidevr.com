@@ -1,6 +1,6 @@
 # LookInsideVR
 
-> Free-while-in-beta virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone and an ant colony. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. No install, no account, no ads, no tracking scripts.
+> Free-while-in-beta virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone and an ant colony. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads. A madwackd.ai project.
 
 LookInsideVR is headquartered in Denver, Colorado. Contact for schools: 1-800-481-8638.
 
