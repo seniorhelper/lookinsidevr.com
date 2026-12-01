@@ -65,7 +65,7 @@ export function makeBlood(C) {
   // of the chest. So they show up in the superior vena cava (ANATOMY-NOTES.md), as pale yellow specks in the plasma.
   const FATN = Math.round(170 * q), fp = new Float32Array(FATN * 3); for (let i = 0; i < fp.length; i++) fp[i] = (Math.random() * 2 - 1) * HALF;
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3));
-  const fm = new THREE.PointsMaterial({ map: softDot, color: 0xffeeb0, size: 0.17, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true });
+  const fm = new THREE.PointsMaterial({ map: softDot, color: 0xffe9a0, size: 0.26, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true });
   fm.onBeforeCompile = mm.onBeforeCompile; fm.customProgramCacheKey = () => 'bodyMotes';
   const fat = new THREE.Points(fg, fm); fat.frustumCulled = false; fat.visible = false; scene.add(fat);
   const svcK = C.IX.svc; let fatA = 0;
@@ -154,7 +154,7 @@ export function makeBlood(C) {
     wbc.instanceMatrix.needsUpdate = true;
 
     // fat droplets fade in along the superior vena cava
-    fatA += ((route.seg === svcK ? 1 : 0) - fatA) * Math.min(1, dt * 0.7); fm.opacity = 0.8 * fatA; fat.visible = fatA > 0.02;
+    fatA += ((route.seg === svcK ? 1 : 0) - fatA) * Math.min(1, dt * 0.9); fm.opacity = 0.9 * fatA; fat.visible = fatA > 0.02;
 
     // the white cell that leaves the blood: roll (one slow turn), flatten against the wall, then sink out through a puckered gap
     for (let i = 0; i < heroes.length; i++) {
