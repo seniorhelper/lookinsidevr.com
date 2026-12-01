@@ -96,10 +96,10 @@ export function buildSets(ctx, E, B) {
       const o = (j * N + i) * 4, k = kindAt[j * N + i], wx = i / px, wz = j / pz; let v = 150, tint = 0;
       if (wx < ring || wz < ring || wx > DW - ring || wz > DD - ring) v = 128 + ((Math.floor(i / 3) & 1) ? 4 : -4);          // I/O ring: rows of I/O cells
       else if (k < 0) v = 188;                                                                                                // routing channels
-      else if (kinds[k] === 0) { const bi = i & 3, bj = j & 3; v = 118 + (bi === 0 ? -10 : 0) + (bj === 0 ? -8 : 0) + (((i >> 2) + (j >> 2)) & 1) * 2;   // bit-cell grid
+      else if (kinds[k] === 0) { v = 116 + ((j & 1) ? -3 : 3) + H(i >> 6, j >> 6) * 5;   // bit-cell grid
         if (wx + dx0 - rects[k][0] < 1.0 || wz + dz0 - rects[k][1] < 0.7) v = 150 + H(i >> 1, j >> 1) * 30; }              // decoders along two sides
-      else if (kinds[k] === 1) { const h = H(i >> 1, j) * 0.6 + H(i >> 3, j >> 1) * 0.4; v = 132 + h * 52 + ((j % 6) === 0 ? -14 : 0); }   // standard-cell rows
-      else { v = 160 + H(i >> 4, j >> 4) * 24 - ((i % 14 < 2 || j % 14 < 2) ? 18 : 0); tint = 10; }
+      else if (kinds[k] === 1) { const r3 = (j / 3) | 0, w = 2 + ((H(r3, 7) * 4) | 0); const h = H(i, j) * 0.45 + H(((i + r3 * 13) / w) | 0, r3) * 0.55; v = 134 + h * 40 + ((j % 3) === 0 ? -5 : 0); }   // standard-cell rows: fine, irregular
+      else { const bx = (i + ((H(j >> 5, 3) * 40) | 0)) >> 5, by = j >> 5; v = 152 + H(bx, by) * 30 + H(i >> 1, j >> 1) * 8; tint = 10; }   // analog macros: irregular blocks, no regular grid
       if (wx > ring && wz > ring && wx < DW - ring && wz < DD - ring && (wz % 4.0) < 0.42) v += 10;                          // top-metal power straps, wide and faint
       d[o] = v - 3; d[o + 1] = v; d[o + 2] = v + 6 - tint; d[o + 3] = 255;
     }
@@ -110,7 +110,7 @@ export function buildSets(ctx, E, B) {
       for (let j = j0; j < j0 + sj; j++) for (let i = i0; i < i0 + si; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const o = (j * N + i) * 4, e = Math.min(i - i0, j - j0, i0 + si - 1 - i, j0 + sj - 1 - j); const v = e < 2 ? 96 : 196 + H(i, j) * 10; d[o] = v; d[o + 1] = v; d[o + 2] = v + 3; } }
     x.putImageData(img, 0, 0);
     for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) { const k = kindAt[(j * 4) * N + i * 4], wx = i / 512 * DW, wz = j / 512 * DD, edge = wx < ring || wz < ring || wx > DW - ring || wz > DD - ring;
-      const r = edge ? 0.3 : k < 0 ? 0.12 : kinds[k] === 0 ? 0.34 : kinds[k] === 1 ? 0.2 : 0.26; const o = (j * 512 + i) * 4; rd[o] = 0; rd[o + 1] = r * 255; rd[o + 2] = 0; rd[o + 3] = 255;
+      const r = edge ? 0.16 : k < 0 ? 0.07 : kinds[k] === 0 ? 0.2 : kinds[k] === 1 ? 0.1 : 0.14; const o = (j * 512 + i) * 4; rd[o] = 0; rd[o + 1] = r * 255; rd[o + 2] = 0; rd[o + 3] = 255;
       const f = edge ? 0.05 : k < 0 ? 0.35 : film[k]; const t = Math.max(0, Math.min(1, f + (N2(i * 0.02, j * 0.02) - 0.5) * 0.25)); td[o] = td[o + 1] = td[o + 2] = t * 255; td[o + 3] = 255; }
     rx.putImageData(rimg, 0, 0); tx.putImageData(timg, 0, 0);
     const dieTex = ctex(c, { wrap: false }), roughTex = ctex(rc, { srgb: false, wrap: false }), thick = ctex(tc, { srgb: false, wrap: false });
@@ -119,7 +119,7 @@ export function buildSets(ctx, E, B) {
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const xx = dx0 + DW * i / n, zz = dz0 + DD * j / n; gb.v(xx, y, zz, 0, 1, 0, [1, 1, 1], i / n, 1 - j / n, [1, 1]); }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i; gb.quad(a, a + n + 1, a + n + 2, a + 1); }
     const g = gb.build(); g.deleteAttribute('aMR'); g.deleteAttribute('color');
-    const dieMat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: dieTex, metalness: 1, roughness: 1, roughnessMap: roughTex, iridescence: 0.4, iridescenceIOR: 1.46, iridescenceThicknessRange: [150, 420], iridescenceThicknessMap: thick, envMapIntensity: 1.0 });
+    const dieMat = new T.MeshPhysicalMaterial({ color: 0xa4a9b2, map: dieTex, metalness: 0.6, roughness: 1, roughnessMap: roughTex, iridescence: 0.45, iridescenceIOR: 1.46, iridescenceThicknessRange: [120, 320], iridescenceThicknessMap: thick, envMapIntensity: 1.0 });
     dieMat.customProgramCacheKey = () => 'phone-die2';
     add(new T.Mesh(g, dieMat), 'die', 'hall'); out.dieMat = dieMat;
     // gold bond wires: ball bond on the pad, a loop that rises and arcs out, stitch on a gold finger of the package substrate
@@ -245,7 +245,7 @@ export function buildSets(ctx, E, B) {
         float aa = px * 1.2 + 0.02;
         float G = 1.0 - smoothstep(-aa, aa, gd), RB = 1.0 - smoothstep(-aa, aa, dd);
         vec3 sub = vec3(1.0, 0.07, 0.04) * img.r * RB * (1.0 - cp) * 1.7 + vec3(0.06, 0.25, 1.0) * img.b * RB * cp * 1.6 + vec3(0.12, 1.0, 0.2) * img.g * G * 1.4;
-        vec3 avg = img * vec3(0.34, 0.3, 0.32);
+        vec3 avg = img * vec3(0.18, 0.16, 0.17);
         vec3 col = mix(sub, avg * 0.75, smoothstep(0.1, 0.75, px)) + img * 0.035;   // soft glow between subpixels, earlier fade to the average: calmer pattern
         float fo = 1.0 - exp(-uFogD * uFogD * vD * vD); col = mix(col, uFogC, fo);
         gl_FragColor = vec4(col, 1.0);
