@@ -20,7 +20,7 @@ const PROF = {
   svc: { r: [[0, 4.2], [-1, 4.4]], z: [[0, -0, 'vein']], o: [[0, 0]] },
   rheart: { r: [[0, 4.4], [4, 6.5], [11, 9.5], [17, 7.5], [22, 5.4], [27, 7.5], [34, 10.5], [42, 11.5], [52, 9], [59, 5.5], [62, 4.6], [66, 4.6], [72, 4.2], [-1, 4.0]],
     z: [[0, 67, 'heart'], [67, -0, 'artery']], o: [[0, 0]] },
-  lung: { r: [[0, 4.0], [14, 3.6], [30, 3.0], [42, 2.5], [90, 2.5], [102, 3.0], [118, 3.6], [-1, 4.0]], z: [[0, 36, 'artery'], [36, 98, 'alveoli'], [98, -0, 'vein']], o: [[0, 0], [52, 0], [80, 1]] },
+  lung: { r: [[0, 4.0], [14, 3.6], [30, 3.0], [42, 2.5], [90, 2.5], [102, 3.0], [118, 3.6], [-1, 4.0]], z: [[0, 36, 'artery'], [36, 98, 'alveoli'], [98, -0, 'vein']], o: [[0, 0], [56, 0], [76, 1]] },
   lheart: { r: [[0, 4.0], [4, 6], [11, 9], [18, 7], [25, 5.2], [30, 7], [37, 10], [44, 11], [54, 8.5], [61, 5], [64, 4.6], [70, 4.8], [80, 4.8], [-1, 4.6]],
     z: [[0, 69, 'heart'], [69, -0, 'artery']], o: [[0, 1]] },
   brain: { r: [[0, 3.4], [16, 3.0], [28, 2.6], [70, 2.6], [78, 3.0], [-1, 3.8]], z: [[0, 26, 'artery'], [26, 74, 'brain'], [74, -0, 'vein']], o: [[0, 1], [44, 1], [64, 0]] },
@@ -29,7 +29,7 @@ const PROF = {
   liver: { r: [[0, 3.4], [16, 2.6], [24, 1.8], [50, 1.8], [58, 3.0], [76, 3.2], [82, 2.8], [126, 2.8], [134, 3.4], [-1, 4.0]],
     z: [[0, 22, 'artery'], [22, 54, 'gut'], [54, 78, 'vein'], [78, 128, 'liver'], [128, -0, 'vein']], o: [[0, 1], [30, 1], [48, 0.35], [100, 0.3], [122, 0]] },
   kidney: { r: [[0, 3.4], [40, 3.0], [58, 2.4], [66, 2.5], [112, 2.5], [120, 2.0], [132, 3.0], [-1, 3.8]], z: [[0, 62, 'artery'], [62, 114, 'kidney'], [114, -0, 'vein']], o: [[0, 1], [100, 1], [125, 0]] },
-  leg: { r: [[0, 4.0], [60, 3.4], [96, 2.6], [104, 1.6], [111, 0.8], [158, 0.8], [165, 1.6], [173, 3.0], [-1, 4.0]], z: [[0, 106, 'artery'], [106, 165, 'cap'], [165, -0, 'vein']],
+  leg: { r: [[0, 4.0], [60, 3.4], [96, 2.6], [104, 1.6], [111, 0.8], [158, 0.8], [165, 1.6], [173, 3.0], [-1, 4.0]], z: [[0, 106, 'artery'], [106, 113, 'cap'], [113, 129, 'muscle'], [129, 165, 'cap'], [165, -0, 'vein']],
     o: [[0, 1], [128, 1], [150, 0]], vvalves: [188, 214, 240] }
 };
 // set pieces (index order is what sets.js expects): seg, centre (m), half-extent (m); hearts also give their valve positions
@@ -38,7 +38,8 @@ const SETDEF = [
   { id: 'lungs', seg: 'lung', s0: 66, ext: 34 }, { id: 'heartL', seg: 'lheart', s0: 44, ext: 26, vIn: 25, vOut: 64 },
   { id: 'brain', seg: 'brain', s0: 50, ext: 26 }, { id: 'liver', seg: 'liver', s0: 102, ext: 26 },
   { id: 'kidney', seg: 'kidney', s0: 88, ext: 26 }, { id: 'toes', seg: 'leg', s0: 135, ext: 26 },
-  { id: 'hand', seg: 'arm', s0: 60, ext: 20 }, { id: 'gut', seg: 'liver', s0: 38, ext: 18 }
+  { id: 'hand', seg: 'arm', s0: 60, ext: 20 }, { id: 'gut', seg: 'liver', s0: 38, ext: 18 },
+  { id: 'muscle', seg: 'leg', s0: 121, ext: 8 }
 ];
 
 // set by build: shared uniforms and helpers for the rider's own red blood cell (see-yourself view)
@@ -97,7 +98,7 @@ async function buildBody(ctx) {
     muscle: bMuscle || TX.muscle(THREE, { base: 0xc87868, dark: 0x4a0a10 }), leaflet: bLeaf,
     bone: TX.bone(THREE, {}), marrow: TX.marrow(THREE, {}), net: TX.capNet(THREE, { cap: 0xb83444, mem: 0xf0c6c2, width: 0.055, memA: 0.5 }),
     fen: TX.capNet(THREE, { seed: 77, grid: 14, holes: true, cap: 0xd27a70, mem: 0xe0a090, width: 0.08, size: 256 }),
-    caustic: TX.caustic(THREE), dot: TX.softDot(THREE)
+    caustic: TX.caustic(THREE), dot: TX.softDot(THREE), sieve: TX.sieve(THREE), podo: TX.podo(THREE), stri: TX.striated(THREE)
   };
   T.vein = T.endo; T.trab = bHeart || T.muscle;
   U.uCaust.value = T.caustic; U.uDetail.value = TX.detail(THREE); U.uPulseK.value = 1 / 26;
@@ -128,7 +129,7 @@ async function buildBody(ctx) {
     for (let i = 1; i < keys.length; i++) { const b = keys[i], sb = keyS(g, b[0]); if (s <= sb) return a[1] + (b[1] - a[1]) * sm(sa, sb, s); a = b; sa = sb; }
     return a[1];
   };
-  const STEP = 0.25;
+  const STEP = 0.25, ORGAN = { alveoli: 1, brain: 1, liver: 1, kidney: 1, hand: 1, gut: 1, muscle: 1 };
   SG.forEach(g => {
     const p = PROF[g.id]; g.prof = p; const n = Math.ceil(g.len / STEP) + 2; g.R = new Float32Array(n); g.O = new Float32Array(n);
     for (let i = 0; i < n; i++) { const s = Math.min(g.len, i * STEP); g.R[i] = keysAt(g, p.r, s) * (1 + 0.05 * Math.sin(s * 0.21 + g.k) + 0.03 * Math.sin(s * 0.57 + 2 * g.k));
@@ -137,15 +138,18 @@ async function buildBody(ctx) {
       (p.vvalves || []).forEach(v => { const d = s - v; if (d > -1 && d < 7) g.R[i] *= 1 + 0.14 * Math.sin(Math.PI * (d + 1) / 8); });   // valve sinus: the wall flares behind each cusp
       g.O[i] = keysAt(g, p.o, s); }
     g.zones = p.z.map(([a, b, kind]) => ({ a, b: Object.is(b, -0) ? g.len : b, kind }));
+    // how far "inside an organ" each point is (0..1, eased over 10 m): the blood thins out there so the place itself can be seen
+    g.Z = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const s = Math.min(g.len, i * STEP); let w = 0; g.zones.forEach(z => { if (ORGAN[z.kind]) w = Math.max(w, sm(z.a, z.a + 10, s) * (1 - sm(z.b - 10, z.b, s))); }); g.Z[i] = w; }
   });
   const tab = (arr, s) => { const f = Math.max(0, s) / STEP, i = Math.min(arr.length - 2, Math.floor(f)), k = Math.min(1, f - i); return arr[i] + (arr[i + 1] - arr[i]) * k; };
-  const radS = (k, s) => tab(SG[k].R, s);
+  const radS = (k, s) => tab(SG[k].R, s), orgW = (k, s) => tab(SG[k].Z, s);
   const kindAt = (k, s) => { const z = SG[k].zones; for (let i = 0; i < z.length; i++) if (s <= z[i].b) return z[i].kind; return z[z.length - 1].kind; };
   const UPV = new THREE.Vector3(0, 1, 0), fr = { pos: new THREE.Vector3(), T: new THREE.Vector3(), N: new THREE.Vector3(), B: new THREE.Vector3() };
   const mkB = () => ({ p: new THREE.Vector3(), T: new THREE.Vector3(), X: new THREE.Vector3(), Y: new THREE.Vector3() });
   // stable "level" basis along a segment (X = sideways, Y = up-ish), so cross-sections never twist
   const basisS = (k, s, o) => { route.frame(k, s, fr); o.p.copy(fr.pos); o.T.copy(fr.T); o.X.crossVectors(UPV, fr.T).normalize(); o.Y.crossVectors(fr.T, o.X).normalize(); return o; };
-  const venous = new THREE.Color(0x4a0c18), arterial = new THREE.Color(0x9e1a1e);
+  const venous = new THREE.Color(0x4a0c18), arterial = new THREE.Color(0xac1a1c);
   const oxyKS = (k, s, out) => out.copy(venous).lerp(arterial, tab(SG[k].O, s));
 
   /* ---------- graph nodes (forks and merges): which segment ends meet where ---------- */
@@ -175,9 +179,9 @@ async function buildBody(ctx) {
   const M = {
     // artery: pale, wet intima (no clearcoat: the wall fills the whole view, so its shader has to stay cheap)
     artery: o => tissue(THREE, U, Object.assign({ vertexColors: true, map: T.endo.map, nmap: T.endo.nmap, normal: 0.9, rough: 0.38, env: 1.0,
-      sss: 0xff3a24, sssAmt: 0.8, thin: 0.7, rim: 0.3, rimCol: 0xffb0a0, pulse: true, caustic: true, causAmt: 0.22, causScale: [0.5, 0.8], holes: true, detail: [11, 11, 0.35] }, o)),
+      sss: 0xff3a24, sssAmt: 0.8, thin: 0.7, rim: 0.3, rimCol: 0xffb0a0, pulse: true, caustic: true, causAmt: 0.22, causScale: [0.5, 0.8], holes: true, detail: [11, 11, 0.35], fuzz: true }, o)),
     vein: o => tissue(THREE, U, Object.assign({ vertexColors: true, color: 0xc4a2c2, map: T.vein.map, nmap: T.vein.nmap, normal: 0.8, rough: 0.42, env: 0.9,
-      sss: 0xa02850, sssAmt: 0.85, thin: 0.9, rim: 0.3, rimCol: 0xc8a0c8, caustic: true, causAmt: 0.18, causScale: [0.5, 0.8], holes: true, detail: [11, 11, 0.3] }, o)),
+      sss: 0xa02850, sssAmt: 0.85, thin: 0.9, rim: 0.3, rimCol: 0xc8a0c8, caustic: true, causAmt: 0.18, causScale: [0.5, 0.8], holes: true, detail: [11, 11, 0.3], fuzz: true }, o)),
     branch: () => tissue(THREE, U, { clip: true, map: T.endo.map, nmap: T.endo.nmap, color: 0xe0b0a8, rough: 0.45, env: 0.8, sss: 0xff3a24, sssAmt: 0.85, thin: 0.8, rim: 0.2, pulse: true }),
     // heart wall: trabeculae carneae under glistening endocardium (the one big surface that gets a clearcoat)
     heart: o => tissue(THREE, U, Object.assign({ color: 0xffffff, vertexColors: true, map: T.trab.map, nmap: T.trab.nmap, normal: 1.0, rough: 0.4, clearcoat: 0.5, ccRough: 0.2,
@@ -188,7 +192,7 @@ async function buildBody(ctx) {
       sss: 0xff3a30, sssAmt: 0.9, thin: 0.8, rim: 0.4, rimCol: 0xff9a90, transparent: true, fresAlpha: true, opMin: 0.22, opMax: 0.95, pulse: true }, o)),
     // capillary: one thin layer of flat cells; the tissue outside glows through it
     capillary: o => tissue(THREE, U, Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, normal: 0.9, rough: 0.4, env: 0.9,
-      sss: 0xff6a50, sssAmt: 0.9, thin: 1.0, glow: 0x5a2420, rim: 0.3, rimCol: 0xffc0b0, pulse: true, detail: [14, 11, 0.45] }, o))
+      sss: 0xff6a50, sssAmt: 0.9, thin: 1.0, glow: 0x5a2420, rim: 0.3, rimCol: 0xffc0b0, pulse: true, detail: [14, 11, 0.45], fuzz: true }, o))
   };
   const matFor = (kind, caps) => {
     const c = caps ? { caps: true } : {};
@@ -197,12 +201,17 @@ async function buildBody(ctx) {
     if (kind === 'vein') return M.vein(c);
     if (kind === 'artery') return M.artery(c);
     if (kind === 'cap') return M.capillary(c);
-    if (kind === 'liver') return M.membrane(Object.assign({ map: T.fen.map, nmap: T.fen.nmap, opMin: 0.16, opMax: 0.9, sss: 0xff6a40, rimCol: 0xffa070 }, c));
-    if (kind === 'brain') return M.membrane(Object.assign({ sss: 0xff4a80, rimCol: 0xffa0d0, opMin: 0.08, opMax: 0.8 }, c));
-    if (kind === 'alveoli') return M.membrane(Object.assign({ sss: 0xff5a5a, opMin: 0.14, rimCol: 0xffc0c0 }, c));
+    // liver sinusoid: an opaque sieve with real holes (cut out, so no blending cost); you see the liver cells through it
+    if (kind === 'liver') return tissue(THREE, U, Object.assign({ map: T.sieve.map, nmap: T.sieve.nmap, normal: 1.0, color: 0xffffff, rough: 0.45, env: 0.8, sss: 0xff7a40, sssAmt: 0.9, thin: 0.8,
+      rim: 0.3, rimCol: 0xffc090, pulse: true, cut: true }, c));
+    // brain capillary: continuous and sealed, like tinted glass with fine seams where the wall cells are zipped together
+    if (kind === 'brain') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, color: 0xc8c4f0, sss: 0x8a70ff, rimCol: 0xc0d0ff, opMin: 0.72, opMax: 1.0, detail: [14, 11, 0.4] }, c));
+    if (kind === 'alveoli') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, color: 0xffe4e0, sss: 0xff7a70, opMin: 0.07, opMax: 0.85, rimCol: 0xf0f4ff }, c));
     if (kind === 'gut') return M.membrane(Object.assign({ sss: 0xff6a50, opMin: 0.2, rimCol: 0xffb090 }, c));
     if (kind === 'hand') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, sss: 0xff5040, opMin: 0.5, glow: 0x4a2018, rimCol: 0xffa090, detail: [14, 11, 0.45] }, c));
-    if (kind === 'kidney') return M.membrane(Object.assign({ sss: 0xff7040, opMin: 0.18, rimCol: 0xffc090 }, c));
+    if (kind === 'muscle') return M.membrane(Object.assign({ map: T.endoCap.map, nmap: T.endoCap.nmap, sss: 0xff5040, opMin: 0.16, opMax: 0.9, rimCol: 0xffb0a0 }, c));
+    // glomerular capillary: fenestrated (full of tiny windows), so the filtrate can leave
+    if (kind === 'kidney') return M.membrane(Object.assign({ map: T.fen.map, nmap: T.fen.nmap, color: 0xffe0c0, sss: 0xff8040, opMin: 0.1, opMax: 0.88, rimCol: 0xffe0a0 }, c));
     return M.membrane(Object.assign({}, c));
   };
   const setCaps = (mat, caps) => { const u = mat.userData.u; caps.slice(0, 12).forEach((c, i) => { u.uCapA.value[i].set(c[0].x, c[0].y, c[0].z, c[2]); u.uCapB.value[i].copy(c[1]); }); };
@@ -270,7 +279,7 @@ async function buildBody(ctx) {
         const geo = ringTube(THREE, ringsFor(g.k, a, b, step), radial, { inward: true, around, texLen, pulse: true, disp: dispFor(z.kind), twist: z.kind === 'heart' ? 0.4 : 0, shade: mat.vertexColors ? shadeFn : null });
         const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; if (mat.transparent) mesh.renderOrder = 3;
         scene.add(mesh); zoneMeshes.push({ mesh, k: g.k, a, b, kind: z.kind, mat });
-        cullables.push({ obj: mesh, test: () => inVis(g.k, a - 72, b + 72) });
+        cullables.push({ obj: mesh, test: () => inVis(g.k, a - 26, b + 26) });
       }
     });
   });
@@ -289,7 +298,7 @@ async function buildBody(ctx) {
     geo.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(SG[k0.k].off), 1));
     geo.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(rmax), 1));
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh);
-    cullables.push({ obj: mesh, test: () => { fresh(); return nd.ports.some(p => p.end ? vis.hi[p.k] >= SG[p.k].len - 70 : vis.lo[p.k] <= 70); } });
+    cullables.push({ obj: mesh, test: () => { fresh(); return nd.ports.some(p => p.end ? vis.hi[p.k] >= SG[p.k].len - 30 : vis.lo[p.k] <= 30); } });
   });
 
   /* ---------- side branches along big vessels: real openings with a vessel you can see down ---------- */
@@ -317,7 +326,7 @@ async function buildBody(ctx) {
     const list = brGeos.filter(b => b.z === z).map(b => b.g); if (!list.length) return;
     const bm = M.branch(); (z.brs || []).forEach((c, k) => { if (k < 2) { bm.userData.u.uCylA.value[k].set(c[0].x, c[0].y, c[0].z, c[2]); bm.userData.u.uCylD.value[k].copy(c[1]); } });
     const mesh = new THREE.Mesh(mergeGeos(THREE, list), bm); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh);
-    cullables.push({ obj: mesh, test: () => inVis(z.k, z.a - 72, z.b + 72) });
+    cullables.push({ obj: mesh, test: () => inVis(z.k, z.a - 26, z.b + 26) });
   });
   prog(0.55); await yieldF();
 
@@ -326,7 +335,7 @@ async function buildBody(ctx) {
   const game = ctx.game && typeof ctx.game.target === 'function' ? ctx.game : (dev ? { n: 0, tags: {}, target(o, opt) { this.n++; this.tags[opt.tag] = (this.tags[opt.tag] || 0) + 1; } } : null);   // dev: count what would be registered on a v2 engine
   const SET = SETDEF.map((d, i) => ({ ...d, i, k: IX[d.seg] }));
   const riderDm = i => route.seg === SET[i].k ? route.s - SET[i].s0 : 1e9;
-  const C = { THREE, scene, U, T, M, SET, SG, PROF, radS, basisS, mkB, sm, tissue, cullables, updates, quality, oxyKS, kindAt, softDot: T.dot, renderer, route, inVis, riderDm, vis, targets: [], game, camPos: new THREE.Vector3(1e6, 0, 0) };
+  const C = { THREE, scene, U, T, M, SET, SG, PROF, IX, orgW, radS, basisS, mkB, sm, tissue, cullables, updates, quality, oxyKS, kindAt, softDot: T.dot, renderer, route, inVis, riderDm, vis, targets: [], game, camPos: new THREE.Vector3(1e6, 0, 0) };
   const sets = buildSets(C);
   { basisS(IX.leg, 142, B); C.targets.push({ pos: B.p.clone().addScaledVector(B.Y, 0.6), opt: { tag: 'organ', label: 'Toe capillary', fact: 'Capillaries are so narrow that red blood cells pass through them in single file.', radius: 0.8 } }); }
   prog(0.8); await yieldF();
@@ -342,20 +351,22 @@ async function buildBody(ctx) {
   });
 
   /* ---------- moods per place: fog, light colour, back-light anchor ---------- */
-  const mood = (fog, dens, backCol, backI, sky, ground, hemiI) => ({ fog: new THREE.Color(fog), dens, backCol: new THREE.Color(backCol), backI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI });
-  const ARTV = mood(0x30090a, 0.040, 0xff7a58, 8, 0xffb0a0, 0x140305, 0.3);
-  const VEINV = mood(0x1a0510, 0.044, 0xb86090, 7, 0xb090b0, 0x0c0308, 0.26);
+  const mood = (fog, dens, backCol, backI, sky, ground, hemiI, lamp = 0xfff0e6) => ({ fog: new THREE.Color(fog), dens, backCol: new THREE.Color(backCol), backI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI, lamp: new THREE.Color(lamp) });
+  // plain vessels: plasma-tinted haze (straw over red in arteries, wine in veins)
+  const ARTV = mood(0x34100a, 0.041, 0xff8a58, 8, 0xffb8a0, 0x140405, 0.3, 0xfff0e0);
+  const VEINV = mood(0x1c0612, 0.046, 0xb86090, 7, 0xb090b0, 0x0c0308, 0.26, 0xf4e4f0);
   const MOODS = {
-    marrow: mood(0x3a1206, 0.046, 0xffa050, 120, 0xffb880, 0x1e0604, 0.4),
-    heartR: mood(0x260609, 0.030, 0xffc8a8, 95, 0xffb8a8, 0x140304, 0.32),
-    lungs: mood(0x5a2230, 0.028, 0xffd6d0, 150, 0xffe0e4, 0x30101a, 0.55),
-    heartL: mood(0x2c0609, 0.030, 0xffd0b0, 105, 0xffc0b0, 0x150304, 0.34),
-    brain: mood(0x1a0a20, 0.026, 0xc890ff, 140, 0xc8a8ff, 0x10040c, 0.3),
-    liver: mood(0x301006, 0.036, 0xffb070, 100, 0xffb890, 0x180604, 0.35),
-    kidney: mood(0x3a1408, 0.032, 0xffc070, 110, 0xffd0a0, 0x1a0604, 0.4),
-    toes: mood(0x3a0c0e, 0.050, 0xffb090, 40, 0xffa090, 0x180405, 0.3),
-    hand: mood(0x3a1014, 0.045, 0xff9070, 90, 0xffa090, 0x180406, 0.36),
-    gut: mood(0x3a140c, 0.04, 0xffa070, 90, 0xffc0a0, 0x1a0604, 0.35)
+    marrow: mood(0x3a1406, 0.046, 0xffa050, 120, 0xffb880, 0x1e0604, 0.4, 0xfff0d8),          // warm ivory and amber, like light through bone
+    heartR: mood(0x260609, 0.030, 0xffc8a8, 95, 0xffb8a8, 0x140304, 0.32, 0xfff0e6),
+    lungs: mood(0x9c6c76, 0.022, 0xf0f4ff, 170, 0xf4f6ff, 0x4a2a34, 0.75, 0xf4f8ff),          // bright, airy, cool daylight
+    heartL: mood(0x2c0609, 0.030, 0xffd0b0, 105, 0xffc0b0, 0x150304, 0.34, 0xfff0e6),
+    brain: mood(0x0e0c26, 0.030, 0x70a8ff, 120, 0x8090ff, 0x06040e, 0.3, 0xdce8ff),           // deep indigo night, cool key
+    liver: mood(0x241004, 0.040, 0xe89848, 70, 0xc89060, 0x120702, 0.28, 0xffe6c4),            // dim, dense, spice-brown
+    kidney: mood(0x6e5416, 0.024, 0xfff4c4, 150, 0xffecb4, 0x2a1c06, 0.6, 0xfff8dc),          // clear golden filtrate
+    toes: mood(0x3a0c0e, 0.050, 0xffb090, 40, 0xffa090, 0x180405, 0.3, 0xfff0e6),
+    hand: mood(0x44181a, 0.042, 0xffc0a0, 100, 0xffd0c0, 0x180406, 0.42, 0xfff4ec),           // daylight glowing down through skin
+    gut: mood(0x3a1a0a, 0.04, 0xffb070, 90, 0xffc890, 0x1a0804, 0.36, 0xffecd0),
+    muscle: mood(0x3c0808, 0.044, 0xff6a50, 80, 0xff9080, 0x180304, 0.32, 0xffe8e0)           // deep crimson meat
   };
   const fogC = new THREE.Color(), cTmp = new THREE.Color();
   const baseM = { fog: new THREE.Color(), backCol: new THREE.Color(), sky: new THREE.Color(), ground: new THREE.Color(), dens: 0, backI: 0, hemiI: 0 };
@@ -380,9 +391,9 @@ async function buildBody(ctx) {
     // you can see into every vessel that meets at a fork near you
     // (decide which forks are near first, then open them up, so one fork never cascades into the next)
     for (let q = 0; q < nodes.length; q++) { const nd = nodes[q]; nd.near = false;
-      for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end ? vis.hi[pt.k] >= SG[pt.k].len - 40 : vis.lo[pt.k] <= 40) nd.near = true; } }
+      for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end ? vis.hi[pt.k] >= SG[pt.k].len + 36 : vis.lo[pt.k] <= -36) nd.near = true; } }   // only forks within about 36 m of the rider
     for (let q = 0; q < nodes.length; q++) { const nd = nodes[q];
-      if (nd.near) for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end) mark(pt.k, SG[pt.k].len - 45, SG[pt.k].len); else mark(pt.k, 0, 45); } }
+      if (nd.near) for (let w = 0; w < nd.ports.length; w++) { const pt = nd.ports[w]; if (pt.end) mark(pt.k, SG[pt.k].len - 30, SG[pt.k].len); else mark(pt.k, 0, 30); } }
   }
   computeVis();
 
@@ -395,7 +406,7 @@ async function buildBody(ctx) {
     showAvatar() { const av = makeAvatar(ctx); av.obj.position.set(0, -0.45, -1.7); camera.add(av.obj); updates.push((dt, t) => av.update(dt, t, 0)); return true; },
     face() { route.relFrame(3, aheadF); route.relFrame(0, fr); aheadF.pos.sub(fr.pos); rig.quaternion.setFromAxisAngle(UPV, Math.atan2(-aheadF.pos.x, -aheadF.pos.z)); } };
 
-  let flow = 1.2, visT = 0, artW = 0;
+  let flow = 1.2, visT = 0, artW = 0, easeK = -1, easeS = 0; const aTmp = new THREE.Vector3();
   function update(dt, t, u, riderVel, state) {
     U.uTime.value = t;
     U.uBeat.value = (typeof ctx.beat === 'number' ? ctx.beat : t / BEAT);
@@ -414,20 +425,25 @@ async function buildBody(ctx) {
     baseM.fog.copy(VEINV.fog).lerp(ARTV.fog, vw); baseM.dens = VEINV.dens + (ARTV.dens - VEINV.dens) * vw;
     baseM.backCol.copy(VEINV.backCol).lerp(ARTV.backCol, vw); baseM.backI = VEINV.backI + (ARTV.backI - VEINV.backI) * vw;
     baseM.sky.copy(VEINV.sky).lerp(ARTV.sky, vw); baseM.ground.copy(VEINV.ground).lerp(ARTV.ground, vw); baseM.hemiI = VEINV.hemiI + (ARTV.hemiI - VEINV.hemiI) * vw;
-    fogC.copy(baseM.fog).lerp(m.fog, w);
+    // target look for this spot, then ease toward it (so passing from one set's reach into another's never shows as a jump)
+    const snap = (easeK < 0 || (k !== easeK ? s > 4 : Math.abs(s - easeS) > 6)) ? 1 : Math.min(1, dt * 1.6);   // a QA jump lands mid-segment: snap; a real ride eases easeK = k; easeS = s;
+    cTmp.copy(baseM.fog).lerp(m.fog, w); fogC.lerp(cTmp, snap);
     scene.fog.color.copy(fogC); if (scene.background && scene.background.isColor) scene.background.copy(fogC);
-    scene.fog.density = baseM.dens + (m.dens - baseM.dens) * w;
+    scene.fog.density += (baseM.dens + (m.dens - baseM.dens) * w - scene.fog.density) * snap;
     if (C.fogD) C.fogD.value = scene.fog.density;
     if (ctx.ENV) { ctx.ENV.uFog.value.copy(fogC); ctx.ENV.uFogD.value = scene.fog.density; }
-    hemi.color.copy(baseM.sky).lerp(m.sky, w); hemi.groundColor.copy(baseM.ground).lerp(m.ground, w); hemi.intensity = baseM.hemiI + (m.hemiI - baseM.hemiI) * w;
+    cTmp.copy(VEINV.lamp).lerp(ARTV.lamp, vw).lerp(m.lamp, w); U.uLampCol.value.lerp(cTmp, snap);
+    cTmp.copy(baseM.sky).lerp(m.sky, w); hemi.color.lerp(cTmp, snap); cTmp.copy(baseM.ground).lerp(m.ground, w); hemi.groundColor.lerp(cTmp, snap);
+    hemi.intensity += (baseM.hemiI + (m.hemiI - baseM.hemiI) * w - hemi.intensity) * snap;
     // back light: a glow down the tunnel ahead in vessels, the set's own key light inside a set
     route.relFrame(17, aheadF);
     const sa = best >= 0 && sets[best] && sets[best].anchor;
-    if (sa) anchor.copy(aheadF.pos).lerp(sa, w); else anchor.copy(aheadF.pos);
+    if (sa) aTmp.copy(aheadF.pos).lerp(sa, w); else aTmp.copy(aheadF.pos);
+    anchor.lerp(aTmp, snap);
     back.position.copy(anchor); U.uBackPos.value.copy(anchor);
-    cTmp.copy(baseM.backCol).lerp(m.backCol, w); back.color.copy(cTmp); U.uBackCol.value.copy(cTmp);
-    back.intensity = (baseM.backI + (m.backI - baseM.backI) * w) * Math.min(1, 0.04 + rr * rr / 12);   // in a narrow vessel the wall is right next to the light
-    U.uBackI.value = 0.8 + 0.6 * w;
+    cTmp.copy(baseM.backCol).lerp(m.backCol, w); back.color.lerp(cTmp, snap); U.uBackCol.value.copy(back.color);
+    back.intensity += ((baseM.backI + (m.backI - baseM.backI) * w) * Math.min(1, 0.04 + rr * rr / 12) - back.intensity) * snap;   // in a narrow vessel the wall is right next to the light
+    U.uBackI.value += (0.8 + 0.6 * w - U.uBackI.value) * snap;
 
     flow += ((state === 'stop' || state === 'choose' ? 0.9 : Math.max(0.9, riderVel * 1.1)) - flow) * Math.min(1, dt * 2);
     // blood surges with every heartbeat in the arteries and the heart, and runs steady in veins and capillaries

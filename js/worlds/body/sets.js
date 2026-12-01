@@ -2,6 +2,7 @@
 // Everything is placed relative to the ride path (dm = metres along the path from the stop, x/y = across it).
 import { ringTube, curveRings, mergeGeos, blob, mergeVerts, strutGeo, noise3 } from './geo.js';
 import { rand, seed } from './tex.js';
+import { kidney, lungs, liver, brain, muscle } from './organs.js';
 
 export function buildSets(C) {
   const { THREE, scene, SET, radS, basisS, mkB, sm, tissue, U, T, cullables, inVis, riderDm } = C;
@@ -79,7 +80,7 @@ export function buildSets(C) {
     });
     const boneMat = tissue(THREE, U, { map: T.bone.map, nmap: T.bone.nmap, normal: 1.0, color: 0xffffff, rough: 0.5, clearcoat: 0.6, ccRough: 0.25, env: 0.8,
       sss: 0xff8a50, sssAmt: 1.1, thin: 0.75, rim: 0.3, rimCol: 0xffd8b0 });
-    const sm1 = new THREE.InstancedMesh(strutGeo(THREE, 9), boneMat, struts.length);
+    const sm1 = new THREE.InstancedMesh(strutGeo(THREE, 7), boneMat, struts.length);
     struts.forEach((s, k) => setStrand(sm1, k, s[0], s[1], s[2]));
     add(g, sm1);
     const nm = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.22, 1.6, 4.4), boneMat, nodes.length);
@@ -91,7 +92,7 @@ export function buildSets(C) {
     nodes.forEach(n => { if (rand() < 0.5) return; const c = 3 + Math.floor(rand() * 5); for (let k = 0; k < c; k++) {
       const a = n.a + R(-0.35, 0.35), rho = Math.max(3.5, n.rho + R(-2.2, 1.6)), dm = n.dm + R(-2, 2);
       cells.push({ w: P(i, dm, Math.cos(a) * rho, Math.sin(a) * rho), s: R(0.32, 0.62), c: pal[Math.floor(rand() * pal.length)] }); } });
-    const cm = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.09, 2.2, 1.1), cellMat, cells.length);
+    const cm = new THREE.InstancedMesh(blob(THREE, 1, 1, 0.07, 2.2, 1.1), cellMat, cells.length);   // small and many: 80 triangles each, smooth-shaded
     cells.forEach((c, k) => { qq.identity(); m4.compose(c.w, qq, sv.set(c.s, c.s * 0.92, c.s)); cm.setMatrixAt(k, m4); cm.setColorAt(k, c.c); });
     add(g, cm);
     const fatMat = tissue(THREE, U, { color: 0xe2cc90, rough: 0.12, clearcoat: 1, ccRough: 0.03, env: 1.3, sss: 0xffb050, sssAmt: 0.7, thin: 0.6, rim: 0.8, rimCol: 0xfff0c0 });
@@ -104,11 +105,25 @@ export function buildSets(C) {
     const ebs = [];
     for (let k = 0; k < 10; k++) { const dm = -24 + k * 5 + R(-1, 1), a = R(0, 6.283), rho = R(4.0, 5.2); const w = P(i, dm, Math.cos(a) * rho, Math.sin(a) * rho);
       basisAt(i, dm, B2); const out = V().copy(B2.X).multiplyScalar(-Math.cos(a)).addScaledVector(B2.Y, -Math.sin(a)).addScaledVector(B2.T, 0.5).normalize(); ebs.push({ w, out, ph: rand() * 6 }); }
-    const ebBody = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.06, 2, 3.7), cellMat, ebs.length);
+    // where the two marrow sinuses run (same curve as the tubes below), so young cells can be shown pushing into them
+    const sinusAt = (sI, dm, out) => { const k = (dm + 30) / 7.5, rc = rAt(i, dm), rho = Math.min(rc - 1.5, 8 + 2 * Math.sin(k + sI)), a = (sI ? 2.3 : -0.9) + 0.25 * Math.sin(k * 0.9 + sI); return P(i, dm, Math.cos(a) * rho, Math.sin(a) * rho, out); };
+    const buds = [];
+    for (let k = 0; k < 14; k++) { const sI = k % 2, dm = -24 + k * 3.6 + R(-1, 1), c = sinusAt(sI, dm, V()), n = V().subVectors(P(i, dm, 0, 0), c).normalize().add(V().set(R(-0.7, 0.7), R(-0.7, 0.7), R(-0.7, 0.7))).normalize(); buds.push({ w: c.addScaledVector(n, 1.2 + R(0, 0.25)), n }); }
+    const ebBody = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.06, 2, 3.7), cellMat, ebs.length + buds.length);
     const nucMat = tissue(THREE, U, { color: 0x6a2a78, rough: 0.35, clearcoat: 1, ccRough: 0.1, sss: 0x9040c0, sssAmt: 0.8, rim: 0.4, rimCol: 0xd090ff, env: 1 });
     const ebNuc = new THREE.InstancedMesh(blob(THREE, 1, 2, 0.12, 2.5, 6.1), nucMat, ebs.length);
     const ebCol = new THREE.Color(0xe0606c);
     ebs.forEach((e, k) => { m4.compose(e.w, qq.identity(), sv.set(0.62, 0.56, 0.62)); ebBody.setMatrixAt(k, m4); ebBody.setColorAt(k, ebCol); });
+    // brand-new red cells squeezing through the sinus wall into the blood (half in, half out)
+    const budCol = new THREE.Color(0xd23a44);
+    buds.forEach((b, k) => { qq.setFromUnitVectors(qY, b.n); m4.compose(b.w, qq, sv.set(0.5, 0.36, 0.5)); ebBody.setMatrixAt(ebs.length + k, m4); ebBody.setColorAt(ebs.length + k, budCol); });
+    // a megakaryocyte: the giant cell that sheds platelets. It sits against a sinus and reaches a beaded arm into it.
+    { const c0 = sinusAt(0, 3, V()), ax = P(i, 3, 0, 0), side = V().crossVectors(V().subVectors(c0, ax).normalize(), B.T).normalize(), mc = V().copy(c0).addScaledVector(side, 3.5);
+      const big = blob(THREE, 2.25, 3, 0.14, 1.5, 6.6); big.translate(mc.x, mc.y, mc.z);
+      const arm = extTube([V().lerpVectors(mc, c0, 0.45).toArray(), V().lerpVectors(mc, c0, 0.72).addScaledVector(B.T, 0.5).toArray(), V().copy(c0).addScaledVector(B.T, 1.1).toArray(), V().copy(c0).addScaledVector(B.T, 2.6).toArray()], t => 0.2 + 0.2 * Math.pow(Math.abs(Math.sin(t * 16)), 2) + 0.35 * Math.pow(1 - t, 4), 8, 0.22);
+      const megaMat = tissue(THREE, U, { nmap: T.marrow.nmap, normal: 1.0, color: 0xcdb4dc, rough: 0.62, sss: 0x9a50c0, sssAmt: 1.0, thin: 0.6, rim: 0.35, rimCol: 0xf0d8ff, env: 0.5 });
+      add(g, new THREE.Mesh(mergeGeos(THREE, [big, arm]), megaMat));
+      tgt(mc.clone(), g, { tag: 'organ', label: 'Megakaryocyte (platelet maker)', fact: 'This giant cell is a megakaryocyte. It sheds tiny pieces called platelets, which help your blood clot.', radius: 2.4 }); }
     add(g, ebBody); add(g, ebNuc); ebNuc.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     // glistening reticular fibres between neighbouring trabeculae
     const fib = [];
@@ -134,37 +149,53 @@ export function buildSets(C) {
     const muscleMat = tissue(THREE, U, { map: HM.map, nmap: HM.nmap, normal: 1.0, color: 0xffffff, rough: 0.4, clearcoat: 0.7, ccRough: 0.16,
       env: 1.0, sss: 0xd0241c, sssAmt: 0.6, thin: 0.5, rim: 0.2, rimCol: 0xffc0b0 });
     const cordMat = tissue(THREE, U, { color: 0xfff1e4, rough: 0.34, clearcoat: 1, ccRough: 0.1, sss: 0xffb090, sssAmt: 0.5, thin: 0.6, rim: 0.5, rimCol: 0xfffaf2, env: 1.3 });
-    const valves = [], bp = V(), e = V(), p = V();
+    const valves = [], bp = V(), e = V(), p = V(), e2 = V();
     // each valve gets its own soft light on the far side, so the thin leaflets glow through (back-lit) as you approach
     function valve(dmV, n, lenK, semilunar, label, fact) {
       const ra = rAt(i, dmV) * 0.97; basisAt(i, dmV, B2);
       const Bp = B2.p.clone(), X = B2.X.clone(), Y = B2.Y.clone(), Tt = B2.T.clone();
-      const A = 20, Tn = 14, len = ra * lenK, pos = [], cl = [], uv = [], idx = [], edges = [];
+      const A = 20, Tn = 14, len = ra * lenK, pos = [], cl = [], uv = [], idx = [], edges = [], col = [], rimR = semilunar ? 0.085 : 0.11, RN = 5;
       for (let k = 0; k < n; k++) {
         const c0 = k * 6.2832 / n + (semilunar ? 0.5 : 0.2), base = pos.length / 3;
         for (let tq = 0; tq <= Tn; tq++) for (let aq = 0; aq <= A; aq++) {
           const a = aq / A, t = tq / Tn, al = c0 + (a - 0.5) * 6.2832 / n * 0.985, sa = Math.sin(Math.PI * a);
           e.copy(X).multiplyScalar(Math.cos(al)).addScaledVector(Y, Math.sin(al));
           // open: the leaflet hangs downstream like a soft funnel, free edge gently scalloped
-          const sc = 0.72 + 0.28 * sa, scal = semilunar ? 0 : 0.035 * Math.sin(a * Math.PI * 7) * t * t;
-          p.copy(Bp).addScaledVector(e, ra * (1 - (semilunar ? 0.26 : 0.2) * t - scal - 0.05 * Math.sin(Math.PI * t) * sa)).addScaledVector(Tt, len * t * sc);
+          // the free edge is scalloped (three soft lobes per leaflet) and the belly of each cusp curves into the stream
+          const cleft = semilunar ? 0 : Math.pow(Math.abs(Math.cos(a * Math.PI * 3)), 5), sc = (0.46 + 0.54 * Math.pow(sa, 0.7)) * (1 - 0.16 * cleft * t * t), scal = semilunar ? 0 : 0.03 * Math.sin(a * Math.PI * 7) * t * t;
+          p.copy(Bp).addScaledVector(e, ra * (1 - (semilunar ? 0.24 : 0.12 + 0.22 * sa) * t - scal - (semilunar ? 0.1 : 0.13) * Math.sin(Math.PI * t) * sa)).addScaledVector(Tt, len * t * sc);
           pos.push(p.x, p.y, p.z);
           // shut: the belly billows a little upstream, then the free margin folds downstream where the leaflets press together
           const reach = semilunar ? 0.97 : 0.95 - 0.05 * (1 - sa), fold = sm(0.62, 1, t);
           const cr = ra * (1 - reach * sm(0, 0.86, t) * (0.985 - 0.03 * (1 - sa)));
-          const ax = semilunar ? len * (0.4 * t - 0.8 * Math.sin(Math.PI * Math.min(1, t * 1.08)) * Math.pow(sa, 0.8)) : len * (-0.2 * Math.sin(Math.PI * Math.min(1, t * 1.25)) * (0.35 + 0.65 * sa) + 0.3 * fold);
+          const ax = semilunar ? len * (0.45 * t - 1.25 * Math.sin(Math.PI * Math.min(1, t * 1.08)) * Math.pow(sa, 0.65)) : len * (-0.36 * Math.sin(Math.PI * Math.min(1, t * 1.25)) * (0.35 + 0.65 * sa) * (0.8 + 0.2 * Math.abs(Math.sin(a * Math.PI * 3))) + 0.3 * fold);
           p.copy(Bp).addScaledVector(e, Math.max(0.05, cr)).addScaledVector(Tt, ax);
+          // the line where the leaflets meet is never straight: a semilunar valve closes with a slight swirl, an AV valve along a curved "smile"
+          { const kk = 1 - Math.min(1, (cr / ra) * (cr / ra));
+            if (semilunar) { const sw = 0.55 * kk * kk, c1 = Math.cos(sw), s1 = Math.sin(sw); e2.subVectors(p, Bp); const ex = e2.dot(X), ey = e2.dot(Y), ez = e2.dot(Tt); p.copy(Bp).addScaledVector(X, ex * c1 - ey * s1).addScaledVector(Y, ex * s1 + ey * c1).addScaledVector(Tt, ez); }
+            else p.addScaledVector(X, Math.cos(0.2) * 0.3 * ra * kk).addScaledVector(Y, Math.sin(0.2) * 0.3 * ra * kk); }
           cl.push(p.x, p.y, p.z); uv.push(a * (semilunar ? 1 : 2), t);
+          // baked soft shading: creases near the commissures and the hinge are darker, the free edge is thick and white
+          const pillow = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.04)) * sa), 0.5), wEdge = sm(0.8, 0.98, t), ao = (semilunar ? 0.4 + 0.6 * pillow : 0.5 + 0.5 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.2)) * (0.3 + 0.7 * sa)))) * (0.8 + 0.2 * sm(0, 0.12, t));
+          col.push(ao * (0.97 + 0.03 * wEdge) + 0.25 * wEdge * (1 - ao), ao * (0.84 + 0.14 * wEdge) + 0.25 * wEdge * (1 - ao), ao * (0.8 + 0.15 * wEdge) + 0.25 * wEdge * (1 - ao));
         }
         for (let tq = 0; tq < Tn; tq++) for (let aq = 0; aq < A; aq++) { const q0 = base + tq * (A + 1) + aq; idx.push(q0, q0 + 1, q0 + A + 1, q0 + 1, q0 + A + 2, q0 + A + 1); }
-        if (!semilunar) for (let q = 0; q < 9; q++) { const a = 0.06 + 0.88 * q / 8; edges.push({ vi: base + (Tn - (q % 3 === 1 ? 2 : 0)) * (A + 1) + Math.round(a * A), al: c0 + (a - 0.5) * 6.2832 / n * 0.985 }); }
+        // the thickened free margin: a rounded white rim that follows the edge in both the open and the shut shape
+        { const eb = base + Tn * (A + 1), rb = pos.length / 3;
+          for (let aq = 0; aq <= A; aq++) { const a = aq / A, al = c0 + (a - 0.5) * 6.2832 / n * 0.985, j = (eb + aq) * 3, rr = rimR * (0.75 + 0.5 * Math.sin(Math.PI * a) + (semilunar ? 0.9 * Math.exp(-Math.pow((a - 0.5) / 0.07, 2)) : 0));
+            e.copy(X).multiplyScalar(Math.cos(al)).addScaledVector(Y, Math.sin(al));
+            for (let w = 0; w < RN; w++) { const ph = w / RN * 6.2832, ce = Math.cos(ph) * rr, st = Math.sin(ph) * rr;
+              pos.push(pos[j] + e.x * ce + Tt.x * st, pos[j + 1] + e.y * ce + Tt.y * st, pos[j + 2] + e.z * ce + Tt.z * st);
+              cl.push(cl[j] + e.x * ce + Tt.x * st, cl[j + 1] + e.y * ce + Tt.y * st, cl[j + 2] + e.z * ce + Tt.z * st); uv.push(a * (semilunar ? 1 : 2), 0.97); col.push(1, 0.97, 0.93); } }
+          for (let aq = 0; aq < A; aq++) for (let w = 0; w < RN; w++) { const q0 = rb + aq * RN + w, q1 = rb + aq * RN + (w + 1) % RN; idx.push(q0, q0 + RN, q1, q1, q0 + RN, q1 + RN); } }
+        if (!semilunar) for (let q = 0; q < 13; q++) { const a = 0.05 + 0.9 * q / 12; edges.push({ vi: base + (Tn - (q % 3 === 1 ? 2 : 0)) * (A + 1) + Math.round(a * A), al: c0 + (a - 0.5) * 6.2832 / n * 0.985 }); }
       }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
       const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(cl, 3)); gc.setIndex(idx); gc.computeVertexNormals();
       geo.morphAttributes.position = [gc.attributes.position]; geo.morphAttributes.normal = [gc.attributes.normal];
-      const mat = tissue(THREE, U, { map: LF.map, nmap: LF.nmap, normal: 1.3, color: 0xf0dad0, rough: 0.4, clearcoat: 0.6, ccRough: 0.14,
+      const mat = tissue(THREE, U, { vertexColors: true, map: LF.map, nmap: LF.nmap, normal: 1.3, color: 0xf0dad0, rough: 0.4, clearcoat: 0.6, ccRough: 0.14,
         sss: 0xff8468, sssAmt: 1.2, thin: 1.0, rim: 0.12, rimCol: 0xfff2e6, side: THREE.DoubleSide, env: 1.0,
-        backPos: Bp.clone().addScaledVector(Tt, ra * 1.6), backI: 0.9, backCol: 0xffc8b0 });
+        backPos: Bp.clone().addScaledVector(Tt, ra * 1.6), backI: 0.6, backCol: 0xffc8b0 });
       const mesh = new THREE.Mesh(geo, mat); mesh.morphTargetInfluences = [0]; add(g, mesh);
       const ring = new THREE.TorusGeometry(ra * 1.0, 0.1, 8, 56); ring.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Tt).setPosition(Bp));
       const v = { mesh, dmV, semilunar, edges, open: new Float32Array(pos), closed: new Float32Array(cl), ring, c: 0 };
@@ -195,7 +226,8 @@ export function buildSets(C) {
       const nH = 2 + (k % 2);
       for (let q = 0; q < nH; q++) {
         const off = V().set(R(-1, 1), R(-1, 1), R(-1, 1)).normalize().multiplyScalar(0.75), ht = V().copy(tip).add(off).addScaledVector(V().subVectors(tip, base).normalize(), 0.9);
-        mus.push(extTube([V().lerpVectors(base, tip, 0.8).toArray(), V().copy(tip).addScaledVector(off, 0.5).toArray(), ht.toArray()], t => 0.62 - 0.4 * t, 10, 0.3, null, lump(0.2, 0.9)));
+        mus.push(extTube([V().lerpVectors(base, tip, 0.8).toArray(), V().copy(tip).addScaledVector(off, 0.5).toArray(), ht.toArray()], t => 0.66 - 0.3 * t, 10, 0.3, null, lump(0.2, 0.9)));
+        { const cap = blob(THREE, 0.5, 2, 0.14, 2.2, k * 3 + q, [1, 1, 1]); cap.translate(ht.x, ht.y, ht.z); mus.push(cap); }
         heads.push({ tip: ht, a });
       }
     }
@@ -207,7 +239,8 @@ export function buildSets(C) {
     const cords = [];   // { head tip, the leaflet points it serves, where it splits }
     byHead.forEach((list, k) => { for (let q = 0; q < list.length; q += 3) cords.push({ tip: heads[k].tip, es: list.slice(q, q + 3), f: R(0.5, 0.68) }); });
     let nStr = 0; cords.forEach(c => { nStr += 1 + c.es.length; });
-    const cyl = new THREE.CylinderGeometry(0.8, 1, 1, 7, 1, true); cyl.translate(0, 0.5, 0);
+    const cyl = new THREE.CylinderGeometry(0.5, 1, 1, 7, 4, true); cyl.translate(0, 0.5, 0);
+    { const cp = cyl.attributes.position; for (let q = 0; q < cp.count; q++) { const y = cp.getY(q), f = 1 + 1.6 * Math.pow(1 - y, 6) + 0.5 * Math.pow(y, 8); cp.setX(q, cp.getX(q) * f); cp.setZ(q, cp.getZ(q) * f); } cyl.computeVertexNormals(); }   // each cord flares where it leaves the muscle head and again where it meets the leaflet
     const ch = new THREE.InstancedMesh(cyl, cordMat, nStr); ch.instanceMatrix.setUsage(THREE.DynamicDrawUsage); add(g, ch);
 
     // muscle bridges: the moderator band (right ventricle only) and free trabeculae that lift off the wall and rejoin it
@@ -233,8 +266,8 @@ export function buildSets(C) {
         const c = cords[k]; bp.set(0, 0, 0);
         for (let w = 0; w < c.es.length; w++) bp.add(edgeAt(c.es[w], inV.c, a));
         bp.multiplyScalar(1 / c.es.length).lerp(c.tip, 1 - c.f); b.copy(bp);
-        setStrand(ch, q++, c.tip, b, 0.06);
-        for (let w = 0; w < c.es.length; w++) setStrand(ch, q++, b, edgeAt(c.es[w], inV.c, a), 0.036);
+        setStrand(ch, q++, c.tip, b, 0.15);
+        for (let w = 0; w < c.es.length; w++) setStrand(ch, q++, b, edgeAt(c.es[w], inV.c, a), 0.085);
       }
       ch.instanceMatrix.needsUpdate = true;
     } };
@@ -242,140 +275,11 @@ export function buildSets(C) {
   out[1] = heart(1, false);
   out[3] = heart(3, true);
 
-  /* ======================= 2. THE LUNGS: alveoli as translucent bubbles in a capillary net ======================= */
+  /* ======================= 2, 4, 5, 6, 10. LUNGS, BRAIN, LIVER, KIDNEY, MUSCLE: see organs.js ======================= */
   {
-    const i = 2; seed(404); const g = group(i);
-    const alvMat = tissue(THREE, U, { map: T.net.map, nmap: T.net.nmap, normal: 0.6, color: 0xffffff, rough: 0.22, clearcoat: 1, ccRough: 0.05, env: 1.3, sss: 0xff6a74, sssAmt: 1.3, thin: 0.3,
-      rim: 0.6, rimCol: 0xffd6dc, transparent: true, fresAlpha: true, opMin: 0.55, opMax: 1.0, depthWrite: false });
-    const sph = [];
-    for (let c = 0; c < 13; c++) {
-      const dm = -33 + c * 5.4 + R(-1.5, 1.5), a = R(0, 6.283), D = R(8.5, 19);
-      for (let k = 0; k < 9; k++) {
-        const r = R(2.2, 4.2), oa = a + R(-0.5, 0.5), oD = D + R(-3, 4), odm = dm + R(-4, 4);
-        if (oD - r < 4.4) continue;
-        if (sph.some(s => Math.hypot(s.dm - odm, s.x - Math.cos(oa) * oD, s.y - Math.sin(oa) * oD) < (s.r + r) * 0.78)) continue;
-        sph.push({ dm: odm, x: Math.cos(oa) * oD, y: Math.sin(oa) * oD, r, w: P(i, odm, Math.cos(oa) * oD, Math.sin(oa) * oD) });
-      }
-    }
-    const am = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 24, 16), alvMat, sph.length);
-    sph.forEach((s, k) => { qq.setFromAxisAngle(sv.set(rand() - .5, rand() - .5, rand() - .5).normalize(), rand() * 6); m4.compose(s.w, qq, sv.set(s.r, s.r, s.r)); am.setMatrixAt(k, m4); });
-    am.renderOrder = 1; add(g, am);
-    // capillaries hugging the alveoli
-    const caps = [];
-    for (let k = 0; k < 16; k++) { const s = sph[Math.floor(rand() * sph.length)]; basisAt(i, s.dm, B2); const ax = V().set(rand() - .5, rand() - .5, rand() - .5).normalize(), p1 = V().crossVectors(ax, B2.T).normalize(), p2 = V().crossVectors(ax, p1);
-      const pts = []; for (let q = 0; q <= 10; q++) { const ang = q / 10 * 4.2; pts.push(V().copy(s.w).addScaledVector(p1, Math.cos(ang) * (s.r + 0.3)).addScaledVector(p2, Math.sin(ang) * (s.r + 0.3)).addScaledVector(ax, Math.sin(q * 0.8) * 0.4).toArray()); }
-      caps.push(extTube(pts, () => 0.32, 8, 0.5)); }
-    add(g, new THREE.Mesh(mergeGeos(THREE, caps), extMat));
-    // oxygen in (pale blue-white), carbon dioxide out (dim violet)
-    const st = [], en = [], co = [], o2 = new THREE.Color(0xbfefff), co2 = new THREE.Color(0x8a6aa0);
-    for (let k = 0; k < 300; k++) { const s = sph[Math.floor(rand() * sph.length)]; const dir = V().set(-s.x, -s.y, 0).normalize(); const surf = P(i, s.dm, s.x + dir.x * s.r, s.y + dir.y * s.r); const core = P(i, s.dm + R(-2, 2), R(-1.2, 1.2), R(-1.2, 1.2));
-      if (k < 210) { st.push(surf); en.push(core); co.push(o2); } else { st.push(core); en.push(surf); co.push(co2); } }
-    g.add(drift(st, en, co, 0.09, 0.09));
-    { let bs = sph[0]; sph.forEach(q => { if (Math.abs(q.dm - 6) + Math.hypot(q.x, q.y) * 0.3 < Math.abs(bs.dm - 6) + Math.hypot(bs.x, bs.y) * 0.3) bs = q; });
-      tgt(bs.w.clone(), g, { tag: 'organ', label: 'Lung air sac (alveolus)', fact: 'Oxygen passes into your blood through walls far thinner than a human hair.', radius: bs.r }); }
-    out[i] = { group: g, anchor: P(i, 9, -7, 11) };
-  }
-
-  /* ======================= 4. THE BRAIN: neurons with slow travelling signals, astrocytes hugging the vessel ======================= */
-  {
-    const i = 4; seed(505); const g = group(i, 20);
-    const geos = [], sparks = [];
-    const rv = 2.6;
-    for (let nI = 0; nI < 7; nI++) {
-      const dm = -26 + nI * 8.5 + R(-2, 2), a = nI * 2.4 + R(-0.5, 0.5), D = R(6.5, 11);
-      const c = P(i, dm, Math.cos(a) * D, Math.sin(a) * D), ph = rand();
-      const soma = blob(THREE, 1.5, 3, 0.12, 1.8, nI * 1.3, [1, 1.35, 1]);
-      soma.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(qq.setFromAxisAngle(sv.set(rand() - .5, rand() - .5, rand() - .5).normalize(), rand() * 3)).setPosition(c));
-      soma.setAttribute('aSig', new THREE.BufferAttribute(new Float32Array(soma.attributes.position.count * 2).map((v, q) => q % 2 ? ph : 0), 2));
-      geos.push(soma);
-      if (nI === 3) tgt(c.clone(), g, { tag: 'organ', label: 'Brain neuron', fact: 'Your brain has about 86 billion neurons, the nerve cells that send signals.', radius: 2.2 });
-      const walk = (start, dir0, n, step, wob) => { const pts = [start.toArray()], p = start.clone(), d = dir0.clone(); for (let k = 0; k < n; k++) { d.x += R(-wob, wob); d.y += R(-wob, wob); d.z += R(-wob, wob); d.normalize(); p.addScaledVector(d, step); pts.push(p.toArray()); } return pts; };
-      for (let k = 0; k < 6; k++) {
-        const d0 = V().set(rand() - .5, rand() - .5, rand() - .5).normalize();
-        const pts = walk(V().copy(c).addScaledVector(d0, 1.0), d0, 6, R(1.4, 2.2), 0.5);
-        geos.push(extTube(pts, t => 0.42 * (1 - t) + 0.05, 7, 0.55, [0, ph + k * 0.13]));
-        const mid = V().fromArray(pts[3]), d1 = V().set(rand() - .5, rand() - .5, rand() - .5).normalize();
-        const sub = walk(mid, d1, 4, 1.4, 0.6); geos.push(extTube(sub, t => 0.2 * (1 - t) + 0.04, 6, 0.5, [5, ph + k * 0.21]));
-        sparks.push(V().fromArray(pts[pts.length - 1]), V().fromArray(sub[sub.length - 1]));
-      }
-      // the axon: long, gently curving away
-      const ad = V().copy(c).sub(P(i, dm, 0, 0)).normalize().addScaledVector(V().set(rand() - .5, rand() - .5, rand() - .5), 0.8).normalize();
-      const ax = walk(V().copy(c).addScaledVector(ad, 1.2), ad, 10, 3.6, 0.22);
-      geos.push(extTube(ax, t => 0.24 + 0.03 * Math.sin(t * 60), 8, 0.6, [0, ph]));
-    }
-    // astrocytes: star-shaped helper cells whose end-feet wrap the vessel (part of the blood-brain barrier)
-    for (let k = 0; k < 4; k++) {
-      const dm = -18 + k * 12, a = R(0, 6.283), c = P(i, dm, Math.cos(a) * 6.2, Math.sin(a) * 6.2);
-      const soma = blob(THREE, 0.9, 2, 0.2, 2.4, 9 + k); soma.translate(c.x, c.y, c.z);
-      soma.setAttribute('aSig', new THREE.BufferAttribute(new Float32Array(soma.attributes.position.count * 2).fill(-1), 2)); geos.push(soma);
-      for (let q = 0; q < 8; q++) {
-        let end;
-        if (q < 4) { const ea = a + R(-0.9, 0.9); end = P(i, dm + R(-4, 4), Math.cos(ea) * (rv + 0.2), Math.sin(ea) * (rv + 0.2)); }
-        else end = V().copy(c).add(V().set(R(-6, 6), R(-6, 6), R(-6, 6)));
-        const mid = V().lerpVectors(c, end, 0.5).add(V().set(R(-1, 1), R(-1, 1), R(-1, 1)));
-        geos.push(extTube([c.toArray(), mid.toArray(), end.toArray()], t => q < 4 ? 0.22 + 0.25 * Math.pow(t, 6) : 0.2 * (1 - t) + 0.03, 6, 0.5, [0, -1]));
-      }
-    }
-    const neuMat = tissue(THREE, U, { color: 0xb88ac8, rough: 0.36, clearcoat: 0.5, ccRough: 0.15, sss: 0xb050ff, sssAmt: 0.8, thin: 0.6,
-      rim: 0.9, rimCol: 0xe0b8ff, signal: true, sigCol: 0x7fe8ff, env: 0.9, emissive: 0x2a1040 });
-    add(g, new THREE.Mesh(mergeGeos(THREE, geos), neuMat));
-    const sc = sparks.map(() => new THREE.Color(rand() < 0.5 ? 0x8ff0ff : 0xffd27f));
-    g.add(drift(sparks, sparks, sc, 0.22, 0.06));
-    out[i] = { group: g, anchor: P(i, 6, 9, -7) };
-  }
-
-  /* ======================= 5. THE LIVER: hepatocyte plates seen through a fenestrated sinusoid ======================= */
-  {
-    const i = 5; seed(606); const g = group(i);
-    const cubeG = (() => { let gg = new THREE.BoxGeometry(1, 1, 1, 4, 4, 4).toNonIndexed(); gg = mergeVerts(THREE, gg); const p = gg.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), l = Math.hypot(x, y, z), n = noise3(x * 3, y * 3, z * 3) - 0.5; const f = 0.55; p.setXYZ(k, (x + (x / l * 0.62 - x) * f) * (1 + n * 0.1), (y + (y / l * 0.62 - y) * f) * (1 + n * 0.1), (z + (z / l * 0.62 - z) * f) * (1 + n * 0.1)); } gg.computeVertexNormals(); return gg; })();
-    const hepMat = tissue(THREE, U, { nmap: T.marrow.nmap, normal: 0.8, color: 0xffffff, rough: 0.5, clearcoat: 0.5, ccRough: 0.25, sss: 0xff6030, sssAmt: 0.6, thin: 0.5, rim: 0.15, rimCol: 0xffa070, env: 0.7 });
-    const hp = [0x8a3a26, 0x7c3020, 0x96462c, 0x70281c].map(c => new THREE.Color(c));
-    const cells = [];
-    for (let pl = 0; pl < 4; pl++) { const th = Math.PI / 4 + pl * Math.PI / 2; for (let row = 0; row < 4; row++) { const rho = 4.5 + row * 3.25; for (let dm = -27; dm <= 27; dm += 3.3) { const j = R(-0.3, 0.3); cells.push({ dm: dm + R(-0.3, 0.3), x: Math.cos(th + j * 0.05) * (rho + j), y: Math.sin(th + j * 0.05) * (rho + j), th }); } } }
-    const hm = new THREE.InstancedMesh(cubeG, hepMat, cells.length);
-    const mb = new THREE.Matrix4();
-    cells.forEach((c, k) => { const w = P(i, c.dm, c.x, c.y); basisAt(i, c.dm, B2); mb.makeBasis(B2.X, B2.Y, B2.T); qq.setFromRotationMatrix(mb); const q2 = new THREE.Quaternion().setFromAxisAngle(B2.T, c.th); qq.premultiply(q2); m4.compose(w, qq, sv.set(R(2.9, 3.3), R(1.6, 1.9), R(2.9, 3.4))); hm.setMatrixAt(k, m4); hm.setColorAt(k, hp[Math.floor(rand() * hp.length)]); });
-    add(g, hm);
-    // neighbouring sinusoids in the gaps between plates
-    const tubes = [];
-    for (let s = 0; s < 4; s++) { const th = s * Math.PI / 2, pts = []; for (let k = 0; k <= 8; k++) { const dm = -30 + k * 7.5, rho = 8.4 + Math.sin(k * 0.8 + s) * 0.6; pts.push(P(i, dm, Math.cos(th) * rho, Math.sin(th) * rho).toArray()); } tubes.push(extTube(pts, () => 1.9, 14)); }
-    add(g, new THREE.Mesh(mergeGeos(THREE, tubes), extMat));
-    // Kupffer cells (the liver's clean-up crew) clinging to the inside of our sinusoid
-    const kupMat = tissue(THREE, U, { color: 0xf0d8dc, rough: 0.5, clearcoat: 0.4, ccRough: 0.3, sss: 0xffa0b0, sssAmt: 0.8, rim: 0.4, rimCol: 0xfff0f0, env: 0.8 });
-    const kup = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.2, 2.0, 2.2, [1.3, 0.45, 1.0]), kupMat, 9);
-    for (let k = 0; k < 9; k++) { const dm = -22 + k * 5.5 + R(-2, 2), a = R(0, 6.283), rr = rAt(i, dm) - 0.32; const w = P(i, dm, Math.cos(a) * rr, Math.sin(a) * rr); const n = V().subVectors(P(i, dm, 0, 0), w).normalize(); qq.setFromUnitVectors(qY, n); m4.compose(w, qq, sv.set(0.9, 0.9, 0.9)); kup.setMatrixAt(k, m4); }
-    add(g, kup);
-    tgt(P(i, 5, Math.cos(Math.PI / 4) * 6.2, Math.sin(Math.PI / 4) * 6.2), g, { tag: 'organ', label: 'Liver cells (hepatocytes)', fact: 'The liver can regrow lost tissue. It is one of the few organs that can regenerate.', radius: 2.6 });
-    out[i] = { group: g, anchor: P(i, 14, 0, 6) };
-  }
-
-  /* ======================= 6. THE KIDNEY: inside a glomerulus, in Bowman's capsule ======================= */
-  {
-    const i = 6; seed(707); const g = group(i);
-    const cen = P(i, 0, 0, -2), RC = 21;
-    const capMat = tissue(THREE, U, { map: T.endo.map, nmap: T.endo.nmap, color: 0xffd2b0, rough: 0.4, clearcoat: 0.9, ccRough: 0.15, sss: 0xffa050, sssAmt: 1.1, thin: 0.6,
-      rim: 0.25, rimCol: 0xffd0a0, holes: true, caustic: true, causAmt: 0.5, side: THREE.BackSide, env: 0.9 });
-    // holes where our capillary passes through the capsule wall
-    let hk = 0;
-    for (const sgn of [-1, 1]) { let lo = 0, hi = 34 * sgn; for (let it = 0; it < 30; it++) { const mid = (lo + hi) / 2; if (P(i, mid, 0, 0).distanceTo(cen) < RC) lo = mid; else hi = mid; } const h = P(i, lo, 0, 0); capMat.userData.holes[hk++].set(h.x, h.y, h.z, rAt(i, lo) + 0.8); }
-    const capsule = new THREE.Mesh(new THREE.SphereGeometry(RC, 56, 36), capMat); capsule.position.copy(cen); add(g, capsule);
-    // the glomerular tuft: other capillary loops all around ours
-    const loops = [], podo = [], fs = [], fe = [], fc = [], gold = new THREE.Color(0xffd890);
-    for (let k = 0; k < 9; k++) {
-      const a0 = R(0, 6.283), pts = [];
-      for (let q = 0; q <= 7; q++) { const t = q / 7, dm = -13 + 26 * t, a = a0 + Math.sin(t * 3.1416) * R(1.2, 2.2) * (k % 2 ? 1 : -1), rho = 3.6 + Math.sin(t * 3.1416) * R(4, 10); pts.push(P(i, dm, Math.cos(a) * rho, Math.sin(a) * rho).toArray()); }
-      loops.push(extTube(pts, () => 1.25, 12, 0.5));
-      for (let q = 0; q < 5; q++) { const pp = V().fromArray(pts[1 + Math.floor(rand() * 6)]).add(V().set(R(-1, 1), R(-1, 1), R(-1, 1)).normalize().multiplyScalar(1.5)); podo.push(pp); }
-      for (let q = 0; q < 30; q++) { const pp = V().fromArray(pts[1 + Math.floor(rand() * 6)]); const d = V().subVectors(pp, cen).normalize(); fs.push(V().copy(pp).addScaledVector(d, 1.3)); fe.push(V().copy(pp).addScaledVector(d, R(6, 11)).add(V().set(R(-2, 2), R(-2, 2), R(-2, 2)))); fc.push(gold); }
-    }
-    add(g, new THREE.Mesh(mergeGeos(THREE, loops), extMat));
-    const podMat = tissue(THREE, U, { color: 0xf3d6c8, rough: 0.45, clearcoat: 0.4, ccRough: 0.3, sss: 0xffa080, sssAmt: 0.8, rim: 0.4, rimCol: 0xffe8d8, env: 0.8 });
-    const pm = new THREE.InstancedMesh(blob(THREE, 1, 3, 0.18, 2.0, 5.5, [1.2, 0.6, 1.0]), podMat, podo.length);
-    podo.forEach((p, k) => { qq.setFromAxisAngle(sv.set(rand() - .5, rand() - .5, rand() - .5).normalize(), rand() * 6); m4.compose(p, qq, sv.set(0.8, 0.8, 0.8)); pm.setMatrixAt(k, m4); });
-    add(g, pm);
-    g.add(drift(fs, fe, fc, 0.1, 0.07));
-    tgt(podo[Math.floor(podo.length / 2)].clone(), g, { tag: 'organ', label: 'Kidney filter (glomerulus)', fact: 'Each kidney has about a million of these filters, called nephrons.', radius: 2.2 });
-    out[i] = { group: g, anchor: P(i, 4, -7, 9) };
+    const H = { THREE, C, P, rAt, R, V, group, add, extTube, setStrand, drift, tgt, tissue, U, T, qq, q2: new THREE.Quaternion(), m4, sv, dv, qY, basisAt, B2, extMat, unitCyl };
+    out[2] = lungs(H, 2); out[4] = brain(H, 4); out[5] = liver(H, 5); out[6] = kidney(H, 6);
+    if (SET[10]) out[10] = muscle(H, 10);
   }
 
   /* ======================= 8. FINGERTIP: hairpin capillary loops in the dermal papillae, under the fingerprint ridges ======================= */
@@ -419,6 +323,11 @@ export function buildSets(C) {
     const im = new THREE.InstancedMesh(vg, vm, vil.length);
     vil.forEach((v, k) => { const base = P(i, v.dm, v.x * 1.6, v.y * 1.6), tip = P(i, v.dm + R(-1, 1), v.x * 0.7, v.y * 0.7); dv.subVectors(base, tip); const h = dv.length(); qq.setFromUnitVectors(qY, dv.normalize()); m4.compose(tip, qq, sv.set(R(1.1, 1.5), h, R(1.1, 1.5))); im.setMatrixAt(k, m4); });
     add(g, im);
+    // the lacteal: the pale lymph vessel in the core of our villus, right beside the capillary. Fat from food goes into it, not into the blood.
+    { const pts = []; for (let k = 0; k <= 8; k++) { const dm = -15 + k * 3.75; pts.push(P(i, dm, -(rAt(i, dm) + 1.15) * 0.8, -(rAt(i, dm) + 1.15) * 0.6 + 0.25 * Math.sin(k * 1.3)).toArray()); }
+      const lac = extTube(pts, t => 0.82 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)) + 0.12, 12, 0.7);
+      add(g, new THREE.Mesh(lac, tissue(THREE, U, { map: T.endo.map, nmap: T.endo.nmap, color: 0xfff2c8, rough: 0.35, sss: 0xffe890, sssAmt: 1.2, thin: 0.8, glow: 0x3a341c, rim: 0.5, rimCol: 0xfffbe0, env: 0.9 })));
+      tgt(P(i, 0, -(rAt(i, 0) + 1.15) * 0.8, -(rAt(i, 0) + 1.15) * 0.6), g, { tag: 'organ', label: 'Lacteal (lymph vessel)', fact: 'Fat from your food does not go straight into the blood. It enters this pale lymph vessel, called a lacteal, in the middle of each villus.', radius: 1.2 }); }
     out[i] = { group: g, anchor: P(i, 6, -4, 8) };
   }
 
@@ -449,7 +358,7 @@ export function buildSets(C) {
       const mesh = new THREE.Mesh(geo, vMat); mesh.morphTargetInfluences = [0]; mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh);
       // the thickened ridge (agger) where the cusps attach
       const ring = new THREE.Mesh(new THREE.TorusGeometry(ra, 0.16, 8, 48), vMat); ring.applyMatrix4(new THREE.Matrix4().makeBasis(BB.X, BB.Y, BB.T).setPosition(BB.p)); ring.frustumCulled = false; scene.add(ring);
-      cullables.push({ obj: mesh, test: () => inVis(seg.k, sV - 70, sV + 70) }); cullables.push({ obj: ring, test: () => inVis(seg.k, sV - 70, sV + 70) });
+      cullables.push({ obj: mesh, test: () => inVis(seg.k, sV - 24, sV + 24) }); cullables.push({ obj: ring, test: () => inVis(seg.k, sV - 24, sV + 24) });
       C.updates.push((dt, t) => {
         if (!mesh.visible) return;
         const d = C.route.seg === seg.k ? C.route.s - sV : 1e9;
