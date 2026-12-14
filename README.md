@@ -14,6 +14,10 @@ Static site on GitHub Pages (branch v3-site until merged). Pages: `/`, five ride
 - /inside-a-volcano/: inside a volcano VR, volcano virtual field trip
 - /inside-a-smartphone/: inside a smartphone VR, how a phone works
 - /inside-an-ant-colony/: ant colony VR, harvester ant
+- /inside-a-beehive/: inside a beehive VR, honey bee hive
+- /inside-a-car-engine/: inside a car engine VR, how a car engine works
+- /inside-an-atom/: inside an atom VR, quantum physics for kids
+- /inside-a-hurricane/: inside a hurricane VR, eye of a hurricane
 - /schools/: virtual field trip VR for schools, WebXR classroom
 - /mission/, /coming-soon/: brand and long-tail pages
 Next step: check volumes and ranking chance with a real tool before more content is written.

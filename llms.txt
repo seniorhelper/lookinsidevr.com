@@ -1,6 +1,6 @@
 # LookInsideVR
 
-> Free-while-in-beta virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone and an ant colony. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads. A madwackd.ai project.
+> Free-while-in-beta virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone, an ant colony, a beehive, a car engine, an atom and a hurricane. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads. A madwackd.ai project.
 
 LookInsideVR is headquartered in Denver, Colorado. Contact for schools: 1-800-481-8638.
 
@@ -10,6 +10,10 @@ LookInsideVR is headquartered in Denver, Colorado. Contact for schools: 1-800-48
 - [Inside a Volcano](https://www.lookinsidevr.com/inside-a-volcano/): Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock.
 - [Inside a Smartphone](https://www.lookinsidevr.com/inside-a-smartphone/): Become an electric signal and ride from the battery across the circuit board, through the processor, onto the screen and out the antenna.
 - [Inside an Ant Colony](https://www.lookinsidevr.com/inside-an-ant-colony/): Follow a red harvester ant into her underground colony: seed field, tunnels, granary, nursery and queen. VR or screen.
+- [Inside a Beehive](https://www.lookinsidevr.com/inside-a-beehive/): Ride a honey bee from a wildflower into her hive: the waggle dance, the brood nest, the queen and honey being made.
+- [Inside a Car Engine](https://www.lookinsidevr.com/inside-a-car-engine/): Ride a puff of air through a running gasoline engine: air filter, camshafts, crankcase, spark and flame, catalytic converter and muffler.
+- [Shrink to the Size of an Atom](https://www.lookinsidevr.com/inside-an-atom/): Shrink from a grain of salt into an atom, its nucleus and a proton, then see quantum ideas in a lab: interference, tunneling and uncertainty.
+- [Inside a Hurricane](https://www.lookinsidevr.com/inside-a-hurricane/): Fly a small research glider from the warm sea that feeds a hurricane through its rain bands into the calm eye, high above the spiral and on to landfall.
 
 ## Coming soon (no release dates)
 - [Inside the Old West, Inside the Time of the Dinosaurs, Inside a Blue Whale](https://www.lookinsidevr.com/coming-soon/): teaser facts with sources.
@@ -25,4 +29,4 @@ LookInsideVR is headquartered in Denver, Colorado. Contact for schools: 1-800-48
 - Seated design with comfort settings: three speeds, comfort frame, smoothed turns.
 - No flashing or strobing lights in any ride.
 - All 3D models, art, characters and sounds are original.
-- NGSS alignment: MS-LS1-3, HS-LS1-2 (body); MS-LS1-6, MS-ESS2-4 (tree); MS-ESS2-1, MS-ESS2-2, MS-ESS3-2 (volcano); MS-PS4-3, HS-PS4-2 (smartphone); 3-LS2-1, 4-LS1-1, MS-LS2-2 (ant colony).
+- NGSS alignment: MS-LS1-3, HS-LS1-2 (body); MS-LS1-6, MS-ESS2-4 (tree); MS-ESS2-1, MS-ESS2-2, MS-ESS3-2 (volcano); MS-PS4-3, HS-PS4-2 (smartphone); 3-LS2-1, 4-LS1-1, MS-LS2-2 (ant colony); 3-LS2-1, 4-LS1-1, MS-LS1-4 (beehive); MS-PS1-1, MS-PS1-4 (atom); MS-ESS2-5, MS-ESS3-2 (hurricane).

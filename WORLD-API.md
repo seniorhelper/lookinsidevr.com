@@ -12,10 +12,10 @@ Goal of v2: each ride must feel like *being inside a real place*, not a tube. Re
 
 Never edit outside your area. If you need an engine change, write it in `js/worlds/<id>/NEEDS-FROM-ENGINE.md` and work around it locally.
 
-World ids: `phone`, `volcano`, `body`, `tree`, `ant` (new: red ant colony).
+World ids: `phone`, `volcano`, `body`, `tree`, `ant`, `bee`, `engine`, `atom`, `hurricane` (v4: beehive, car engine, atom, hurricane; module only, no classic entry).
 
 ## How the engine loads you
-`/play/?w=<id>` → engine does `import('./worlds/<id>/world.js')` and merges `default` over the classic v1 entry in `js/worlds.js` (if any). `?classic=1` forces the old v1 tube. If your file is missing, the classic world runs. If your `build` throws, the engine logs the error and reloads with `?classic=1`. A world with no classic entry (`ant`) and no module shows a "This world is still being built" card instead of falling back to another world's facts.
+`/play/?w=<id>` → engine does `import('./worlds/<id>/world.js')` and merges `default` over the classic v1 entry in `js/worlds.js` (if any). `?classic=1` forces the old v1 tube. If your file is missing, the classic world runs. If your `build` throws, the engine logs the error and reloads with `?classic=1`. A world with no classic entry (`ant`, `bee`, `engine`, `atom`, `hurricane`) and no module shows a "This world is still being built" card instead of falling back to another world's facts.
 
 ## What `js/worlds/<id>/world.js` exports
 ```js
