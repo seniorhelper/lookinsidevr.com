@@ -963,6 +963,7 @@ async function setupXR() {
 }
 setupXR();
 vrBtn.addEventListener('click', async () => {
+  if (window.VRPass && !VRPass.ok(WORLD_ID)) { VRPass.ask(null, null); return; }   // VR pass, asleep until Jan 1 2027
   startAudio();
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['hand-tracking'] });
@@ -976,7 +977,7 @@ vrBtn.addEventListener('click', async () => {
     if (refSpace && refSpace.addEventListener) refSpace.addEventListener('reset', () => { autoRecenterT = 0.4; });
   } catch (e) { note.textContent = 'Could not start VR: ' + e.message; }
 });
-screenBtn.addEventListener('click', () => { startAudio(); overlay.hidden = true; });
+screenBtn.addEventListener('click', () => { if (window.VRPass && !VRPass.ok(WORLD_ID)) { VRPass.ask(null, null); return; } startAudio(); overlay.hidden = true; });
 document.getElementById('back-btn').addEventListener('click', () => { overlay.hidden = false; });
 
 /* desktop / phone look controls */
