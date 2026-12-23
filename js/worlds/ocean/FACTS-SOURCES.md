@@ -1,6 +1,6 @@
 # Inside the Ocean: Coral Reef Dive — facts and sources
 
-Every factual line in the ride comes from the lead's verified list (/home/claude/briefs/OCEAN-FACTS.md, 2026-12-21),
+Every factual line in the ride comes from the lead's verified list,
 reworded for kids with the meaning kept. Codes in brackets are the ones used in comments in `stops.js`.
 Anything not listed below is a plain description of what the rider sees in the ride (no outside source needed).
 

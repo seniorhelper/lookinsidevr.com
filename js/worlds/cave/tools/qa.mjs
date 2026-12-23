@@ -1,5 +1,5 @@
 // Headless QA for the cave world. Run from the repo root, inside the shared Chrome lock:
-//   flock -w 1500 /home/claude/chrome.flock timeout 280 node js/worlds/cave/tools/qa.mjs <outDir> <plan.json>
+//   flock -w 1500 /tmp/chrome.flock timeout 280 node js/worlds/cave/tools/qa.mjs <outDir> <plan.json>
 // Needs the site served on LIV_PORT (default 8771). Launches its own muted headless Chrome (software GL) and closes it.
 // plan.json: [{ "js": "...", "wait": ms, "name": "shot-name" }, ...]  (js runs in the page; name = screenshot file)
 import fs from 'fs';

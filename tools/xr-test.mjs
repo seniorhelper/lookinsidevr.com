@@ -7,7 +7,7 @@
 import { launch, wait } from './cdp.mjs';
 import { readFileSync, mkdirSync } from 'node:fs';
 const BASE = process.argv[2] || 'http://localhost:8784', WORLDS = (process.argv[3] || 'body').split(','), OUT = process.argv[4];
-const IWER = process.env.LIV_IWER || '/home/claude/work/engine/node_modules/iwer/build/iwer.min.js', LAYERS = !!process.env.LIV_LAYERS;
+const IWER = process.env.LIV_IWER || './node_modules/iwer/build/iwer.min.js', LAYERS = !!process.env.LIV_LAYERS;
 if (OUT) mkdirSync(OUT, { recursive: true });
 const inject = readFileSync(IWER, 'utf8') + `;(() => { const d = new IWER.XRDevice(IWER.metaQuest3, { stereoEnabled: true, ipd: 0.063 }); d.installRuntime({ forceInstall: true, polyfillLayers: ${LAYERS} }); d.stereoEnabled = true; d.ipd = 0.063;
   window.__xrd = d; window.__xrs = null; window.__hz = [];

@@ -2,7 +2,7 @@
 // Shown in the "Behind me" view when a world has no avatar() of its own. Original geometry made here, no files.
 // 4 draw calls, about 3k triangles. Origin = the rider's eyes, -Z = ride direction, +Y = up.
 import * as THREE from 'three';
-import { softMat } from '../decor.js?v=6.0';   // same ?v= as js/app.js, or decor.js would load twice
+import { softMat } from '../decor.js?v=6.1';   // same ?v= as js/app.js, or decor.js would load twice
 
 function merge(list) {   // join simple geometries (position + normal) into one draw call
   let n = 0; const parts = list.map(g => { const q = g.index ? g.toNonIndexed() : g; n += q.attributes.position.count; return q; });
