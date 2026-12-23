@@ -46,6 +46,7 @@ function phoneMap(ctx, w, h) {
 
 // Every world id the play page accepts, in menu order (?w= is checked against this list before it is used in an import path).
 // Module-only worlds (no classic entry below) show a "still being built" card until js/worlds/<id>/world.js exists.
+// `look` marks two looks of the same ride (id reef = Realistic, id ocean = Cartoon): menus list it once, the start card shows a switch.
 export const WORLD_LIST = [
   { id: 'body', short: 'Human Body', page: '/human-body/' },
   { id: 'tree', short: 'Tree', page: '/inside-a-tree/' },
@@ -57,7 +58,10 @@ export const WORLD_LIST = [
   { id: 'atom', short: 'Atom', page: '/inside-an-atom/' },
   { id: 'hurricane', short: 'Hurricane', page: '/inside-a-hurricane/' },
   { id: 'guineapig', short: 'Guinea Pig Home', page: '/inside-a-guinea-pig-home/' },
-  { id: 'ocean', short: 'Ocean Reef', page: '/inside-the-ocean/' }
+  { id: 'reef', short: 'Ocean Reef', page: '/inside-the-ocean/', look: 'Realistic' },
+  { id: 'ocean', short: 'Ocean (Cartoon)', page: '/inside-the-ocean/', look: 'Cartoon' },
+  { id: 'garden', short: 'Garden', page: '/inside-a-garden/' },
+  { id: 'cave', short: 'Crystal Cave', page: '/inside-a-crystal-cave/' }
 ];
 
 export const WORLDS = {

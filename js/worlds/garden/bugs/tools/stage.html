@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>Garden bugs, staged (test page)</title><style>body{margin:0;background:#888}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three'; import { testScene } from './scene.js'; import { buildBugs } from '../index.js';
+import { ANCHORS, STEM, BIGLEAF, WEB, DAISY, BFLOWER, LIGHT } from '../../anchors.js'; import { groundH, routePoints } from '../../path.js';
+const { renderer, scene, camera, ground, env } = testScene(innerWidth, innerHeight, LIGHT);
+{ const p = ground.geometry = new THREE.PlaneGeometry(240, 240, 240, 240).rotateX(-Math.PI / 2), a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, groundH(a.getX(i), a.getZ(i))); p.computeVertexNormals(); }
+const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7, side: 2 }), mk = (g, c) => { const m = new THREE.Mesh(g, M(c)); scene.add(m); return m; };
+mk(new THREE.CylinderGeometry(STEM.r, STEM.r, STEM.y1 - STEM.y0, 24), '#4d7a26').position.set(STEM.x, (STEM.y0 + STEM.y1) / 2, STEM.z);
+{ const l = mk(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), '#4f8428'); l.scale.set(BIGLEAF.rx, 1, BIGLEAF.rz); l.rotation.y = BIGLEAF.yaw; l.position.set(BIGLEAF.c[0], 20.6, BIGLEAF.c[2]); }
+for (const [F, col] of [[DAISY, '#f4f2ea'], [BFLOWER, '#c777b8']]) { const n = new THREE.Vector3(...F.n).normalize(), g = new THREE.Group(); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); const y = F === DAISY ? 27.9 : 30.1; g.position.set(F.c[0], y, F.c[2]); const a = new THREE.Mesh(new THREE.CircleGeometry(F.r, 40).rotateX(-Math.PI / 2), M(col)); a.position.y = -.25; const d = new THREE.Mesh(new THREE.CylinderGeometry(F.disc || F.r * .95, F.r * .9, .5, 32), M(F === DAISY ? '#e0a818' : '#b45fa8')); d.position.y = -.25; g.add(a, d); scene.add(g); }
+{ const n = new THREE.Vector3(...WEB.n).normalize(); for (let i = 1; i < 14; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(WEB.r * i / 14, .012, 4, 40), new THREE.MeshBasicMaterial({ color: '#e8e8e0' })); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); m.position.set(...WEB.c); scene.add(m); } }
+const B = await buildBugs({ scene, camera, renderer, THREE }, env); let t = 0; const by = id => B.targets.find(x => x.id === id).obj;
+const sim = (s, dt = 1 / 30) => { for (let i = 0, n = Math.max(1, Math.round(s / dt)); i < n; i++) { t += dt; env.uniforms.uTime.value = t; B.kit.group.updateMatrixWorld(); B.update(dt, t, 0); } };
+const ren = () => { renderer.render(scene, camera); return renderer.info.render.calls + ' calls ' + renderer.info.render.triangles + ' tris, programs ' + renderer.info.programs.length; };
+window.__t = { B, THREE, camera, scene, renderer, sim, ren,
+  stop(id, s = 6, fov = 60) { const A = ANCHORS[id]; camera.fov = fov; camera.position.set(...A.eye); camera.lookAt(...A.pos); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); sim(s); return ren(); },
+  close(id, off, s = .1, fov = 40, y = 0) { const p = new THREE.Vector3(); camera.updateMatrixWorld(); by(id).getWorldPosition(p); if (by(id).matrixAutoUpdate === false) p.setFromMatrixPosition(by(id).matrix); camera.position.copy(p).add(new THREE.Vector3(...off)); p.y += y; camera.lookAt(p); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); sim(s); return ren(); },
+  seek(id, x) { const o = B.animals.find(q => q.h && q.h.root === by(id)); (o || {}).seek?.(x); return 1; } };
+// rider clearance: walks the route at 400 points while the animals live, measures the nearest animal surface to the eye
+window.__t.clear = (speed = 2.2) => { const P = new THREE.CatmullRomCurve3(routePoints().map(p => new THREE.Vector3(...p)), true, 'catmullrom', .5); P.arcLengthDivisions = 2000; const L = P.getLength(), v = new THREE.Vector3(), I = new THREE.Matrix4(), best = {}; let all = 9;
+  for (let i = 0; i < 400; i++) { P.getPointAt(i / 400, camera.position); camera.updateMatrixWorld(); sim(L / 400 / speed, .05); B.kit.group.updateMatrixWorld(true);
+    B.kit.group.traverseVisible(o => { if (!o.isMesh || o === B.kit.shadows || o === B.kit.fans) return; const A = o.geometry.attributes.position; if (o.isInstancedMesh) { for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, I); v.setFromMatrixPosition(I); const r = o.userData.r || .5, d = v.distanceTo(camera.position) - r; const n = 'herd' + o.id; if (!(best[n]?.[0] < d)) best[n] = [+d.toFixed(2), i]; } return; }
+      if (o.isSkinnedMesh) { v.setFromMatrixPosition(o.matrixWorld); if (v.distanceTo(camera.position) > 16) return; } let n = 'mesh' + o.id; for (const t of B.targets) { let q = o; while (q) { if (q === t.obj) n = t.id; q = q.parent; } }
+      for (let k = 0; k < A.count; k += o.isSkinnedMesh ? 37 : 11) { v.fromBufferAttribute(A, k); if (o.isSkinnedMesh) o.applyBoneTransform(k, v); v.applyMatrix4(o.matrixWorld); const d = v.distanceTo(camera.position); if (!(best[n]?.[0] < d)) best[n] = [+d.toFixed(2), i]; } }); }
+  return JSON.stringify(best) + ' route ' + L.toFixed(0) + ' m'; };
+window.__ready = true;
+</script>

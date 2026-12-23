@@ -1,6 +1,6 @@
 # lookinsidevr.com
 
-Static site on GitHub Pages (branch v3-site until merged). Pages: `/`, eleven ride pages (human body, tree, volcano, smartphone, ant colony, beehive, car engine, atom, hurricane, guinea pig home, ocean reef), `/schools/`, `/mission/`, `/coming-soon/`, `/report-a-bug/`, `/for-ai-agents/`, `404.html`. Agent files: `llms.txt`, `llms-full.txt`, `robots.txt`, `sitemap.xml`, `.well-known/security.txt`.
+Static site on GitHub Pages (branch v3-site until merged). Pages: `/`, thirteen ride pages (garden, crystal cave, human body, tree, volcano, smartphone, ant colony, beehive, car engine, atom, hurricane, guinea pig home, ocean reef with Realistic `?w=reef` and Cartoon `?w=ocean`), `/credits/`, `/schools/`, `/mission/`, `/coming-soon/`, `/report-a-bug/`, `/for-ai-agents/`, `404.html`. Agent files: `llms.txt`, `llms-full.txt`, `robots.txt`, `sitemap.xml`, `.well-known/security.txt`.
 
 ## Security notes
 - Every page has a Content-Security-Policy meta tag (script-src 'self', no inline scripts, object-src 'none', base-uri 'self', form-action 'none'; style-src allows 'unsafe-inline' because pages use small style attributes). Menu and school-form scripts live in `/s/` (`menu.js`, `lead.js`). Only `/schools/` allows `connect-src` and `form-action` to `https://clients.eyetoad.com` (Lead Net); every other page keeps `form-action 'none'`. Lead Net must list lookinsidevr.com and www.lookinsidevr.com as allowed sites on the server before live submissions work. Meta CSP cannot set frame-ancestors or HTTP headers (GitHub Pages limit).
@@ -9,6 +9,8 @@ Static site on GitHub Pages (branch v3-site until merged). Pages: `/`, eleven ri
 
 ## SEO target keywords (search volumes UNVERIFIED, no keyword tool was used)
 - Home: "inside the human body VR", "virtual field trip VR", "free VR for kids", "WebXR education"
+- /inside-a-garden/: inside a garden VR, bug VR for kids
+- /inside-a-crystal-cave/: crystal cave VR, cave virtual field trip
 - /human-body/: inside the human body VR, red blood cell VR
 - /inside-a-tree/: inside a tree VR, how trees move water
 - /inside-a-volcano/: inside a volcano VR, volcano virtual field trip
@@ -40,7 +42,8 @@ Old West (Kansas Historical Society, https://www.kansashistory.gov/p/the-chishol
 - "No analytics/tracking": checked by searching play/ and js/ for fetch, beacon, gtag, analytics; only local asset fetches found (2026-11-30).
 - "Tested on Quest 3 at 90 FPS": only the ant world is measured (FPS 89 to 91, GPU 77 to 97 percent, per WORLD-API.md). The mission page says so. Re-measure other worlds before claiming more.
 - Mission mode and "see yourself" copy assumes the v3 engine ships them.
-- The site images are original (SVG drawings in /img/ plus in-headset screenshots).
+- `/img/` holds original SVG drawings and screenshots of the rides. Screenshots of the garden, cave and Realistic ocean rides show openly licensed models and textures.
+- Credits: every third-party model, texture and code library must appear on `/credits/`, built from `js/worlds/*/ASSET-CREDITS.md` and `js/worlds/*/*/ASSET-CREDITS.md` plus `/vendor/`. Update the page whenever those files change. Do not claim on any page that all art is original.
 
 ## Not possible on GitHub Pages (needs Cloudflare or an own host)
 HTTP headers: Strict-Transport-Security (HSTS preload), X-Content-Type-Options, frame-ancestors / X-Frame-Options, Permissions-Policy, Referrer-Policy as a header (a meta tag is used), COOP/COEP. Custom 404 status codes and redirects are also limited.

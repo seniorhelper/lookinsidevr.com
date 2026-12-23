@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Bug gallery (test page)</title><style>body{margin:0;background:#888}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three'; import { Kit, Hero, Herd, S100 } from '../core.js'; import * as LOOK from '../looks.js';
+import { testScene } from './scene.js';
+const { renderer, scene, camera, env } = testScene(); const kit = new Kit({ scene }, env);
+const H = {}; let cur = null, t = 0;
+window.__g = { async show(name, clip = null, time = 0, cam = [1.2, .8, 1.6], tgt = [0, .3, 0], fov = 40) {
+  if (cur) cur.show(false); if (!H[name]) H[name] = new Hero(kit, await kit.load(name), LOOK.LOOKS[name] || {}); cur = H[name]; cur.show(true); if (clip) { cur.weights({ [clip]: 1 }); cur.act[clip].time = time; } cur.mixer.update(0); cur.pos.set(0, 0, 0); cur.place();
+  kit.begin(); kit.shadow(cur.pos, cur.up, cur.fwd, (cur.shadowLen || 1.2), 1, .5); kit.end();
+  camera.fov = fov; camera.position.fromArray(cam); camera.lookAt(...tgt); camera.updateProjectionMatrix(); renderer.render(scene, camera); return Object.keys(cur.act).join() + ' ' + renderer.info.render.triangles + ' calls ' + renderer.info.render.calls; } };
+window.__g.cur = () => cur;
+window.__ready = true;
+</script>

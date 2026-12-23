@@ -1,0 +1,10 @@
+# Sources for the facts in stops.js
+grass: Hoverflies (flower flies) look like bees but have one pair of wings, not two, plus short stubby antennae and big eyes. Their young often eat aphids. [UC Davis Arboretum]
+ants: Aphids make a sugary waste called honeydew. Some ants collect it, protect the aphids, and even carry them to another plant. [Univ. of Arizona Extension; Bug of the Week]
+leaflitter: Pillbugs and sowbugs are crustaceans, closer to shrimp and lobsters than to insects, and breathe with gills that must stay damp. [Texas A&M; Missouri Dept. of Conservation; PBS] Pillbugs can roll into a ball, sowbugs cannot. They recycle dead leaves. [Univ. of Maryland Extension] Earthworms dig tunnels that let water and roots through, and leave rich casts. [USDA ARS; USDA NRCS]
+stem: A lady beetle can eat about 50 aphids a day and around 5,000 in its life. [UC ANR Bug Squad]
+leaf: A garden snail scrapes food with a radula, a ribbon with thousands of tiny teeth. [NHM Los Angeles County] It glides on a layer of mucus using waves of muscle in its one foot. [Missouri Dept. of Conservation]
+web: Orb webs carry tiny sticky glue droplets along the thread. [Univ. of Maryland Entomology] Spider silk is among the strongest natural materials. [Univ. of Maryland Entomology] Spiders make silk in the abdomen; they can make several kinds. [WSU Tree Fruit]
+flower: A daisy is not one flower but well over 100 tiny ones packed together: each white "petal" is a flower and the yellow center is many more. [Plantlife] Bumblebees beat their wings 130 or more times a second; the shaking can knock pollen loose (buzz pollination). [Live Science, citing the National Wildlife Federation]
+butterfly: Butterfly wings are clear underneath, covered with thousands of tiny colored scales. [Lewis Ginter Botanical Garden] Many butterflies taste with their feet. [National Geographic Kids; Smithsonian]
+sky: Most butterflies top out at about 12 mph / 19 km/h. [National Wildlife Federation; Nat Geo Kids] About 70% of flowering plants need help moving pollen from plant to plant. [Smithsonian National Zoo]

@@ -1,7 +1,7 @@
 # LookInsideVR: full facts for every ride
 
 Site: https://www.lookinsidevr.com/ . Free through Dec 31, 2026. Made for ages 10 and up. No account, no install, no ads. Headquartered in Denver, Colorado. Licensing and custom worlds for schools, museums and libraries: 1-800-481-8638 (https://www.lookinsidevr.com/schools/).
-Updated 2026-12-20. Every ride page lists its sources; facts below are copied from those pages.
+Updated 2026-12-23. Every ride page lists its sources; facts below are copied from those pages.
 
 ## How to start any ride
 1. Open the ride's play link (pattern: https://www.lookinsidevr.com/play/?w=<id>) in the Meta Quest Browser, or in Chrome, Edge, Safari or Firefox on a phone, tablet or computer.
@@ -678,3 +678,243 @@ The ride has ten stops: 1. The giant kitchen (Shrink to guinea pig size. Guinea 
 - VCA Animal Hospitals (https://vcahospitals.com/know-your-pet/guinea-pigs-owning)
 - San Diego Humane Society (https://www.sdhumane.org/resources/guinea-pig-care/)
 
+## Inside a Garden
+- Page: https://www.lookinsidevr.com/inside-a-garden/
+- Play: https://www.lookinsidevr.com/play/?w=garden
+- You are: a rider 1 centimeter tall
+- Summary: Shrink to 1 centimeter tall and ride past ants, a snail, a spider web and a bumblebee.
+
+### Route
+1. Down in the dirt: You are 1 centimeter tall, and soil crumbs are boulders.
+2. The grass forest: A hoverfly that only looks like a bee.
+3. The ant highway: Ants, aphids and sweet honeydew.
+4. Under the leaf litter: Pillbugs, earthworms and a big, quiet toad.
+5. The ladybug and the aphids: Climb a stem and watch lunch happen.
+6. The snail on the leaf: One foot and thousands of tiny teeth.
+7. The dewy web: An orb weaver waits for a tremble.
+8. The bumblebee on the daisy: A flower made of many flowers.
+9. The butterfly: Sunlight through colorful wings.
+10. Above the garden: Fly over the flowers, then glide home.
+
+### Facts
+
+**Life in the soil**
+- One teaspoon of soil can hold more microbes than there are people on Earth.
+- Most life in soil is in the top 5 centimeters (2 inches).
+- Source: Natural History Museum, London (https://nhm.ac.uk/discover/life-in-soil.html); Smithsonian Forces of Change
+
+**A fly in a bee costume**
+- Hoverflies, also called flower flies, look like bees but have one pair of wings, not two.
+- They have short, stubby antennae and big eyes. Their young often eat aphids.
+- Source: UC Davis Arboretum (https://arboretum.ucdavis.edu/node/4086)
+
+**Ants and aphids**
+- Aphids make a sugary waste called honeydew.
+- Some ants collect it, protect the aphids and even carry them to another plant.
+- Source: University of Arizona Extension (https://extension.arizona.edu/publication/aphids-byg); Bug of the Week
+
+**Pillbugs are not insects**
+- Pillbugs and sowbugs are crustaceans, closer to shrimp and lobsters than to insects. Their gills must stay damp.
+- A pillbug can roll into a ball. A sowbug cannot. Both recycle dead leaves.
+- Source: University of Maryland Extension (https://extension.umd.edu/resource/pillbugs-and-sowbugs); Missouri Department of Conservation (https://mdc.mo.gov/discover-nature/field-guide/pillbugs-and-sowbugs-land-isopods); Texas A&M; PBS
+
+**Earthworm tunnels**
+- Earthworms dig tunnels that let water and roots through, and they leave rich castings behind.
+- Source: USDA Agricultural Research Service (https://agresearchmag.ars.usda.gov/1995/may/worms); USDA Natural Resources Conservation Service (https://www.nrcs.usda.gov/sites/default/files/2022-10/Earthworms.pdf)
+
+**Ladybug appetite**
+- A lady beetle can eat about 50 aphids a day and around 5,000 in its life.
+- Source: UC Agriculture and Natural Resources: Bug Squad (https://ucanr.edu/blog/bug-squad/article/how-much-do-lady-beetles-love-aphids)
+
+**How a snail eats and moves**
+- A garden snail scrapes food with a radula, a ribbon with thousands of tiny teeth.
+- It glides on mucus, using waves of muscle in its one foot.
+- Source: Natural History Museum of Los Angeles County (https://nhm.org/stories/microscopic-look-snail-jaws); Missouri Department of Conservation: land snails (https://mdc.mo.gov/discover-nature/field-guide/land-snails-and-slugs)
+
+**Orb webs and silk**
+- Orb webs carry tiny sticky droplets of glue along the thread. Spider silk is among the strongest natural materials.
+- Spiders make silk in the abdomen and can make several kinds.
+- Source: University of Maryland Entomology (https://entomology.umd.edu/news/-spiders-its-all-about-the-glue); Washington State University Tree Fruit
+
+**Daisies and bumblebees**
+- A daisy is well over 100 tiny flowers packed together. Each white "petal" is a flower, and the yellow center is many more.
+- Bumblebees beat their wings 130 or more times a second. The shaking can knock pollen loose, called buzz pollination.
+- Source: Plantlife; Live Science (https://www.livescience.com/57509-bumblebee-facts.html)
+
+**Butterfly wings and feet**
+- Butterfly wings are clear underneath, covered with thousands of tiny colored scales.
+- Many butterflies taste with their feet.
+- Source: Lewis Ginter Botanical Garden (https://www.lewisginter.org/butterflies-have-scales-really/); National Geographic Kids; Smithsonian
+
+**Flight and pollen**
+- Most butterflies top out at about 12 miles per hour (19 kilometers per hour).
+- About 70 percent of flowering plants need help moving pollen from plant to plant.
+- Source: National Wildlife Federation (https://blog.nwf.org/2014/05/ten-fabulous-facts-about-butterflies-a-wildlife-gardens-best-friend/); Smithsonian's National Zoo (https://nationalzoo.si.edu/node/16590)
+
+### Questions
+- How small am I on the ride? You are 1 centimeter tall, about as tall as a fingernail is wide. Grass blades tower over you and soil crumbs look like boulders.
+- Which animals will I meet? Look for a ground beetle, a hoverfly, ants and aphids, pillbugs, an earthworm, a toad, a ladybug, a snail, an orb-weaver spider, a bumblebee, a monarch butterfly and a dragonfly.
+- Are pillbugs insects? No. Pillbugs are crustaceans, closer to shrimp and lobsters than to insects, and they breathe with gills that must stay damp.
+- Is it free? It is free until midnight Mountain Time on December 31, 2026. After that it opens with the VR All-Access Pass. No ads.
+- Do I need a VR headset? No. It runs in the Meta Quest Browser and also on a phone, tablet or computer screen. It is seated and hands-free.
+- Is there any flashing? No. There are no strobes or flashes in the ride. It is made for ages 10 and up, and younger children can ride on a screen with a grown-up.
+
+## Inside a Crystal Cave
+- Page: https://www.lookinsidevr.com/inside-a-crystal-cave/
+- Play: https://www.lookinsidevr.com/play/?w=cave
+- You are: a raindrop
+- Summary: Follow a raindrop into a cave with stone columns, glow-worms and giant crystals.
+
+### Route
+1. Rain on the forest: Follow the drops into a mossy sinkhole.
+2. Down through the rock: Limestone layers and hanging tree roots.
+3. The dripping hall: Soda straws and one drop at a time.
+4. The hall of columns: Stalactites and stalagmites meet.
+5. Stone curtains: Flowstone, draperies and cave bacon.
+6. The mirror river: Still water draws the ceiling upside down.
+7. The living stars: Glow-worms shine overhead.
+8. The shell wall: Ancient shell shapes held in the rock.
+9. The crystal chamber: Huge beams of clear gypsum.
+10. Back to the light: Rise with the mist into the open sky.
+
+### Facts
+
+**How water opens a cave**
+- Rain seeping through soil picks up carbon dioxide and becomes a weak acid that dissolves limestone.
+- When it reaches cave air, the gas escapes and the mineral calcite is left behind.
+- Source: National Park Service: Oregon Caves (https://www.nps.gov/orca/learn/nature/speleothems.htm)
+
+**Top and ground**
+- Stalactites hang from the ceiling. Stalagmites grow up from the floor. Remember: T for top, G for ground.
+- Source: National Park Service: Ozark (https://www.nps.gov/ozar/learn/education/speleothems.htm)
+
+**One drop to start**
+- A stalactite starts as one drop full of minerals. Thin, hollow ones are called soda straws.
+- Typical growth is about 0.1 millimeter (0.004 inch) a year.
+- Source: National Park Service: Great Basin (https://www.nps.gov/grba/learn/nature/speleothems-cave-formations.htm); Wikipedia: Stalactite; EBSCO Research Starters (https://www.ebsco.com/research-starters/science/stalactites-and-stalagmites)
+
+**Curtains and cave bacon**
+- Water running down walls and floors leaves sheets of stone called flowstone. Hanging curtains are draperies, and striped ones are nicknamed cave bacon.
+- Thin mineral rafts can form on still pools.
+- Source: National Park Service: Oregon Caves (https://www.nps.gov/orca/learn/nature/speleothems.htm); National Park Service: Great Basin (https://www.nps.gov/grba/learn/nature/speleothems-cave-formations.htm)
+
+**Look, do not touch**
+- A touch can break or permanently damage cave formations. Broken ones may take centuries to regrow.
+- Source: National Park Service: Mammoth Cave (https://www.nps.gov/maca/learn/nature/stalactites-stalagmites-and-cave-formations.htm)
+
+**Glow-worms are young flies**
+- New Zealand glow-worms are not worms. They are the larvae of a fly called a fungus gnat (Arachnocampa luminosa).
+- Their blue-green light is a lure. Small flying insects come to it, stick to hanging silk threads and are pulled up.
+- Source: Te Ara, the Encyclopedia of New Zealand (https://teara.govt.nz/en/glow-worms); PLOS One (PMC5156358) (https://pmc.ncbi.nlm.nih.gov/articles/PMC5156358)
+
+**Fishing lines of silk**
+- Each thread carries evenly spaced sticky droplets. Still, damp air keeps the threads from tangling.
+- Hundreds of larvae can live side by side on one cave roof. They grow to 3 to 4 centimeters.
+- Source: Scientific American; Te Ara, the Encyclopedia of New Zealand (https://teara.govt.nz/en/glow-worms)
+
+**The Cave of Crystals**
+- The real cave is in Naica, Mexico, about 300 meters (1,000 feet) underground. Two miners found it in 2000 while digging a tunnel.
+- Its crystals are gypsum, and the clear kind is called selenite. The largest beams reach about 11 meters (36 feet).
+- Source: National Geographic: the giant crystal cave (https://www.nationalgeographic.com/science/article/giant-crystal-cave-mexico-mystery-solved)
+
+**Why they grew so big**
+- The cave was full of mineral-rich water near 58 °C (136 °F) for a very long time. That steady heat let a few giant crystals grow instead of many small ones.
+- A nearby, shallower cave, the Cave of Swords, cooled faster. It has many more crystals that are much smaller, about 1 meter long.
+- Source: National Geographic: the giant crystal cave (https://www.nationalgeographic.com/science/article/giant-crystal-cave-mexico-mystery-solved); Peer-reviewed study (PMC6311688) (https://pmc.ncbi.nlm.nih.gov/articles/PMC6311688)
+
+**The slowest growth measured**
+- One estimate is about a billionth of a meter a day. A crystal 1 meter thick could need roughly 500,000 to 1 million years.
+- The crystals only grew under water, so growth stopped when the mine pumped the water out. The drained cave is dangerously hot and humid for people.
+- Source: Phys.org, 2011 (https://phys.org/news/2011-09-slowest-crystal-growth.html); NBC News (https://www.nbcnews.com/id/wbna44505528)
+
+**Soft stone**
+- Gypsum is a soft mineral. It is also the main ingredient in drywall.
+- Source: JSTOR Daily (https://daily.jstor.org/exploring-mexicos-otherworldly-cave-of-crystals/); National Geographic: the giant crystal cave (https://www.nationalgeographic.com/science/article/giant-crystal-cave-mexico-mystery-solved)
+
+### Questions
+- Is this a real cave? This ride brings real cave wonders from different caves around the world together in one cave. The Naica crystals and New Zealand glow-worms are in different real places.
+- Are glow-worms really worms? No. New Zealand glow-worms are the larvae of a fly called a fungus gnat. Their blue-green light lures small flying insects to sticky silk threads.
+- Is the cave dark or scary? It is calm, with no flashing and no jump scares. Some chambers are dim so the glow-worms can shine, and there is always light ahead.
+- Can people visit the giant crystals? The drained Cave of Crystals is dangerously hot and humid for people. In VR you can sit comfortably and look.
+- Is it free? It is free until midnight Mountain Time on December 31, 2026. After that it opens with the VR All-Access Pass. No ads.
+- Do I need a VR headset? No. It runs in the Meta Quest Browser and also on a phone, tablet or computer screen. It is seated and hands-free.
+- Is there any flashing? No. There are no strobes or flashes in the ride. It is made for ages 10 and up, and younger children can ride on a screen with a grown-up.
+
+## Inside the Ocean: Coral Reef Dive
+- Page: https://www.lookinsidevr.com/inside-the-ocean/
+- Play: https://www.lookinsidevr.com/play/?w=reef (Realistic) or https://www.lookinsidevr.com/play/?w=ocean (Cartoon)
+- You are: a diver floating on a coral reef
+- Summary: Dive a coral reef in two looks, Realistic or Cartoon.
+
+### Route
+1. The descent: Float down from the sunlit surface. Why colors fade with depth.
+2. The reef crest: Meet the corals and the tiny polyps that build them.
+3. The anemone: Clownfish and a sea anemone, together.
+4. The cleaning station: A cleaner wrasse at work on a green sea turtle.
+5. The parrotfish: A parrotfish biting coral and making sand.
+6. The octopus den: Camouflage and a clever hideout.
+7. The reef wall: A calm reef shark patrol and a manta ray flying by overhead.
+8. The open blue: A big school of jacks turning together, and a whale shark passing close.
+9. The sand flat: A stingray lifting off and garden eels in their burrows.
+10. The slow ascent: A safety stop on the way up, and what reefs need from us.
+
+### Facts
+
+**Why red fades**
+- Seawater filters out red light quickly as you go deeper. Blue light reaches farthest, then green, yellow, orange and red.
+- So a red object looks less red the deeper it goes. Many deep-sea animals are red: down there they look black and are harder to see.
+- Source: NOAA Ocean Exploration: red color (https://oceanexplorer.noaa.gov/facts/red-color.html)
+
+**Corals are animals**
+- A coral is not a plant or a rock. It is made of hundreds or thousands of tiny animals called polyps.
+- Polyp tentacles catch food by stinging it, a lot like a jellyfish.
+- Source: NOAA Ocean Exploration: corals (https://oceanexplorer.noaa.gov/?p=1834); NOAA National Ocean Service: corals (https://oceanservice.noaa.gov/facts/coral.html)
+
+**A home for algae**
+- Tiny plant-like algae called zooxanthellae live inside the polyps. They make food from sunlight and share it with the coral.
+- Reef-building polyps are see-through, so the colors you see come from the algae.
+- Source: Smithsonian Ocean (https://ocean.si.edu/ocean-life/invertebrates/what-coral-coral-polyp-and-zooxanthellae); NOAA Flower Garden Banks National Marine Sanctuary (https://flowergarden.noaa.gov/education/coralbasics.html)
+
+**Bleaching**
+- Water that is too warm can stress a coral. It pushes out its algae and turns white.
+- A bleached coral is not dead yet.
+- Source: NOAA National Ocean Service: corals (https://oceanservice.noaa.gov/facts/coral.html)
+
+**Clownfish and anemone**
+- Anemone tentacles carry stinging cells. A coat of mucus protects the clownfish, so it can hide where predators will not follow.
+- The clownfish bring the anemone leftover scraps of food. Both sides win, which is called mutualism.
+- Source: New England Aquarium (https://www.neaq.org/symbiotic-relationships-of-the-sea/)
+
+**Cleaning station**
+- Cleaner fish, such as the bluestreak cleaner wrasse, give larger fish a spa-like service.
+- Source: New England Aquarium (https://www.neaq.org/symbiotic-relationships-of-the-sea/)
+
+**Green sea turtle**
+- It is the largest hard-shelled sea turtle. A typical adult is 3 to 4 feet long and weighs 300 to 350 pounds.
+- Adults mostly eat seagrass and algae. The "green" is the color of their fat, not their shell.
+- Source: NOAA Fisheries: green turtle (https://www.fisheries.noaa.gov/species/green-turtle); NOAA National Ocean Service: green turtle (https://oceanservice.noaa.gov/facts/green-turtle.html)
+
+**Parrotfish make sand**
+- Parrotfish scrape algae off coral with beak-like teeth. They grind up the bits of coral skeleton they bite off and pass them out as sand.
+- Source: NOAA Ocean Podcast: sand (https://oceanservice.noaa.gov/podcast/july23/nop67-sand.html)
+
+**Octopus**
+- An octopus has three hearts: two for the gills and one for the body. Its blood is blue because it carries oxygen with copper.
+- It can change color, pattern and even skin texture, and jets away by pushing water through a funnel called a siphon.
+- Source: Shedd Aquarium (https://www.sheddaquarium.org/stories/eight-strange-and-wonderful-facts-about-octopuses); National Aquarium (https://aqua.org/stories/03-01-2018-otherworldly-octopus)
+
+**Whale shark**
+- The whale shark is the biggest fish in the ocean. It strains small food such as plankton from the water and is commonly gentle.
+- It can grow more than 40 feet long, about the size of a school bus.
+- Source: NOAA National Ocean Service: biggest fish (https://oceanservice.noaa.gov/facts/bigfish.htmL); National Marine Sanctuary Foundation (https://marinesanctuary.org/blog/sea-wonder-whale-shark/)
+
+### Questions
+- What is the difference between Realistic and Cartoon? Both are the same reef dive with the same stops. Realistic aims to look like a real dive. Cartoon uses bright, playful drawings and is all original.
+- Is Inside the Ocean free? It is free until midnight Mountain Time on December 31, 2026. After that it opens with the VR All-Access Pass. No ads.
+- Do I need a VR headset? No. It runs in the Meta Quest Browser and also on a phone, tablet or computer screen. It is seated and hands-free.
+- How fast do I move, and can I stop? You float with neutral buoyancy, like a diver, and travel between stops at up to 6 knots. A 60-second lap drifts the whole reef at 9 knots. You can stop at any time, look around and learn.
+- Is it scary, or does it flash? No flashing or strobing lights. The reef shark patrols calmly. The ride is made for ages 10 and up, and younger children can ride with a grown-up.
+- Is this a real scuba dive? No. It is a virtual dive for learning and fun, and it does not replace scuba training or a real dive.
+
+## Credits
+Third-party models, textures and code, with authors and licenses: https://www.lookinsidevr.com/credits/

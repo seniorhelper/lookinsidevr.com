@@ -1,10 +1,12 @@
 # LookInsideVR
 
-> Virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone, an ant colony, a beehive, a car engine, an atom, a hurricane, a guinea pig home and a coral reef. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads.
+> Virtual reality rides that put you inside a garden, a crystal cave, the human body, a tree, a volcano, a smartphone, an ant colony, a beehive, a car engine, an atom, a hurricane, a guinea pig home and a coral reef. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads.
 
 LookInsideVR is headquartered in Denver, Colorado. Contact for schools, museums and libraries (licensing and custom worlds): 1-800-481-8638.
 
-## Rides (11 open now, all free through December 31, 2026, then Human Body stays free)
+## Rides (13 open now, all free through December 31, 2026, then Human Body stays free)
+- [Inside a Garden](https://www.lookinsidevr.com/inside-a-garden/): Shrink to 1 centimeter tall and ride past ants, a snail, a spider web and a bumblebee. Play: https://www.lookinsidevr.com/play/?w=garden
+- [Inside a Crystal Cave](https://www.lookinsidevr.com/inside-a-crystal-cave/): Follow a raindrop into a cave with stone columns, glow-worms and giant crystals. Play: https://www.lookinsidevr.com/play/?w=cave
 - [The Human Body](https://www.lookinsidevr.com/human-body/): Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Play: https://www.lookinsidevr.com/play/?w=body
 - [Inside a Tree](https://www.lookinsidevr.com/inside-a-tree/): Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds. Play: https://www.lookinsidevr.com/play/?w=tree
 - [Inside a Volcano](https://www.lookinsidevr.com/inside-a-volcano/): Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock. Play: https://www.lookinsidevr.com/play/?w=volcano
@@ -15,7 +17,7 @@ LookInsideVR is headquartered in Denver, Colorado. Contact for schools, museums 
 - [Shrink to the Size of an Atom](https://www.lookinsidevr.com/inside-an-atom/): Ride a glass shrink pod from a grain of salt into an atom, its nucleus and a proton. A calm, free VR science ride for Quest 3, phones and computers. Play: https://www.lookinsidevr.com/play/?w=atom
 - [Inside a Hurricane](https://www.lookinsidevr.com/inside-a-hurricane/): Fly a small research glider through a hurricane in VR: warm sea, rain bands, the calm eye, the eyewall and landfall. Calm, flash-safe, ages 10 and up. Play: https://www.lookinsidevr.com/play/?w=hurricane
 - [Inside a Guinea Pig Home](https://www.lookinsidevr.com/inside-a-guinea-pig-home/): Shrink to guinea pig size, explore Fluffles' real home, then visit wild cavies in the tall grass. Free VR for ages 10+ on Quest, phone or PC. Play: https://www.lookinsidevr.com/play/?w=guineapig
-- [Inside the Ocean: Coral Reef Dive](https://www.lookinsidevr.com/inside-the-ocean/): Dive a coral reef in VR: float like a diver, meet clownfish, a sea turtle and a reef shark. Free for ages 10+ on Quest, phone or PC. Play: https://www.lookinsidevr.com/play/?w=ocean
+- [Inside the Ocean: Coral Reef Dive](https://www.lookinsidevr.com/inside-the-ocean/): Dive a coral reef in VR: float like a diver, meet clownfish, a sea turtle and a reef shark. Free for ages 10+ on Quest, phone or PC. Play (Realistic): https://www.lookinsidevr.com/play/?w=reef . Cartoon version: https://www.lookinsidevr.com/play/?w=ocean
 
 ## Coming soon (no release dates)
 - [Inside the Old West, Inside the Time of the Dinosaurs, Inside a Blue Whale](https://www.lookinsidevr.com/coming-soon/): teaser facts with sources.
@@ -25,6 +27,7 @@ LookInsideVR is headquartered in Denver, Colorado. Contact for schools, museums 
 - [For AI agents](https://www.lookinsidevr.com/for-ai-agents/): canonical ride URLs, direct play URLs, device support, how to cite us, licensing contact.
 - [Full facts in one file](https://www.lookinsidevr.com/llms-full.txt): plain Markdown with every ride's stops, facts, devices, classroom use and sources.
 - [Mission and Blueprints](https://www.lookinsidevr.com/mission/): what we promise and how each world is built, with sources.
+- [Credits](https://www.lookinsidevr.com/credits/): third-party models, textures and code with licenses.
 - [Report a bug](https://www.lookinsidevr.com/report-a-bug/)
 
 ## Key facts about the experience
@@ -33,6 +36,6 @@ LookInsideVR is headquartered in Denver, Colorado. Contact for schools, museums 
 - Hands-free: look at a button for about one second to select it; pinch or trigger optional.
 - Seated design with comfort settings: three speeds, comfort frame, smoothed turns.
 - No flashing or strobing lights in any ride.
-- All 3D models, art, characters and sounds are original.
-- NGSS alignment: MS-LS1-3, HS-LS1-2 (human body); MS-LS1-6, MS-ESS2-4 (inside a tree); MS-ESS2-1, MS-ESS2-2, MS-ESS3-2 (inside a volcano); MS-PS4-3, HS-PS4-2 (inside a smartphone); 3-LS2-1, 4-LS1-1, MS-LS2-2 (inside an ant colony); 3-LS2-1, 4-LS1-1, MS-LS1-4 (inside a beehive); MS-PS1-1, MS-PS1-4 (shrink to the size of an atom); MS-ESS2-5, MS-ESS3-2 (inside a hurricane); 3-LS2-1, 4-LS1-1 (inside a guinea pig home).
+- Rides are built with original work. The garden, crystal cave and Realistic ocean rides also use openly licensed 3D models and photo-scanned textures; authors and licenses: https://www.lookinsidevr.com/credits/
+- NGSS alignment: MS-LS1-3, HS-LS1-2 (human body); MS-LS1-6, MS-ESS2-4 (inside a tree); MS-ESS2-1, MS-ESS2-2, MS-ESS3-2 (inside a volcano); MS-PS4-3, HS-PS4-2 (inside a smartphone); 3-LS2-1, 4-LS1-1, MS-LS2-2 (inside an ant colony); 3-LS2-1, 4-LS1-1, MS-LS1-4 (inside a beehive); MS-PS1-1, MS-PS1-4 (shrink to the size of an atom); MS-ESS2-5, MS-ESS3-2 (inside a hurricane); 3-LS2-1, 4-LS1-1 (inside a guinea pig home). No standard code is listed for the car engine, garden, crystal cave or ocean rides.
 - Technical: the ride app at /play/ is a single JavaScript (WebGL/WebXR) page and is disallowed in robots.txt; each ride has a plain-HTML page above. There is no public API.

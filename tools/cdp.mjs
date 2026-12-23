@@ -5,7 +5,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const CHROME = process.env.CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const CHROME = process.env.CHROME || (process.platform === 'linux' ? 'google-chrome' : 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 export async function launch(port = 9870, { width = 1280, height = 800 } = {}) {
@@ -18,12 +18,15 @@ export async function launch(port = 9870, { width = 1280, height = 800 } = {}) {
   for (let i = 0; i < 60 && !ver; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch (e) { await wait(250); } }
   if (!ver) throw new Error('chrome did not start');
   return {
-    async open(url) {
+    // opts.scripts: extra source strings run before the page's own code (tests only). opts.audio: keep the real (muted) audio context
+    async open(url, opts = {}) {
       const t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
       const page = await connect(t.webSocketDebuggerUrl);
       await page.send('Runtime.enable'); await page.send('Log.enable'); await page.send('Page.enable');
+      await page.send('Network.enable'); await page.send('Network.setCacheDisabled', { cacheDisabled: true });
+      for (const source of opts.scripts || []) await page.send('Page.addScriptToEvaluateOnNewDocument', { source });
       // tests are always silent: Chrome runs with --mute-audio, and pages get a no-op audio context and speech
-      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { window.AudioContext = undefined; window.webkitAudioContext = undefined; try { window.speechSynthesis.speak = () => {}; } catch (e) {}
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { ${opts.audio ? '' : 'window.AudioContext = undefined; window.webkitAudioContext = undefined;'} try { window.speechSynthesis.speak = () => {}; } catch (e) {}
         window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + (e.blockedURI || 'inline'))); })();` });
       await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       await page.goto(url); return page;
@@ -55,8 +58,8 @@ async function connect(wsUrl) {
       const loaded = new Promise(r => { const f = m => { if (m.method === 'Page.loadEventFired') { listeners.splice(listeners.indexOf(f), 1); r(); } }; listeners.push(f); });
       await send('Page.navigate', { url }); await Promise.race([loaded, wait(20000)]);
     },
-    async eval(expr) {
-      const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    async eval(expr, gesture = false) {
+      const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, userGesture: gesture });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     },

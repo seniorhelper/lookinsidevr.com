@@ -11,15 +11,16 @@
 <link rel="canonical" href="https://www.lookinsidevr.com/play/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#ff2d8a">
-<link rel="stylesheet" href="/css/play.css?v=5.0">
+<link rel="stylesheet" href="/css/play.css?v=6.0">
 <!-- the import map must stay above every module preload and module script -->
 <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
 <link rel="modulepreload" href="/vendor/three/three.module.min.js">
-<link rel="modulepreload" href="/js/app.js?v=5.0">
-<link rel="modulepreload" href="/js/worlds.js?v=5.0">
-<link rel="modulepreload" href="/js/decor.js?v=5.0">
-<link rel="modulepreload" href="/js/game/game.js?v=5.0">
-<link rel="modulepreload" href="/js/fx/pod.js?v=5.0">
+<link rel="modulepreload" href="/js/app.js?v=6.0">
+<link rel="modulepreload" href="/js/worlds.js?v=6.0">
+<link rel="modulepreload" href="/js/decor.js?v=6.0">
+<link rel="modulepreload" href="/js/game/game.js?v=6.0">
+<link rel="modulepreload" href="/js/fx/pod.js?v=6.0">
+<link rel="modulepreload" href="/js/fx/sfx.js?v=6.0">
 </head>
 <body>
 <canvas id="c" aria-label="3D ride view"></canvas>
@@ -30,6 +31,10 @@
     <h1 id="world-name">Loading…</h1>
     <p id="world-blurb"></p>
     <div id="loading" hidden role="status" aria-live="polite"><p class="load-label">Building your world… <b id="load-pct">0%</b></p><div class="load-bar"><i id="load-fill"></i></div></div>
+    <div id="look" class="look" role="radiogroup" aria-label="Look of this ride" hidden>
+      <button type="button" role="radio" aria-checked="false" data-w="reef"><b>Realistic</b></button><button type="button" role="radio" aria-checked="false" data-w="ocean"><b>Cartoon</b></button>
+      <p>Two looks of the same ocean ride. Switching reloads the ride.</p>
+    </div>
     <div class="modes" role="radiogroup" aria-label="How do you want to ride?">
       <button id="mode-explore" class="mode on" type="button" role="radio" aria-checked="true"><b>Explore</b><span>A calm ride with facts at every stop.</span></button>
       <button id="mode-mission" class="mode" type="button" role="radio" aria-checked="false"><b>Mission</b><span>A learning game: find things, answer questions, earn a badge.</span></button>
@@ -48,10 +53,10 @@
     </ul>
     <p id="next-ride" class="next-ride" hidden></p>
     <p class="beta-note"><b>Free through Dec 31, 2026.</b> Something wrong? <a href="/report-a-bug/">Report a bug</a></p>
-    <p class="worlds">Other worlds: <a href="/play/?w=body">Human Body</a><a href="/play/?w=tree">Tree</a><a href="/play/?w=volcano">Volcano</a><a href="/play/?w=phone">Smartphone</a><a href="/play/?w=ant">Ant Colony</a><a href="/play/?w=bee">Beehive</a><a href="/play/?w=engine">Car Engine</a><a href="/play/?w=atom">Atom</a><a href="/play/?w=hurricane">Hurricane</a><a href="/play/?w=guineapig">Guinea Pig Home</a><a href="/play/?w=ocean">Ocean Reef</a></p>
+    <p class="worlds">Other worlds: <a href="/play/?w=body">Human Body</a><a href="/play/?w=tree">Tree</a><a href="/play/?w=volcano">Volcano</a><a href="/play/?w=phone">Smartphone</a><a href="/play/?w=ant">Ant Colony</a><a href="/play/?w=bee">Beehive</a><a href="/play/?w=engine">Car Engine</a><a href="/play/?w=atom">Atom</a><a href="/play/?w=hurricane">Hurricane</a><a href="/play/?w=guineapig">Guinea Pig Home</a><a href="/play/?w=reef" data-look>Ocean Reef</a><a href="/play/?w=garden">Garden</a><a href="/play/?w=cave">Crystal Cave</a></p>
   </div>
 </div>
 <script src="/js/pass-lock.js?v=1" data-game="lookinsidevr" data-free="body" data-part="ride" data-demo="The Human Body ride" data-name="LookInsideVR"></script>
-<script type="module" src="/js/app.js?v=5.0"></script>
+<script type="module" src="/js/app.js?v=6.0"></script>
 </body>
 </html>
