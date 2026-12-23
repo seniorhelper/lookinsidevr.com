@@ -988,6 +988,7 @@ async function setupXR() {
 }
 setupXR();
 vrBtn.addEventListener('click', async () => {
+  if (window.VRPass && !VRPass.ok(WORLD_ID)) { VRPass.ask(null, null); return; }   // VR pass, asleep until Jan 1 2027
   startAudio();
   try {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['hand-tracking'] });
@@ -1007,7 +1008,7 @@ vrBtn.addEventListener('click', async () => {
 let cardPaused = false;
 function showCard() { if (!overlay.hidden) return; overlay.hidden = false; hush(); if (!paused) { togglePause(); cardPaused = true; } (screenBtn.disabled ? overlay.querySelector('a') : screenBtn)?.focus({ preventScroll: true }); }
 function hideCard() { overlay.hidden = true; if (cardPaused && paused) togglePause(); cardPaused = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
-screenBtn.addEventListener('click', () => { startAudio(); hideCard(); });
+screenBtn.addEventListener('click', () => { if (window.VRPass && !VRPass.ok(WORLD_ID)) { VRPass.ask(null, null); return; } startAudio(); hideCard(); });
 document.getElementById('back-btn').addEventListener('click', () => showCard());
 // tab hidden (desktop / phone): the draw loop already stops; also stop the sound
 document.addEventListener('visibilitychange', () => { if (renderer.xr.isPresenting) return; if (document.hidden) { hush(); audioPause(true); } else audioPause(false); });

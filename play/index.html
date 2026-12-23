@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Only this site's own files may load or run here. The sha256 is the inline import map below (check or refresh it with: node tools/csp-hash.mjs). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-md1DOZd2tUXcGJyJCne9ciY+JWvHp2MKAnLRBrI4yIU='; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-md1DOZd2tUXcGJyJCne9ciY+JWvHp2MKAnLRBrI4yIU='; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: https://vra-pass.pages.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Ride — LookInsideVR</title>
 <meta name="robots" content="noindex, follow">
@@ -47,10 +47,11 @@
       <li>On screen: drag to look around, click or tap buttons. Keyboard: Space pauses, Esc opens this card.</li>
     </ul>
     <p id="next-ride" class="next-ride" hidden></p>
-    <p class="beta-note"><b>Free while in beta.</b> Something wrong? <a href="/report-a-bug/">Report a bug</a></p>
+    <p class="beta-note"><b>Free through Dec 31, 2026.</b> Something wrong? <a href="/report-a-bug/">Report a bug</a></p>
     <p class="worlds">Other worlds: <a href="/play/?w=body">Human Body</a><a href="/play/?w=tree">Tree</a><a href="/play/?w=volcano">Volcano</a><a href="/play/?w=phone">Smartphone</a><a href="/play/?w=ant">Ant Colony</a><a href="/play/?w=bee">Beehive</a><a href="/play/?w=engine">Car Engine</a><a href="/play/?w=atom">Atom</a><a href="/play/?w=hurricane">Hurricane</a><a href="/play/?w=guineapig">Guinea Pig Home</a><a href="/play/?w=ocean">Ocean Reef</a></p>
   </div>
 </div>
+<script src="/js/pass-lock.js?v=1" data-game="lookinsidevr" data-free="body" data-part="ride" data-demo="The Human Body ride" data-name="LookInsideVR"></script>
 <script type="module" src="/js/app.js?v=5.0"></script>
 </body>
 </html>

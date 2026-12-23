@@ -1,6 +1,6 @@
 # LookInsideVR: full facts for every ride
 
-Site: https://www.lookinsidevr.com/ . Free while in beta. Made for ages 10 and up. No account, no install, no ads. Headquartered in Denver, Colorado. Licensing and custom worlds for schools, museums and libraries: 1-800-481-8638 (https://www.lookinsidevr.com/schools/).
+Site: https://www.lookinsidevr.com/ . Free through Dec 31, 2026. Made for ages 10 and up. No account, no install, no ads. Headquartered in Denver, Colorado. Licensing and custom worlds for schools, museums and libraries: 1-800-481-8638 (https://www.lookinsidevr.com/schools/).
 Updated 2026-12-20. Every ride page lists its sources; facts below are copied from those pages.
 
 ## How to start any ride
@@ -27,7 +27,7 @@ Updated 2026-12-20. Every ride page lists its sources; facts below are copied fr
 - Page: https://www.lookinsidevr.com/human-body/
 - Play: https://www.lookinsidevr.com/play/?w=body
 - You are: a red blood cell
-- Summary: Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Free while in beta. Quest, phone or PC.
+- Summary: Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Free through Dec 31, 2026. Quest, phone or PC.
 - Age and level: Middle school, high school (ages 10+)
 - NGSS: MS-LS1-3, HS-LS1-2
 
@@ -96,7 +96,7 @@ Updated 2026-12-20. Every ride page lists its sources; facts below are copied fr
 - Page: https://www.lookinsidevr.com/inside-a-tree/
 - Play: https://www.lookinsidevr.com/play/?w=tree
 - You are: a drop of water
-- Summary: Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds. Free in beta, VR or screen.
+- Summary: Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds. In VR or on screen.
 - Age and level: Middle school (ages 10+)
 - NGSS: MS-LS1-6, MS-ESS2-4
 
@@ -153,7 +153,7 @@ Updated 2026-12-20. Every ride page lists its sources; facts below are copied fr
 - Page: https://www.lookinsidevr.com/inside-a-volcano/
 - Play: https://www.lookinsidevr.com/play/?w=volcano
 - You are: a drop of magma
-- Summary: Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock. Free while in beta.
+- Summary: Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock. Free through Dec 31, 2026.
 - Age and level: Middle school (ages 10+)
 - NGSS: MS-ESS2-1, MS-ESS2-2, MS-ESS3-2
 
@@ -208,7 +208,7 @@ Updated 2026-12-20. Every ride page lists its sources; facts below are copied fr
 - Page: https://www.lookinsidevr.com/inside-a-smartphone/
 - Play: https://www.lookinsidevr.com/play/?w=phone
 - You are: an electric signal
-- Summary: Become an electric signal and ride from the battery across the circuit board, through the processor, onto the screen and out the antenna. Free in beta.
+- Summary: Become an electric signal and ride from the battery across the circuit board, through the processor, onto the screen and out the antenna.
 - Age and level: Middle school, high school (ages 10+)
 - NGSS: MS-PS4-3, HS-PS4-2
 
@@ -265,7 +265,7 @@ Updated 2026-12-20. Every ride page lists its sources; facts below are copied fr
 - Page: https://www.lookinsidevr.com/inside-an-ant-colony/
 - Play: https://www.lookinsidevr.com/play/?w=ant
 - You are: a rider beside a red harvester ant
-- Summary: Follow a red harvester ant into her underground colony: seed field, tunnels, granary, nursery and queen. Free while in beta. VR or screen.
+- Summary: Follow a red harvester ant into her underground colony: seed field, tunnels, granary, nursery and queen. Free through Dec 31, 2026. VR or screen.
 - Age and level: Elementary and middle school (ages 10+)
 - NGSS: 3-LS2-1, 4-LS1-1, MS-LS2-2
 
@@ -629,7 +629,7 @@ Updated 2026-12-20. Every ride page lists its sources; facts below are copied fr
 - Page: https://www.lookinsidevr.com/inside-a-guinea-pig-home/
 - Play: https://www.lookinsidevr.com/play/?w=guineapig
 - You are: a rider shrunk to guinea pig size
-- Summary: Shrink to guinea pig size, explore Fluffles' real home, then visit wild cavies in the tall grass. Free VR for ages 10+ on Quest, phone or PC.
+- Summary: Shrink to guinea pig size, explore Fluffles' real home, then visit wild cavies in the tall grass. For ages 10+ on Quest, phone or PC.
 - Age and level: Elementary and middle school (ages 10+)
 - NGSS: 3-LS2-1, 4-LS1-1
 
