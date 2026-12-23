@@ -1,4 +1,56 @@
+# LookInsideVR robots.txt. Crawling is welcome. The /play/ ride app is one JavaScript app with no readable page text;
+# every ride has a plain-HTML page that links to it, so /play/ stays disallowed. Each named group repeats the rule
+# because a bot that matches a named group ignores the * group.
+
 User-agent: *
+Allow: /
+Disallow: /play/
+
+User-agent: GPTBot
+Allow: /
+Disallow: /play/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /play/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /play/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /play/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /play/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /play/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /play/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /play/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /play/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /play/
+
+User-agent: CCBot
+Allow: /
+Disallow: /play/
+
+User-agent: Bingbot
 Allow: /
 Disallow: /play/
 

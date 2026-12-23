@@ -103,7 +103,7 @@ export function createGame(E) {
   }
 
   /* ---------- gaze: called every frame by the engine ---------- */
-  let gazeT = null, gazeDwell = 0;
+  let gazeT = null, gazeDwell = 0, calm = 0;   // calm: Explore waits this long after a fact before offering the next one
   const gaze = { hover: false, prog: 0, dist: 2 };
   function fire(t) {
     t.cool = 15; const first = !t.found;
@@ -123,10 +123,13 @@ export function createGame(E) {
     camP.copy(origin); camD.copy(dir); camera.getWorldQuaternion(camQ);
     let best = null, bestK = 1, bestD = 0;
     const live = mode === 'mission' && run.started;
+    // Explore stays calm: a looked-at thing never replaces a toast that is still up, and facts come at most one every few seconds
+    if (!live && E.toastBusy && E.toastBusy()) calm = Math.max(calm, 3); else if (calm > 0) calm -= dt;   // 3 s of quiet after any toast closes
+    const quiet = !live && calm > 0;
     for (let i = 0; i < targets.length; i++) {
       const t = targets[i]; if (t.cool > 0) t.cool -= dt;
       const vis = refresh(t); v.subVectors(t.pos, camP); const d2 = v.lengthSq(); t._near = vis && d2 < t.range * t.range;
-      if (!t._near || !canPick || t.cool > 0) continue;
+      if (!t._near || !canPick || quiet || t.cool > 0) continue;
       const along = v.dot(camD); if (along <= 0.05) continue;
       const r = Math.max(t.radius, along * AIM), k = (d2 - along * along) / (r * r);
       if (k < bestK) { bestK = k; best = t; bestD = along; }
@@ -229,6 +232,7 @@ export function createGame(E) {
     missions.forEach(m => { const ok = !!run.done[m.id]; c.fillStyle = ok ? '#12733a' : '#6b7890'; c.lineWidth = 6; c.strokeStyle = c.fillStyle; rr(c, x, y - 32, 36, 36, 8); ok ? c.fill() : c.stroke();
       if (ok) { c.strokeStyle = '#ffffff'; c.beginPath(); c.moveTo(x + 8, y - 14); c.lineTo(x + 16, y - 5); c.lineTo(x + 29, y - 24); c.stroke(); }
       c.fillStyle = '#1d2b44'; c.fillText(`${m.title}  (${Math.min(have(m), m.count)}/${m.count})`.slice(0, 44), x + 54, y); y += 54; });
+    if (E.nextRide) { c.textAlign = 'center'; c.fillStyle = '#33415c'; c.font = `700 30px ${FONT}`; c.fillText('Next ride idea:', mx, H - 96); c.fillStyle = '#0f1b2e'; c.font = `800 34px ${FONT}`; c.fillText(E.nextRide.slice(0, 22), mx, H - 54); c.textAlign = 'left'; }
     c.fillStyle = '#5a3fa8'; c.font = `800 44px ${FONT}`; c.fillText(`Score ${run.score}`, x, H - 60); c.fillStyle = '#6b7890'; c.font = `700 34px ${FONT}`; c.textAlign = 'right'; c.fillText(`Best ${r.best}`, W - 60, H - 60);
     endP.tex.needsUpdate = true; layoutRow(endRow, [btnKeep, btnAgain], -0.55, -2.0, 0.05);
     if (won) { E.tone(523, 0.2, 0.09, 'triangle'); E.later(() => E.tone(659, 0.2, 0.09, 'triangle'), 160); E.later(() => E.tone(784, 0.4, 0.09, 'triangle'), 320); }

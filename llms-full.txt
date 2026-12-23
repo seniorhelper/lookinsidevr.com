@@ -1,0 +1,680 @@
+# LookInsideVR: full facts for every ride
+
+Site: https://www.lookinsidevr.com/ . Free while in beta. Made for ages 10 and up. No account, no install, no ads. Headquartered in Denver, Colorado. Licensing and custom worlds for schools, museums and libraries: 1-800-481-8638 (https://www.lookinsidevr.com/schools/).
+Updated 2026-12-20. Every ride page lists its sources; facts below are copied from those pages.
+
+## How to start any ride
+1. Open the ride's play link (pattern: https://www.lookinsidevr.com/play/?w=<id>) in the Meta Quest Browser, or in Chrome, Edge, Safari or Firefox on a phone, tablet or computer.
+2. Press Start, choose Explore (calm, no score) or Mission (find-it targets, short quizzes, a badge).
+3. On a Quest choose Enter VR. Look at a button for about one second to select it. No controllers needed.
+
+## Devices
+- Designed for Meta Quest 3 in the Meta Quest Browser (WebXR), seated and hands-free.
+- Also runs on other WebXR browsers, and on regular screens (phone, tablet, Chromebook, laptop, projector) in current Chrome, Edge, Safari and Firefox. Drag or swipe to look around.
+- Frame-rate measurements exist only for the ant colony ride on Quest 3 (about 90 FPS); other rides are not claimed as measured.
+
+## Comfort and privacy
+- Seated, steady speeds (Gentle, Cruise, Quick), optional comfort frame, smoothed turns, no tilting or rolling, no flashing or strobing lights.
+- No accounts. Mission progress and comfort settings are saved only in the visitor's own browser. Nothing is collected from children. The only form on the site is the adult-only school inquiry form.
+
+## Classroom use
+- No installs: share one link and every headset is ready. Students without headsets can ride on a Chromebook, laptop, tablet or projector. Fact cards can be read aloud.
+- Contact: 1-800-481-8638 or https://www.lookinsidevr.com/schools/#inquiry (the inquiry form is for adults: teachers, administrators, librarians, museum staff, parents).
+
+---
+
+## The Human Body
+- Page: https://www.lookinsidevr.com/human-body/
+- Play: https://www.lookinsidevr.com/play/?w=body
+- You are: a red blood cell
+- Summary: Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Free while in beta. Quest, phone or PC.
+- Age and level: Middle school, high school (ages 10+)
+- NGSS: MS-LS1-3, HS-LS1-2
+
+### Stops and facts
+
+**Stop 1: Bone Marrow: where you were born**
+- Red blood cells are made in red bone marrow, the soft tissue inside bones like your hips, ribs, spine and breastbone.
+- Your body makes roughly 2 million new red blood cells every second.
+- As it matures, a red blood cell pushes out its nucleus. That leaves more room for hemoglobin, the protein that carries oxygen.
+- An adult skeleton has 206 bones. Bone marrow also makes white blood cells and platelets.
+
+**Stop 2: The Heart: right side**
+- Your heart has four chambers. The right side pumps blood to the lungs. The left side pumps it to the rest of your body.
+- At rest, an adult heart pumps about 5 liters (over 5 quarts) of blood every minute.
+- That adds up to about 100,000 heartbeats every day.
+- The 'lub-dub' sound is heart valves snapping shut so blood can only flow one way.
+
+**Stop 3: The Lungs: alveoli**
+- Your lungs hold hundreds of millions of tiny air sacs called alveoli, each wrapped in a net of capillaries.
+- Oxygen passes into your blood through walls far thinner than a human hair.
+- Each red blood cell carries about 270 million hemoglobin molecules, and each one can hold up to four oxygen molecules.
+- Carbon dioxide moves the other way and leaves your body when you breathe out.
+
+**Stop 4: The Heart: left side**
+- The left ventricle has the thickest muscle wall in the heart because it pushes blood out to your whole body.
+- From here, blood rushes into the aorta, the largest artery, about an inch (2.5 cm) wide.
+- Oxygen-rich blood is bright red. Oxygen-poor blood is a darker red. Blood is never actually blue.
+
+**Stop 5: The Brain: neurons**
+- Your brain has about 86 billion neurons, the nerve cells that send signals.
+- It's only about 2% of your body weight, but it uses about 20% of your body's energy at rest.
+- The blood-brain barrier is a tight filter that controls what can pass from your blood into brain tissue.
+- The fastest nerve signals travel about 120 meters per second. That is over 250 miles per hour!
+
+**Stop 6: The Liver: lobules**
+- Your liver is your largest internal organ, about 3 pounds (1.4 kg) in an adult.
+- It cleans your blood, stores energy as glycogen and makes bile to help digest fats.
+- It is built from tens of thousands of tiny, roughly six-sided units called lobules.
+- The liver can regrow lost tissue. It is one of the few organs that can regenerate.
+
+**Stop 7: The Kidneys: nephrons**
+- Each kidney has about a million tiny filters called nephrons.
+- Together, your kidneys filter about 180 liters (around 48 gallons) of fluid from your blood every day.
+- Most of it gets reabsorbed. Only about 1 to 2 liters leaves your body as urine.
+- Kidneys also help control blood pressure and signal your bone marrow to make more red blood cells.
+
+**Stop 8: Capillaries: way down in the toes**
+- Capillaries are so narrow that red blood cells pass through them in single file.
+- Your flexible, donut-like shape lets you bend and fold to squeeze through.
+- Laid end to end, your blood vessels would stretch for many thousands of miles. A classic estimate is about 60,000 miles, though newer estimates are lower.
+- A red blood cell lives about 120 days. Then old cells are recycled, mostly by the spleen and liver.
+
+### Questions
+- Is the human body ride accurate? Yes. Every fact is checked against medical and science references. The route is a guided tour: real red blood cells visit one organ per lap and return to the heart, and the ride tells you that up front.
+- Why does my cell change color? Blood picks up oxygen in the lungs and turns bright red. After delivering oxygen it is a darker red. Blood is never actually blue, and the ride shows that change.
+- How long is the ride? About 10 to 20 minutes depending on your speed setting and how many facts you read at each of the 8 stops. There is also an optional 60-second real-speed lap.
+
+### Sources
+- National Heart, Lung, and Blood Institute (NIH) (https://www.nhlbi.nih.gov/)
+- NCBI Bookshelf (National Library of Medicine) (https://www.ncbi.nlm.nih.gov/books/)
+- National Institute of Diabetes and Digestive and Kidney Diseases (https://www.niddk.nih.gov/)
+
+---
+
+## Inside a Tree
+- Page: https://www.lookinsidevr.com/inside-a-tree/
+- Play: https://www.lookinsidevr.com/play/?w=tree
+- You are: a drop of water
+- Summary: Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds. Free in beta, VR or screen.
+- Age and level: Middle school (ages 10+)
+- NGSS: MS-LS1-6, MS-ESS2-4
+
+### Stops and facts
+
+**Stop 1: Soil and root hairs**
+- Roots soak up water through millions of tiny root hairs. Each one is part of a single cell that grows out sideways.
+- Water moves into the root by osmosis, from the wetter soil toward the drier inside of the root.
+- Roots also take in dissolved minerals like nitrogen, phosphorus and potassium.
+- Many trees team up with fungi underground. The fungi help gather water and nutrients in exchange for sugar from the tree.
+
+**Stop 2: The xylem highway**
+- Xylem is a bundle of hollow tubes. They are made from cells that died and left open pipes behind.
+- No pump pushes water up. It gets pulled up as water evaporates from the leaves. This is called transpiration.
+- Water molecules cling to each other (cohesion) and to the tube walls (adhesion), so they form an unbroken chain.
+- This pull can lift water over 100 meters (330 feet) to the tops of the tallest coast redwoods.
+
+**Stop 3: Rings and bark**
+- A tree grows wider each year by adding a new layer of wood just under the bark.
+- In places with seasons, each year usually leaves one visible ring. Counting rings estimates a tree's age.
+- Phloem, a living layer just under the bark, carries sugar made in the leaves down to the roots.
+- Bark protects the tree from insects, disease, weather and even fire.
+
+**Stop 4: Inside a leaf**
+- Leaf cells are packed with chloroplasts, tiny green structures where photosynthesis happens.
+- Using energy from sunlight, they turn carbon dioxide and water into sugar and release oxygen.
+- Chlorophyll looks green because it absorbs mostly red and blue light and reflects green light.
+- Photosynthesis by plants, algae and tiny ocean life makes the oxygen we breathe.
+
+**Stop 5: Stomata: the exit doors**
+- Stomata are tiny pores, mostly on the underside of leaves. Two guard cells open and close each one.
+- They let carbon dioxide in and let oxygen and water vapor out.
+- A large oak tree can release about 40,000 gallons of water into the air in a year.
+- On hot, dry days plants close their stomata to save water.
+
+**Stop 6: Up into the clouds**
+- Water vapor rises, cools and condenses onto tiny specks of dust, forming cloud droplets.
+- When droplets join together and get heavy enough, they fall as rain or snow.
+- Earth's water keeps cycling. The water in your glass has been moving around the planet for billions of years.
+- Back on the ground, water soaks into the soil and the trip starts all over again.
+
+### Questions
+- How does water get to the top of a tree? It is pulled, not pumped. Water evaporating from the leaves (transpiration) pulls a connected chain of water molecules up through the xylem.
+- Who is this world for? Curious kids, families and middle school science classes studying photosynthesis and the water cycle.
+
+### Sources
+- USGS Water Science School (https://www.usgs.gov/special-topics/water-science-school)
+- USDA Forest Service (https://www.fs.usda.gov/)
+- National Park Service (Redwood National and State Parks) (https://www.nps.gov/redw/)
+
+---
+
+## Inside a Volcano
+- Page: https://www.lookinsidevr.com/inside-a-volcano/
+- Play: https://www.lookinsidevr.com/play/?w=volcano
+- You are: a drop of magma
+- Summary: Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock. Free while in beta.
+- Age and level: Middle school (ages 10+)
+- NGSS: MS-ESS2-1, MS-ESS2-2, MS-ESS3-2
+
+### Stops and facts
+
+**Stop 1: Deep in the mantle**
+- Earth's mantle is mostly solid rock, but over millions of years it slowly flows, like extremely thick putty.
+- Mantle rock is rich in olivine, a green mineral.
+- Magma forms where rock partly melts. That can happen when pressure drops, when water is added, or above hot plumes rising from deep inside Earth.
+- The Hawaiian Islands formed as the Pacific Plate slid over one of these hotspots.
+
+**Stop 2: The magma chamber**
+- A magma chamber is a large underground zone of molten and partly molten rock.
+- Magma holds dissolved gases like water vapor, carbon dioxide and sulfur dioxide.
+- Magma is less dense than the solid rock around it, so it tends to rise.
+- Scientists watch for rising magma by tracking small earthquakes and the ground swelling upward.
+
+**Stop 3: The conduit**
+- The conduit is the pipe that carries magma up to the surface.
+- As magma rises and pressure drops, dissolved gases form bubbles, just like opening a soda.
+- Runny magma with little gas usually erupts gently. Thick magma full of gas can erupt explosively.
+
+**Stop 4: The eruption**
+- Once magma reaches the surface, it is called lava.
+- Basalt lava, like Hawaii's, erupts at about 1,100 to 1,200 °C (around 2,000 to 2,200 °F).
+- Volcanoes also release gas, ash and steam. Most volcanic gas is water vapor.
+- Earth has about 1,350 potentially active volcanoes on land, plus many more on the seafloor.
+
+**Stop 5: Lava flows and lava tubes**
+- Smooth, ropy lava is called pāhoehoe. Rough, jagged lava is called ʻaʻā. Both names come from the Hawaiian language.
+- When the top of a lava flow crusts over, lava can keep flowing underneath through a lava tube.
+- The crust insulates the lava, so it can travel for miles and stay hot.
+
+**Stop 6: New rock and the rock cycle**
+- Lava cools into igneous rock. Fast cooling makes fine-grained rock like basalt, or even glassy obsidian.
+- Over time, rock breaks down into sediment, which can be pressed into new sedimentary rock.
+- Where tectonic plates sink back into the mantle, rock can melt again and the cycle starts over.
+- Kīlauea's 2018 eruption added about 875 acres of brand-new land to Hawaii's Big Island.
+
+### Questions
+- Is there flashing in the volcano world? No. The eruption uses a slow, steady glow with no strobes or flashes, so it is comfortable for light-sensitive riders.
+- How hot is lava? Basalt lava like Hawaii's erupts at about 1,100 to 1,200 °C (around 2,000 to 2,200 °F).
+
+### Sources
+- USGS Volcano Hazards Program (https://www.usgs.gov/programs/VHP)
+- USGS Hawaiian Volcano Observatory (https://www.usgs.gov/observatories/hvo)
+- Smithsonian Global Volcanism Program (https://volcano.si.edu/)
+
+---
+
+## Inside a Smartphone
+- Page: https://www.lookinsidevr.com/inside-a-smartphone/
+- Play: https://www.lookinsidevr.com/play/?w=phone
+- You are: an electric signal
+- Summary: Become an electric signal and ride from the battery across the circuit board, through the processor, onto the screen and out the antenna. Free in beta.
+- Age and level: Middle school, high school (ages 10+)
+- NGSS: MS-PS4-3, HS-PS4-2
+
+### Stops and facts
+
+**Stop 1: The battery**
+- Most phones run on a lithium-ion battery.
+- When the battery powers your phone, lithium ions move inside it while electrons flow out through the phone's circuits.
+- Charging pushes the ions back the other way, storing energy for later.
+- Batteries slowly lose capacity over many charge cycles. That is why older phones die faster.
+
+**Stop 2: The circuit board**
+- A phone's main board links every part with thin copper paths called traces.
+- Here is the surprise: each electron drifts slowly, often less than a millimeter per second.
+- But the electrical signal itself moves through the circuit at a large fraction of the speed of light.
+- It's like a hose already full of water. Turn on the tap and water comes out the other end right away.
+
+**Stop 3: The processor**
+- A modern phone processor packs roughly 15 to 20 billion transistors onto a chip about the size of a fingernail.
+- Each transistor is a tiny switch. On means 1, off means 0.
+- Processor speeds are measured in gigahertz: billions of cycles every second.
+- Transistors are so small that more than a thousand could sit side by side across a human hair.
+
+**Stop 4: Memory and storage**
+- Phones store your photos, apps and messages in flash memory, which keeps data even with the power off.
+- Flash memory traps tiny amounts of electric charge in cells to stand for 1s and 0s.
+- RAM is short-term working memory the processor uses while apps are open.
+- A single photo can take millions of bytes. Each byte is 8 bits, eight tiny 1s and 0s.
+
+**Stop 5: The screen**
+- Your screen is made of millions of pixels. Many phones have around 3 million.
+- Each pixel has red, green and blue parts called subpixels. Mixing them makes every color you see.
+- In an OLED screen, each subpixel makes its own light, and black pixels simply turn off.
+- A touchscreen senses the tiny electric charge in your fingertip.
+
+**Stop 6: The antenna**
+- Phones talk to cell towers and Wi-Fi routers using radio waves.
+- Radio waves travel at the speed of light, about 186,000 miles (300,000 km) per second.
+- A phone has several antennas for cellular, Wi-Fi, Bluetooth and GPS.
+- GPS works by timing signals from satellites orbiting about 12,550 miles (20,200 km) up.
+
+### Questions
+- Do electrons really move slowly? Yes. Each electron drifts slowly, often less than a millimeter per second, but the electrical signal moves through the circuit at a large fraction of the speed of light.
+- Is this world good for tech classes? Yes. It covers batteries, circuits, transistors, binary, memory, pixels and radio waves in one ride.
+
+### Sources
+- GPS.gov (U.S. government) (https://www.gps.gov/)
+- U.S. Department of Energy (https://www.energy.gov/)
+- National Institute of Standards and Technology (https://www.nist.gov/)
+
+---
+
+## Inside an Ant Colony
+- Page: https://www.lookinsidevr.com/inside-an-ant-colony/
+- Play: https://www.lookinsidevr.com/play/?w=ant
+- You are: a rider beside a red harvester ant
+- Summary: Follow a red harvester ant into her underground colony: seed field, tunnels, granary, nursery and queen. Free while in beta. VR or screen.
+- Age and level: Elementary and middle school (ages 10+)
+- NGSS: 3-LS2-1, 4-LS1-1, MS-LS2-2
+
+### Stops and facts
+
+**Out on the seed field**
+- Red harvester ants live in deserts and dry grasslands of the southwestern United States and northern Mexico.
+- They clear a wide circle of bare ground around their nest entrance.
+- Forager ants walk out to gather seeds and carry them home in their jaws.
+
+**Down the entrance tunnel**
+- The nest is a maze of tunnels and rooms dug into the soil.
+- Tunnels can reach more than a meter (over 3 feet) underground, where it stays cooler than the hot ground above.
+- Ants smell and touch with their antennae, and they leave scent signals called pheromones.
+
+**The seed granary**
+- Harvester ants store seeds in underground rooms, a bit like a pantry.
+- Workers carry seed husks and trash back outside to piles called middens.
+- Foragers decide when to head out partly by how often they meet ants coming home with food.
+
+**The nursery**
+- Ants grow in four stages: egg, larva, pupa and adult.
+- Nurse ants feed the larvae and move the young to rooms with just the right warmth.
+- Every worker ant in the colony is female.
+
+**The queen's chamber**
+- A red harvester ant colony usually has one queen, and she lays the eggs.
+- A colony can keep going for many years, sometimes 20 or more, as long as its queen is alive.
+- A grown colony can have thousands of workers, sometimes around 10,000.
+
+**A new colony begins**
+- Often after summer rains, young winged queens and males fly out of their nests to mate.
+- Each new queen lands, drops her wings and digs a brand-new nest on her own.
+- An ant has six legs and three main body parts: head, thorax and abdomen.
+
+### Questions
+- Is there flashing in the ant colony world? No. The tunnels are lit with soft, steady light. There are no strobes or flashes, so it is comfortable for light-sensitive riders.
+- Are red harvester ants dangerous? They can sting, and the sting hurts. It is best to watch a nest from a few steps away and never poke it.
+- Do I need to be good at VR? No. You sit back and ride. Look at a button for about a second to choose it. No controllers needed.
+
+### Sources
+- AntWiki: Pogonomyrmex barbatus (https://www.antwiki.org/wiki/Pogonomyrmex_barbatus)
+- Gordon Lab, Stanford University (https://web.stanford.edu/~dmgordon/)
+- Arizona-Sonora Desert Museum (https://www.desertmuseum.org/)
+
+---
+
+## Inside a Beehive
+- Page: https://www.lookinsidevr.com/inside-a-beehive/
+- Play: https://www.lookinsidevr.com/play/?w=bee
+- You are: a rider on the back of a worker honey bee
+- Summary: Ride a honey bee from a wildflower into her hive. See the waggle dance, eggs and larvae, the queen and honey being made. Free in your browser or headset.
+- Age and level: Elementary and middle school (ages 10+)
+- NGSS: 3-LS2-1, 4-LS1-1, MS-LS1-4
+
+### Stops and facts
+
+**Stop 1: A meadow flower**
+- Honey bees visit flowers for two foods: sugary nectar for energy, and pollen, their main source of protein.
+- A bee sucks up nectar through a long mouthpart called a proboscis, a bit like sipping through a straw.
+- Bees can see ultraviolet light, which we cannot. Many flowers have ultraviolet patterns, called nectar guides, that lead bees to the center.
+- Bees cannot see red. The flowers they visit most are usually blue or yellow.
+- Sources: UF/IFAS Extension · Michigan State University: honey bee anatomy · USDA Forest Service: visual cues · USDA Forest Service: bees
+
+**Stop 2: The hive entrance**
+- A colony can have 10,000 to 80,000 workers, but only one queen.
+- Guard bees stand at the entrance. Their job is to stop strange bees from getting in.
+- Guards know their nestmates by smell: every bee in a hive should smell like its own queen.
+- On hot days, workers fan their wings inside and outside the hive to cool it down.
+- Sources: Indiana DNR: honeybees · University of Arkansas Extension: bee biology (PDF) · Oregon State University Extension
+
+**Stop 3: Inside the comb**
+- Worker bees make beeswax with eight wax glands on the underside of the abdomen. The wax comes out as tiny flakes.
+- Six-sided cells are a smart shape: hexagons use as little wax as possible and hold as much as possible.
+- Bees leave a gap of about 1/4 to 3/8 inch (6 to 10 mm) between combs, just room for bees to pass. It is called bee space. We made it wider so you fit.
+- Stored pollen is called bee bread. It is the bees' main source of protein, and a healthy hive has it in a rainbow of colors.
+- Sources: University of Arkansas Extension: bee biology (PDF) · University of Colorado Boulder · eXtension Bee Health: bee space · UF/IFAS Extension
+
+**Stop 4: The dance floor**
+- A forager who finds good flowers dances to show her sisters the way. In a real hive, most dances happen on empty comb near the entrance, the dance floor.
+- For flowers closer than about 50 meters, she does a round dance. For flowers farther away, she does a waggle dance in a figure eight.
+- The angle of her straight waggle run, measured from straight up the comb, shows the angle between the flowers and the sun.
+- Karl von Frisch figured out the bee dance language. He shared the 1973 Nobel Prize in Physiology or Medicine.
+- Sources: Van Nest et al., PLOS One · NC State Extension: honey bee dance language · NobelPrize.org: 1973 press release
+
+**Stop 5: The brood nest**
+- Eggs stand on end at the bottom of their cells. Each is about as thin as a pin, and it hatches in 3 days.
+- Every larva gets royal jelly at first. After about 3 days, worker larvae switch to a mix of pollen and nectar.
+- Nurse bees visit each larva about 10,000 times to check on it and feed it.
+- Bees keep the brood nest at about 93°F (34°C). They make heat by shivering their flight muscles.
+- Sources: eXtension Bee Health: brood · Penn State Extension: queen development · University of Arkansas Extension: bee biology (PDF) · Oregon State University Extension
+
+**Stop 6: The queen and her court**
+- A colony has one queen. The workers are her daughters, and the few males are called drones.
+- At her peak, a queen can lay up to 1,500 eggs a day. Some lay more than 2,000.
+- Workers in her court face her and touch her. This spreads her scent, called queen pheromone, through the colony.
+- Queens can live seven years or more, but most start laying fewer eggs after their first year or two.
+- Sources: MAAREC, University of Delaware · Penn State Extension: queen development · USDA Forest Service: bees
+
+**Stop 7: Making honey**
+- Nectar can be up to 80 percent water. Bees fan their wings over it until honey is only about 18 percent water.
+- Bees add an enzyme that splits the sugar in nectar into two simpler sugars, glucose and fructose.
+- When the honey is ripe, bees seal each cell with a lid of brand new wax.
+- Making one pound of honey takes about 2 million flower visits. One worker makes only about 1/12 of a teaspoon in her whole life.
+- Sources: Mississippi State University Extension · University of Arkansas Extension: working honey · University of Colorado Boulder · Indiana DNR: honeybees
+
+**Stop 8: Back into the sunshine**
+- Honey bees have five eyes: two big compound eyes and three small simple eyes called ocelli.
+- A honey bee has four wings that beat about 230 times every second.
+- A honey bee flies at about 15 miles (24 km) per hour.
+- About one mouthful in three of the food we eat benefits, directly or indirectly, from honey bee pollination.
+- Sources: Michigan State University: honey bee anatomy · UC Agriculture and Natural Resources · Indiana DNR: honeybees · USDA Agricultural Research Service
+
+### Questions
+- Is there any flashing in the beehive world? No. The hive glows with soft, steady, warm light, and the ride glides slowly along gentle curves. Nothing strobes or flashes, and you can pause any time.
+- Is this a real beehive? It is a model built from facts checked against university extension services, the USDA and the Nobel Prize site. We made the spaces between combs a bit wider so you can fly through, and we light the inside of the hive so you can see. A real hive is dark inside.
+- What will kids learn? How a honey bee colony works as a team: foragers, guards, nurses, fanners, wax builders and the queen, plus how bees talk with dances and how nectar becomes honey. It supports NGSS 3-LS2-1 (animals in groups), 4-LS1-1 (structures and behaviors that help animals survive) and MS-LS1-4 (behaviors that help plants reproduce, like pollination).
+- Is there a game? Yes. Pick Mission mode to find pollen loads, capped honey and baby bees by looking at them, answer five questions, and earn the Junior Beekeeper badge.
+- Do I need a headset? No. It runs in a web browser on a computer, tablet or phone. With a VR headset you can ride it in 3D.
+
+### Sources
+- Michigan State University: honey bee anatomy (https://bees.msu.edu/honey-bee-anatomy)
+- University of Arkansas Extension: bee biology (PDF) (https://www.uaex.uada.edu/farm-ranch/special-programs/beekeeping/documents/Basic%20Beekeeping%20-%204%20-%20Bee%20Biology.pdf)
+- NC State Extension: honey bee dance language (https://content.ces.ncsu.edu/honey-bee-dance-language)
+- USDA Forest Service: bees (https://www.fs.usda.gov/wildflowers/pollinators/animals/bees.shtml)
+- NobelPrize.org: 1973 press release (https://www.nobelprize.org/prizes/medicine/1973/press-release/)
+
+---
+
+## Inside a Car Engine
+- Page: https://www.lookinsidevr.com/inside-a-car-engine/
+- Play: https://www.lookinsidevr.com/play/?w=engine
+- You are: a tiny puff of air
+- Summary: Ride a puff of air through a running engine: air filter, cams, crankshaft, spark and flame, catalytic converter and tailpipe. Free and seated in WebXR.
+- Age and level: Middle school (ages 10+)
+- NGSS: not listed
+
+### Stops and facts
+
+**Stop 1: The air filter**
+- Air is about 21% oxygen. Almost all the rest is nitrogen. The engine needs the oxygen to burn its fuel.
+- To burn gasoline completely, an engine needs about 14 to 15 kilograms of air for every kilogram of fuel.
+- In modern fuel-injected cars, replacing a clogged air filter does not improve gas mileage, but it can help the car speed up better.
+- Sources: MIT OpenCourseWare 2.61 (PDF) · U.S. Department of Energy: engine basics · U.S. DOE: fuel economy tips (PDF)
+
+**Stop 2: The throttle valve**
+- This round metal plate is the throttle valve. It turns on a shaft and controls how much air flows into the engine.
+- When the driver presses the gas pedal, the plate tilts open and lets more air in. Let go, and it closes again.
+- More air needs more fuel. A sensor measures the air coming in, and the engine computer has the injectors spray more fuel to match.
+- Sources: Universal Technical Institute: throttle body
+
+**Stop 3: Camshaft and timing chain**
+- Each egg-shaped bump on the camshaft is a cam lobe. As the shaft turns, the lobes push the valves open.
+- A chain loops around a small sprocket on the crankshaft and a bigger sprocket on the camshaft.
+- The crankshaft turns two times for every one turn of the camshaft. So each valve opens once for every four strokes of its piston.
+- Sources: NASA Glenn: engine parts · NASA Glenn: timing system
+
+**Stop 4: The crankcase**
+- Connecting rods link the pistons to the crankshaft. Together they turn the up-and-down push into spinning.
+- Motor oil keeps metal parts from rubbing, helps cool the engine and picks up dirt, carrying it to the oil filter.
+- Using the grade of oil the car maker recommends can improve gas mileage by 1% to 2%.
+- A little gas leaks past the piston rings into this crankcase. A ventilation system sends it back to be burned. It was the first car pollution control in the United States, required in California in 1961.
+- Sources: NASA Glenn: engine parts · Universal Technical Institute: motor oil · U.S. DOE: fuel economy tips (PDF) · National Academies Press · California Air Resources Board (PDF)
+
+**Stop 5: The fuel injector**
+- During the intake stroke, fuel is mixed with air and pulled into the cylinder.
+- The more air comes in, the more fuel the injectors spray, so the mix stays right for burning.
+- When gasoline burns, its hydrogen joins oxygen to make water, and its carbon joins oxygen to make carbon dioxide.
+- Sources: U.S. Department of Energy: engine basics · NASA Glenn: four-stroke stages · Universal Technical Institute: throttle body · U.S. EPA: emissions from a typical vehicle
+
+**Stop 6: The combustion chamber**
+- Most car engines are four-stroke engines. The four strokes are intake, compression, power and exhaust.
+- The piston squeezes the fuel and air mix. Then the spark plug makes a small electric spark that lights it.
+- The hot, expanding gases push the piston down, and that turns the crankshaft.
+- Each cylinder fires once every two turns of the crankshaft. At 3,000 rpm that is 25 sparks a second in each cylinder, or 100 a second in a four-cylinder engine. We slowed it way down for you.
+- Sources: U.S. Department of Energy: engine basics · NASA Glenn: four-stroke stages · NASA Glenn: engine parts · NASA Glenn: timing system
+
+**Stop 7: The catalytic converter**
+- In a typical gasoline car, only about 16% to 25% of the energy in the fuel ends up turning the wheels. Engine losses use up about 68% to 72%.
+- Inside is a ceramic honeycomb coated with precious metals: platinum, palladium and rhodium.
+- They turn carbon monoxide into carbon dioxide, unburned fuel into carbon dioxide and water, and nitrogen oxides into nitrogen.
+- Catalytic converters use most of the palladium and rhodium used in the whole world.
+- Sources: U.S. DOE: where the energy in fuel goes · U.S. DOE: catalyst metals report (PDF)
+
+**Stop 8: The muffler**
+- This is the muffler. Its tubes, walls and chambers bounce sound waves back toward the engine, so less noise comes out of the tailpipe.
+- The tailpipe is next. Burning one gallon of gasoline sends about 8,887 grams (19.6 pounds) of carbon dioxide out of it.
+- A typical passenger vehicle puts out about 4.6 metric tons of carbon dioxide a year.
+- Idling for more than 10 seconds uses more fuel than turning the engine off and starting it again.
+- Sources: LibreTexts Physics: car mufflers · U.S. EPA: emissions from a typical vehicle · U.S. DOE Alternative Fuels Data Center: idling (PDF)
+
+### Questions
+- Is there flashing, or anything fast, in the engine? No. The whole engine runs in very slow motion. The spark is small, and the flame grows and fades over a few seconds, at most one gentle brightening every few seconds. Nothing strobes, nothing rushes at your face, and the ride moves slowly along smooth curves. You can pause any time.
+- What ages is it for? It is written for ages 10 and up, and younger kids enjoy it with a grown-up. It's also a fun one for new drivers and anyone who has wondered what "under the hood" really means.
+- What will I learn? How a gasoline engine breathes and burns its fuel: the air filter and throttle, the cams and timing chain, pistons, rods and crankshaft, the four strokes, and how the catalytic converter and muffler clean and quiet the exhaust. Plus a few real numbers on fuel use and carbon dioxide from U.S. government sources.
+- Does it line up with school science standards? It fits middle school lessons on energy transfer, chemical reactions and engineering design. We haven't listed specific standard codes because we haven't checked them line by line yet.
+
+### Sources
+- U.S. Department of Energy: engine basics (https://www.energy.gov/eere/vehicles/articles/internal-combustion-engine-basics)
+- NASA Glenn: engine parts (https://www.grc.nasa.gov/www/K-12/airplane/engopt.html)
+- U.S. EPA: emissions from a typical vehicle (https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle)
+- MIT OpenCourseWare 2.61 (PDF) (https://ocw.mit.edu/courses/2-61-internal-combustion-engines-spring-2017/68a85760cbd84316b8a086354841a873_MIT2_61S17_lec4.pdf)
+
+---
+
+## Shrink to the Size of an Atom
+- Page: https://www.lookinsidevr.com/inside-an-atom/
+- Play: https://www.lookinsidevr.com/play/?w=atom
+- You are: a rider in a glass shrink pod
+- Summary: Ride a glass shrink pod from a grain of salt into an atom, its nucleus and a proton. A calm, free VR science ride for Quest 3, phones and computers.
+- Age and level: Middle school (ages 10+)
+- NGSS: MS-PS1-1, MS-PS1-4
+
+### Stops and facts
+
+**Stop 1: A pinch of salt**
+- Table salt is sodium chloride. It is made of two elements, sodium and chlorine.
+- Look closely at table salt and the grains tend to be little cubes. That cube shape comes from the way its atoms are stacked.
+- Atoms are tiny. A typical atom is about 0.0000002 millimeters across, so about 5 million of them side by side would make a line just 1 millimeter long.
+- Sources: University of Bristol: sodium chloride · HyperPhysics, Georgia State University · OpenStax Organic Chemistry: the nucleus
+
+**Stop 2: Inside the salt crystal**
+- In salt, each sodium atom gives one electron to a chlorine atom. That makes a positive sodium ion and a negative chloride ion, and opposite charges pull together.
+- The ions stack in a repeating cube pattern. Each ion sits closest to six ions of the other kind: above, below, left, right, front and back.
+- A chloride ion is about twice as wide as a sodium ion.
+- Even in a solid, the ions are never still. They vibrate in place, and they vibrate more when the salt gets warmer.
+- Sources: University of Bristol: sodium chloride · OpenStax University Physics 3 · Visionlearning: states of matter · OpenStax University Physics 2: thermal expansion
+
+**Stop 3: A drop of water**
+- A water molecule is one oxygen atom and two hydrogen atoms. It is bent, with an angle of about 104.5 degrees.
+- One side of a water molecule is a little positive and the other is a little negative. Neighboring molecules pull on each other with links called hydrogen bonds.
+- When salt dissolves, water surrounds each ion. The positive sides of water molecules pull on chloride ions, and the negative sides pull on sodium ions.
+- In a liquid, molecules are always moving and sliding past each other. The warmer the water, the faster they move.
+- Sources: Gonzaga University: water · U.S. Geological Survey · Visionlearning: states of matter · NASA: kinetic theory of gases
+
+**Stop 4: One atom: clouds of chance**
+- Electrons do not circle the nucleus like tiny planets. An orbital is the space where an electron is most likely to be found, like a blurry cloud.
+- An orbital marks the region where an electron spends about 90 to 95 percent of its time.
+- Orbitals come in shapes. s orbitals are round like a ball, and p orbitals look like a dumbbell with two lobes. Each orbital holds at most two electrons.
+- This is a sodium atom. It has 11 protons, so it also has 11 electrons. When salt forms, sodium gives one of them to chlorine.
+- Sources: OpenStax Organic Chemistry: orbitals · OpenStax Organic Chemistry: the nucleus · Royal Society of Chemistry: sodium · University of Bristol: sodium chloride
+
+**Stop 5: The empty atom**
+- If an atom were as big as a football stadium, its nucleus would be about the size of a marble sitting on the 50-yard line.
+- Only about one part in a trillion of an atom's space has "stuff" in it. The rest is empty.
+- The distance from the nucleus to the electrons is typically about 100,000 times the size of the nucleus itself.
+- Almost all of an atom's mass is in its tiny nucleus. A proton is about 1,836 times heavier than an electron.
+- Sources: Fermilab · OpenStax Astronomy · OpenStax Organic Chemistry: the nucleus · NIST (PDF)
+
+**Stop 6: The nucleus**
+- A sodium nucleus has 11 protons and 12 neutrons. Protons carry a positive charge and neutrons carry no charge.
+- The number of protons decides which element an atom is. Eleven protons means sodium, every time.
+- Protons push each other apart, because like charges repel. The strong force holds them together anyway.
+- The strong force is about 100 times stronger than electromagnetism, but it only works over very tiny distances, about 100,000 times smaller than an atom.
+- Sources: Royal Society of Chemistry: sodium · U.S. DOE: protons · Jefferson Lab: atomic structure · U.S. DOE: the strong force
+
+**Stop 7: Inside a proton**
+- A proton is made of three quarks: two up quarks and one down quark. A neutron is one up quark and two down quarks.
+- An up quark has a charge of +2/3 and a down quark has -1/3. Add up a proton's quarks and you get +1.
+- Quarks are held together by gluons, which carry the strong force. A quark has never been found on its own.
+- Inside a proton, extra quarks and gluons keep popping in and out of existence. The way quarks and gluons interact gives a proton almost all of its mass.
+- Sources: U.S. DOE: protons · Jefferson Lab: quarks · U.S. DOE: the strong force · U.S. DOE: quarks and gluons
+
+**Stop 8: Quantum weirdness**
+- Send electrons through two narrow slits, one at a time. Each lands as a single dot, but the dots slowly build up stripes, just like waves would.
+- Electrons act like particles and also like waves. Scientists call this wave-particle duality.
+- In 1927, Werner Heisenberg showed you cannot know exactly where a particle is and exactly how it is moving, both at once. This is the uncertainty principle.
+- Tiny particles can sometimes slip through barriers they do not have the energy to climb over. This "tunneling" helps the Sun shine.
+- Sources: University of Zurich: interference · American Physical Society · U.S. DOE: proton-proton fusion
+
+### Questions
+- Is there any flashing? Is it comfortable? No flashing. Glows and sparkles fade in and out slowly, and nothing brightens or darkens across your view more than twice a second. You ride seated at a gentle speed that you choose, nothing rushes at your face, and the trip between levels is a slow glide through a soft glowing haze.
+- What ages is it for? It is made for curious kids about 10 and up, and for adults. Younger kids can ride along with a grown-up who reads the facts aloud.
+- What will I learn? How table salt is built from ions, how water molecules dissolve salt, what electron orbitals look like, how empty an atom is, what is inside a nucleus and a proton, and a first taste of quantum ideas: wave-particle duality, the uncertainty principle and tunneling. Mission mode adds things to find and a short quiz.
+- Does it connect to school science standards? It supports two Next Generation Science Standards for middle school: MS-PS1-1 (models of the atomic makeup of simple molecules and extended structures, such as sodium chloride) and MS-PS1-4 (how particle motion changes with temperature and state, using water as an example).
+
+### Sources
+- U.S. DOE: the strong force (https://www.energy.gov/science/doe-explainsthe-strong-force)
+- OpenStax Organic Chemistry: orbitals (https://openstax.org/books/organic-chemistry/pages/1-2-atomic-structure-orbitals)
+- Fermilab (https://www.fnal.gov/pub/today/archive/archive_2013/today13-12-06_NutshellReadMore.html)
+- NIST (PDF) (https://pml.nist.gov/cuu/pdf/wallet_2022.pdf)
+- U.S. Geological Survey (https://www.usgs.gov/media/images/water-molecules-and-their-interaction-salt-molecules)
+
+---
+
+## Inside a Hurricane
+- Page: https://www.lookinsidevr.com/inside-a-hurricane/
+- Play: https://www.lookinsidevr.com/play/?w=hurricane
+- You are: the pilot of a tiny weather-research glider
+- Summary: Fly a small research glider through a hurricane in VR: warm sea, rain bands, the calm eye, the eyewall and landfall. Calm, flash-safe, ages 10 and up.
+- Age and level: Middle school (ages 10+)
+- NGSS: MS-ESS2-5, MS-ESS3-2
+
+### Stops and facts
+
+**Stop 1: Warm tropical sea: the fuel**
+- Hurricanes form only over warm ocean water: at least 80°F (about 27°C), with that warmth reaching about 50 meters (165 feet) deep.
+- Wind blowing over the warm sea makes water evaporate. The water vapor rises, cools, and turns back into droplets that build clouds.
+- Scientists describe these storms as engines that run on warm, moist air.
+- Weather buoys out at sea measure wind, waves, air pressure, and air and sea temperature, and send it to forecasters.
+- Sources: NOAA SciJinks: how hurricanes form · NOAA National Data Buoy Center
+
+**Stop 2: Clouds that build a storm**
+- When water vapor condenses into cloud droplets, it releases heat into the air. That warm air rises, and the clouds grow taller.
+- A spinning group of thunderstorms with winds below 39 mph is called a tropical depression.
+- When the winds reach 39 mph, it becomes a tropical storm and gets a name from that year's list.
+- Atlantic storm names come from six lists that take turns, one each year. A name is retired if a storm was very deadly or costly.
+- Sources: NOAA SciJinks: how hurricanes form · NOAA AOML hurricane FAQ: storm stages · NOAA Ocean Service: hurricanes · NOAA JetStream: storm names · NOAA Ocean Service: storm names
+
+**Stop 3: The spiral rain bands**
+- Rain bands are curved lines of clouds and thunderstorms that trail out from the eyewall in a spiral.
+- Between the bands there are sometimes gaps with no rain or wind. Then the next band arrives.
+- North of the equator, hurricanes spin counterclockwise. South of the equator, they spin clockwise. Earth's rotation causes this through the Coriolis force.
+- A typical hurricane is about 300 miles wide, but sizes vary a lot. Size does not tell you how strong a storm is.
+- Sources: NOAA JetStream: storm structure · NOAA AOML hurricane FAQ: the eye and eyewall · NOAA AOML hurricane FAQ: which way storms spin
+
+**Stop 4: The eye: calm in the middle**
+- The eye is the calm center of the storm. Its air slowly sinks, and sometimes you can see blue sky or stars.
+- Most eyes are about 20 to 40 miles (30 to 60 km) across. A few are as small as 5 miles or wider than 120 miles.
+- When the eye passes over a town, the calm does not last. The other side of the eyewall comes next, with winds from the opposite direction, so people stay indoors.
+- A radar study of 33 hurricanes that hit the U.S. coast or Puerto Rico from 2011 to 2020 found signs of birds or insects caught in the eye of every one.
+- Sources: NOAA AOML hurricane FAQ: the eye and eyewall · NOAA JetStream: storm structure · NOAA: hurricane safety explained · University of Nebraska-Lincoln: birds in hurricane eyes
+
+**Stop 5: The eyewall**
+- The eyewall is a ring of tall thunderstorms around the eye. It usually has the strongest winds and the heaviest rain.
+- NOAA's propeller hurricane hunter planes fly through the eyewall into the eye, between 8,000 and 10,000 feet up. Inside the eyewall, crews say you can't see anything out the windows.
+- They drop dropsondes: instrument tubes on small parachutes that radio back temperature, wind, humidity and air pressure twice every second.
+- The Saffir-Simpson scale rates hurricanes from Category 1 (winds of 74 to 95 mph) to Category 5 (157 mph or more).
+- Sources: NOAA JetStream: storm structure · NOAA AOML hurricane FAQ: the eye and eyewall · NOAA Ocean Today: hurricane hunters · UCAR Center for Science Education: dropsondes · National Weather Service: Saffir-Simpson scale
+
+**Stop 6: High above the storm**
+- At the top of the storm, air spreads outward. North of the equator, these high clouds turn clockwise, the opposite way from the winds near the sea.
+- Weather satellites watch hurricanes from about 22,236 miles above the equator. They move as fast as Earth spins, so they stay over the same spot.
+- One hurricane hunter jet cruises at about 45,000 feet, high above the storm.
+- The name depends on the ocean: hurricane in the North Atlantic and the central and eastern North Pacific, typhoon in the Northwest Pacific, tropical cyclone in the South Pacific and Indian Ocean.
+- Sources: NASA JPL: cloud spirals and outflow · NOAA NESDIS: geostationary satellites · NOAA Hurricane Hunters · NOAA Ocean Service: hurricane, typhoon or cyclone
+
+**Stop 7: Landfall: the storm fades**
+- Over land, a hurricane usually weakens, because it is no longer fed by the energy of warm ocean water.
+- Storm surge is a rise of seawater pushed toward the shore by the storm's winds. On the coast, storm surge and big waves are the biggest danger to life and property.
+- Forecasters issue a hurricane watch about 48 hours before strong winds could arrive, and a hurricane warning about 36 hours before they are expected.
+- Families stay safe by having a plan and always following evacuation orders from local emergency managers. Farther inland, flooding from heavy rain is the main threat.
+- Sources: NOAA SciJinks: how hurricanes form · NOAA National Hurricane Center: hurricane hazards · NOAA: hurricane safety explained
+
+### Questions
+- Is it scary, or does it flash? No. There is no lightning and nothing flashes or strobes. Light changes slowly, the ride is smooth, and the storm is shown calmly. Kids learn how forecasts and warnings keep people safe.
+- What ages is it for? Ages 10 and up, and adults. Younger kids can ride with a grown-up. It works in a VR headset or on a regular screen.
+- What will I learn? Why hurricanes need warm water, how clouds release heat, how rain bands, the eyewall and the eye fit together, which way storms spin, how scientists measure storms, and what storm surge, watches and warnings mean.
+- Does it fit a science class? Yes. It supports NGSS MS-ESS3-2 (natural hazards and how forecasting reduces their impact) and MS-ESS2-5 (how air masses and their movement cause weather). Every fact comes from NOAA, NASA, UCAR or a university, and the sources are listed on this page.
+
+### Sources
+- NOAA SciJinks: how hurricanes form (https://scijinks.gov/hurricane)
+- NOAA JetStream: storm structure (https://noaa.gov/node/10857)
+- NOAA AOML hurricane FAQ: the eye and eyewall (https://www.aoml.noaa.gov/hrd/tcfaq/A11.html)
+- UCAR Center for Science Education: dropsondes (https://scied.ucar.edu/learning-zone/atmosphere/dropsonde)
+- NOAA National Hurricane Center: hurricane hazards (https://www.nhc.noaa.gov/prepare/hazards.php)
+
+---
+
+## Inside a Guinea Pig Home
+- Page: https://www.lookinsidevr.com/inside-a-guinea-pig-home/
+- Play: https://www.lookinsidevr.com/play/?w=guineapig
+- You are: a rider shrunk to guinea pig size
+- Summary: Shrink to guinea pig size, explore Fluffles' real home, then visit wild cavies in the tall grass. Free VR for ages 10+ on Quest, phone or PC.
+- Age and level: Elementary and middle school (ages 10+)
+- NGSS: 3-LS2-1, 4-LS1-1
+
+### Stops and facts
+
+The ride has ten stops: 1. The giant kitchen (Shrink to guinea pig size. Guinea pigs are rodents, not pigs.) 2. Fluffles' hidey (Meet Fluffles and the carrier he loves to hide in.) 3. The hay pile (Why guinea pigs chew grass hay every day.) 4. The veggie bar (Vitamin C: guinea pigs cannot make their own.) 5. The dream habitat (Ramps, a loft and a fleece forest. Space, company and popcorning.) 6. The grass runways (An imagination trip: wild cavies do not dig burrows. They use runways in thick grass.) 7. A cavy family (Wild cavies live in small family groups.) 8. The lookout (A hawk's shadow passes. The cavies freeze, then scatter.) 9. Dusk grazing (When and what wild cavies eat.) 10. Home sweet home (Back with Fluffles, safe and warm indoors.)
+
+**Rodents, not pigs**
+- Guinea pigs are rodents from South America. They are not pigs.
+- They have 20 teeth that never stop growing.
+- Source: San Diego Zoo
+
+**Pets for thousands of years**
+- Guinea pigs were domesticated around 5000 B.C.
+- The pet guinea pig no longer exists in the wild as a species. A wild relative, the Brazilian guinea pig (Cavia aperea), does.
+- Source: Animal Diversity Web: Cavia porcellus
+
+**How wild cavies live**
+- Wild cavies (Cavia aperea) do not burrow. They use tunnels and pathways through dense ground vegetation.
+- They live in small groups: one male, one or two females and their young.
+- Source: Animal Diversity Web: Cavia aperea
+
+**Hay and vitamin C**
+- Grass hay, such as timothy, should make up about 75 percent of what a guinea pig eats each day.
+- Guinea pig teeth grow all their lives, so chewing hay every day wears them down.
+- They cannot make their own vitamin C, so it has to come from their food.
+- Source: VCA Animal Hospitals
+
+**Popcorning**
+- A happy guinea pig may jump straight up in the air. This is called popcorning.
+- Source: San Diego Humane Society
+
+### Questions
+- Is Fluffles a real guinea pig? Yes. Fluffles is the family's own guinea pig. His home in the ride (the carrier he hides in, his rug, hay box and playpen) was rebuilt in 3D from their video, then given a fun dream-habitat upgrade. The photos on this page are of him.
+- Are guinea pigs really pigs? No. Guinea pigs are rodents from South America, with 20 teeth that never stop growing. People began keeping them around 5000 B.C.
+- Why do guinea pigs eat so much hay? All of a guinea pig's teeth keep growing for its whole life, and chewing grass hay wears them down. Grass hay such as timothy should make up about 75 percent of what a guinea pig eats every day, with fresh, clean water always available.
+- Do guinea pigs need vitamin C? Yes. Like humans, guinea pigs cannot make their own vitamin C, so it must come from their food every day. Red and green bell peppers, parsley, cauliflower and broccoli are high in it.
+- Do guinea pigs burrow? How do wild guinea pigs live? There is no such thing as a wild guinea pig, but they have wild cousins called cavies. Wild cavies (Cavia aperea) do not dig burrows. They use tunnels and pathways through dense ground vegetation in South American grasslands, and live in small family groups of one male, one or two females and their young.
+- Can I let my pet guinea pig live outside like wild cavies? No. Never release a pet guinea pig outdoors. The grassland in the ride is an imagination trip. A pet guinea pig's home belongs indoors, away from drafts and very hot or cold temperatures, with room to run, a hidey, hay and water at all times, and ideally a guinea pig buddy.
+- Is there flashing in the guinea pig home? No. There are no strobes or flashes in any LookInsideVR ride, so it is comfortable for light-sensitive riders.
+
+### Sources
+- Animal Diversity Web: Cavia aperea (https://animaldiversity.org/accounts/Cavia_aperea/)
+- Animal Diversity Web: Cavia porcellus (https://animaldiversity.org/accounts/Cavia_porcellus/)
+- San Diego Zoo (https://animals.sandiegozoo.org/)
+- VCA Animal Hospitals (https://vcahospitals.com/know-your-pet/guinea-pigs-owning)
+- San Diego Humane Society (https://www.sdhumane.org/resources/guinea-pig-care/)
+

@@ -1,0 +1,5 @@
+Contact: tel:+1-800-481-8638
+Contact: https://www.lookinsidevr.com/report-a-bug/
+Expires: 2027-12-20T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://www.lookinsidevr.com/.well-known/security.txt

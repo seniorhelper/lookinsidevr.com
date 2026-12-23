@@ -12,10 +12,10 @@ Goal of v2: each ride must feel like *being inside a real place*, not a tube. Re
 
 Never edit outside your area. If you need an engine change, write it in `js/worlds/<id>/NEEDS-FROM-ENGINE.md` and work around it locally.
 
-World ids: `phone`, `volcano`, `body`, `tree`, `ant`, `bee`, `engine`, `atom`, `hurricane` (v4: beehive, car engine, atom, hurricane; module only, no classic entry).
+World ids: `phone`, `volcano`, `body`, `tree`, `ant`, `bee`, `engine`, `atom`, `hurricane`, `guineapig`, `ocean` (v4: beehive, car engine, atom, hurricane; v5: guinea pig home, page `/inside-a-guinea-pig-home/`; ocean reef, page `/inside-the-ocean/`; all module only, no classic entry). The engine's list of accepted ids is `WORLD_LIST` in `js/worlds.js`: a new world must be added there (engine helper) before `/play/?w=<id>` will load it.
 
 ## How the engine loads you
-`/play/?w=<id>` → engine does `import('./worlds/<id>/world.js')` and merges `default` over the classic v1 entry in `js/worlds.js` (if any). `?classic=1` forces the old v1 tube. If your file is missing, the classic world runs. If your `build` throws, the engine logs the error and reloads with `?classic=1`. A world with no classic entry (`ant`, `bee`, `engine`, `atom`, `hurricane`) and no module shows a "This world is still being built" card instead of falling back to another world's facts.
+`/play/?w=<id>` → engine does `import('./worlds/<id>/world.js')` and merges `default` over the classic v1 entry in `js/worlds.js` (if any). `?classic=1` forces the old v1 tube. If your file is missing, the classic world runs. If your `build` throws, the engine logs the error and reloads with `?classic=1`. A world with no classic entry (`ant`, `bee`, `engine`, `atom`, `hurricane`, `guineapig`) and no module shows a "This world is still being built" card instead of falling back to another world's facts. If the module exists but throws while loading (for example a syntax error), the card says "This world could not load" instead; the reason is logged as a console warning `[liv] no v2 module for <id>`. An id that is not in `WORLD_LIST` shows "World not found".
 
 ## What `js/worlds/<id>/world.js` exports
 ```js
@@ -195,3 +195,17 @@ Frame times on software GL say nothing about the headset and are not listed. App
 - `node tools/popup-test.mjs <base> <id> ""` (use `LIV_W=640 LIV_H=400` on software GL; below about 4 fps its gaze checks time out): every stop, menu, fork, the map rules above and the View button, all by gaze dwell.
 - `node tools/game-test.mjs <base> <id> <shotDir>`: Mission mode end to end (it adds its own test targets and questions through `__liv.game`, nothing is left in the world), Explore stays calm, View fade, `?perf=1`, per-stop draw numbers, CSP.
 - QA hooks added in v3: `__liv.setView(0|1)`, `__liv.setMode('mission'|'explore')`, `__liv.perf()`, `__liv.game.state()`, `__liv.game.addTarget(metresAhead, opts)`, `__liv.game.setQuiz(stopIndex, quiz)`, `__liv.game.aim(targetIndex)`, and `__liv.ui()` now also reports `quiz`, `badge`, `mode`, `view`, `mapLife`.
+
+---
+
+# v5 engine notes (2026-12-20)
+
+- **Cache key.** `play/index.html` loads `/js/app.js?v=5.0` and the engine imports `worlds.js`, `decor.js`, `game/game.js`, `fx/pod.js` and `worlds/<id>/world.js` with the same `?v=5.0`, so a new release never mixes an old engine file with a new one. Bump every `?v=` together (index.html: stylesheet, modulepreload links, app.js; app.js: four imports plus the world import; pod.js: its decor.js import). A module reached under two URLs runs twice, so **worlds must not import engine files** (`decor.js`, `app.js`, ...): use `ctx` instead. Files a world imports from its own folder are not versioned by the engine.
+- **Start card = pause.** Opening the start card (Menu button, Escape, leaving VR) pauses the ride and stops speech; Play / Enter VR / Escape resumes only a pause the card made. Keyboard: Space pauses while riding, Escape opens or closes the card. The Play button stays disabled until the world is ready.
+- **Hidden tab / headset off.** The sound is suspended while the tab is hidden or the XR session is not visible, and resumed when it is back. Taking the headset off pauses the ride (as before); when the rider is back a toast says how to carry on.
+- **Flat view.** On tall (portrait) screens the camera widens so the panels fit side to side (vertical FOV up to 105 degrees); very wide screens narrow a little (horizontal FOV at most about 104 degrees); desktop 16:10 is unchanged at 72. Taps on touch screens also try points 14 px around the finger. Worlds that read `camera.fov` should read it each frame (tree already does).
+- **Explore stays calm.** In Explore a looked-at target never replaces a toast that is still up, and at most one fact every few seconds is offered. Mission finds are unchanged.
+- **Reduced motion.** A first-time rider whose device asks for reduced motion starts with the Light comfort frame (settings still change it; saved settings win).
+- **No WebGL.** The start card says so plainly instead of failing silently.
+- **Next ride.** The start card and the badge panel suggest the next world in `WORLD_LIST` order.
+- **QA hooks:** `__liv.onScreen(label)` (share of a button inside the flat view; `onScreen(label, 'px')` gives its pixel box), `__liv.game.isolate()` (sets the world's own missions, questions and targets aside so `tools/game-test.mjs` can count only its own). New tool `tools/flat-test.mjs <base> <worlds> [shotDir]`: phone portrait/landscape and desktop sizes, start card fit and 44 px targets, Menu/Escape/Space pause rules, near-miss touch, resize, console and CSP.

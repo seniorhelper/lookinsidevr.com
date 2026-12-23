@@ -1,10 +1,10 @@
 # lookinsidevr.com
 
-Static site on GitHub Pages (branch v3-site until merged). Pages: `/`, five ride pages, `/schools/`, `/mission/`, `/coming-soon/`, `404.html`.
+Static site on GitHub Pages (branch v3-site until merged). Pages: `/`, eleven ride pages (human body, tree, volcano, smartphone, ant colony, beehive, car engine, atom, hurricane, guinea pig home, ocean reef), `/schools/`, `/mission/`, `/coming-soon/`, `/report-a-bug/`, `/for-ai-agents/`, `404.html`. Agent files: `llms.txt`, `llms-full.txt`, `robots.txt`, `sitemap.xml`, `.well-known/security.txt`.
 
 ## Security notes
-- Every page has a Content-Security-Policy meta tag (script-src 'self', no inline scripts, object-src 'none', base-uri 'self', form-action 'none'; style-src allows 'unsafe-inline' because pages use small style attributes). Menu and school-form scripts live in `/s/`. Meta CSP cannot set frame-ancestors or HTTP headers (GitHub Pages limit).
-- `_config.yml` excludes tools, notes (*.md) and *.mjs from the published site. Jekyll globs in `exclude` need Jekyll 3.x on GitHub Pages; check the live site after publishing that `/tools/`, `/WORLD-API.md` and `/README.md` return 404 and `/play/` and `/js/` load.
+- Every page has a Content-Security-Policy meta tag (script-src 'self', no inline scripts, object-src 'none', base-uri 'self', form-action 'none'; style-src allows 'unsafe-inline' because pages use small style attributes). Menu and school-form scripts live in `/s/` (`menu.js`, `lead.js`). Only `/schools/` allows `connect-src` and `form-action` to `https://clients.eyetoad.com` (Lead Net); every other page keeps `form-action 'none'`. Lead Net must list lookinsidevr.com and www.lookinsidevr.com as allowed sites on the server before live submissions work. Meta CSP cannot set frame-ancestors or HTTP headers (GitHub Pages limit).
+- `_config.yml` excludes tools, notes (*.md), *.mjs, *.py and *.sh from the published site, and includes `.well-known` (Jekyll skips dot folders otherwise, so security.txt would 404). Jekyll globs in `exclude` need Jekyll 3.x on GitHub Pages; check the live site after publishing that `/tools/`, `/WORLD-API.md` and `/README.md` return 404 and `/play/` and `/js/` load.
 - Not owned by the site pass: `play/index.html` has inline `<style>` and likely inline script; it has no CSP meta. Add one after the engine settles (needs style 'unsafe-inline' or hashes, and WebXR/WebGL need no extra sources).
 
 ## SEO target keywords (search volumes UNVERIFIED, no keyword tool was used)
@@ -18,6 +18,9 @@ Static site on GitHub Pages (branch v3-site until merged). Pages: `/`, five ride
 - /inside-a-car-engine/: inside a car engine VR, how a car engine works
 - /inside-an-atom/: inside an atom VR, quantum physics for kids
 - /inside-a-hurricane/: inside a hurricane VR, eye of a hurricane
+- /inside-a-guinea-pig-home/: inside a guinea pig home VR, guinea pig facts for kids, how do wild guinea pigs live, do guinea pigs burrow
+- /inside-the-ocean/: coral reef VR, inside the ocean VR, virtual scuba dive for kids, coral reef virtual field trip
+- /for-ai-agents/: LookInsideVR facts for AI assistants (canonical and play URLs, how to cite)
 - /schools/: virtual field trip VR for schools, WebXR classroom
 - /mission/, /coming-soon/: brand and long-tail pages
 Next step: check volumes and ranking chance with a real tool before more content is written.
@@ -38,3 +41,6 @@ Old West (Kansas Historical Society, https://www.kansashistory.gov/p/the-chishol
 - "Tested on Quest 3 at 90 FPS": only the ant world is measured (FPS 89 to 91, GPU 77 to 97 percent, per WORLD-API.md). The mission page says so. Re-measure other worlds before claiming more.
 - Mission mode and "see yourself" copy assumes the v3 engine ships them.
 - The site images are original (SVG drawings in /img/ plus in-headset screenshots).
+
+## Not possible on GitHub Pages (needs Cloudflare or an own host)
+HTTP headers: Strict-Transport-Security (HSTS preload), X-Content-Type-Options, frame-ancestors / X-Frame-Options, Permissions-Policy, Referrer-Policy as a header (a meta tag is used), COOP/COEP. Custom 404 status codes and redirects are also limited.

@@ -1,34 +1,50 @@
 // LookInsideVR ride engine v3 — seated, hands-free, recliner-ready, comfort-first. World contract: WORLD-API.md
 import * as THREE from 'three';
-import { WORLDS } from './worlds.js';
-import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js';
-import { createGame } from './game/game.js';
-import { buildPod } from './fx/pod.js';
+// ?v= cache key: bump it in ALL places together (play/index.html: app.js, play.css and the modulepreload links; here: the
+// imports below and the world import; js/fx/pod.js: its decor.js import). A module loaded under two URLs runs twice.
+import { WORLDS, WORLD_LIST } from './worlds.js?v=5.0';
+import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=5.0';
+import { createGame } from './game/game.js?v=5.0';
+import { buildPod } from './fx/pod.js?v=5.0';
 
 const params = new URLSearchParams(location.search);
 // v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
-const WORLD_ID = (params.get('w') || 'body').replace(/[^a-z0-9_-]/gi, '');
-let WORLD = WORLDS[WORLD_ID] || null, hasV2 = false;
+// ?w= is only used after it matches a known id (it ends up in an import path and on the page)
+const W_RAW = (params.get('w') || 'body').toLowerCase(), W_META = WORLD_LIST.find(w => w.id === W_RAW) || null;
+const WORLD_ID = W_META ? W_META.id : '';
+let WORLD = (W_META && WORLDS[WORLD_ID]) || null, hasV2 = false, loadFail = '';
+// start card: an honest message and the other worlds, then stop (used for an unknown id, a world still being built, no WebGL)
+function haltCard(title, body) {
+  document.title = title + ' — LookInsideVR';
+  document.getElementById('world-name').textContent = title; document.getElementById('world-blurb').textContent = body;
+  const l = document.getElementById('loading'); if (l) l.hidden = true;
+  document.querySelector('#overlay .row').hidden = true; document.querySelector('#overlay .modes').hidden = true; document.getElementById('back-btn').hidden = true;
+  document.getElementById('overlay').hidden = false;
+  return new Promise(() => {});   // never resolves: nothing else on this page should run
+}
 // start the big downloads now, while the modules are still loading (same files the world asks for in build)
 const PRELOAD = { ant: { fetch: ['ant_lod0.bin', 'ant_lod1.bin', 'ant_lod2.bin', 'queen_lod0.bin', 'ant_hair.bin'], image: ['ant_col.png', 'ant_nrm.png', 'sand_a.png', 'sand_n.png', 'soil_a.png', 'soil_n.png'] } };
 if (PRELOAD[WORLD_ID] && !params.has('classic')) for (const as of ['fetch', 'image']) PRELOAD[WORLD_ID][as].forEach(f => {
   const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.crossOrigin = 'anonymous'; l.href = `/assets/${WORLD_ID}/${f}`; document.head.appendChild(l); });
+if (!W_META) await haltCard('World not found', 'There is no world with that name. Please pick one of the worlds below.');
 if (!params.has('classic') || !WORLD) {
-  try { const m = await import(`./worlds/${WORLD_ID}/world.js`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
-  catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message); }
+  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=5.0`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
+  catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message);
+    // a missing file reads "failed to fetch / import"; anything else (a syntax error in the module) is a real load failure
+    if (!/fetch|import|module script/i.test(String(e && e.message))) loadFail = String(e && e.name || 'Error'); }
 }
-if (!WORLD) {   // e.g. ?w=ant before its module ships: say so honestly, never show another world's facts under this title
-  document.title = 'World not ready — LookInsideVR';
-  document.getElementById('world-name').textContent = 'This world is still being built';
-  document.getElementById('world-blurb').textContent = 'It is not ready to ride yet. Please pick one of the other worlds below.';
-  document.querySelector('#overlay .row').hidden = true; document.getElementById('back-btn').hidden = true;
-  await new Promise(() => {});   // stop here quietly: nothing else on this page should run
+if (!WORLD) {   // e.g. ?w=guineapig before its module ships: say so honestly, never show another world's facts under this title
+  await (loadFail ? haltCard('This world could not load', 'Something went wrong while loading it. Please try again later, or pick one of the other worlds below.')
+    : haltCard('This world is still being built', 'It is not ready to ride yet. Please pick one of the other worlds below.'));
 }
 if (!WORLD.particles) WORLD.particles = [];
 WORLD.gradient = WORLD.gradient || [[0, '#888888'], [1, '#888888']];
 WORLD.membrane = WORLD.membrane ?? 0x222222;
 WORLD.audio = { whoosh: 500, drone: 55, ...(WORLD.audio || {}) };
 let quality = 1;   // declared before WORLD.build so ctx.quality is readable during build
+const NEXT_RIDE = WORLD_LIST[(WORLD_LIST.indexOf(W_META) + 1) % WORLD_LIST.length];
+{ const nr = document.getElementById('next-ride'); if (nr && NEXT_RIDE) { const a = document.createElement('a'); a.href = '/play/?w=' + NEXT_RIDE.id; a.textContent = NEXT_RIDE.short;
+  nr.textContent = 'Next ride: '; nr.appendChild(a); nr.hidden = false; } }
 document.title = WORLD.name + ' — LookInsideVR';
 
 /* ---------------- settings (saved per viewer) ---------------- */
@@ -36,7 +52,9 @@ document.title = WORLD.name + ' — LookInsideVR';
 // so it now defaults to Off to keep the ride looking the way it was approved; riders can turn it on in settings.
 const DEFAULTS = { speed: 0, vig: 0, turn: 1, particles: 1, narrate: 0, auto: 0, tour: 0, view: 0 };
 let S = { ...DEFAULTS };
-try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('liv-settings') || '{}') }; } catch (e) {}
+// prefers-reduced-motion: a first-time rider who asked their device for less motion starts with the Light comfort frame (still changeable)
+try { if (!localStorage.getItem('liv-settings') && matchMedia('(prefers-reduced-motion: reduce)').matches) S.vig = 1; } catch (e) {}
+try { S = { ...S, ...JSON.parse(localStorage.getItem('liv-settings') || '{}') }; } catch (e) {}
 S.view = 0;   // every visit starts in "My eyes"
 const saveSettings = () => { try { localStorage.setItem('liv-settings', JSON.stringify(S)); } catch (e) {} };
 const SPEEDS = [1.1, 2.0, 3.2];            // meters per second: Gentle / Cruise / Quick
@@ -48,7 +66,8 @@ const WET = { organic: 0.75, fiber: 0.15, lava: 0.3, circuit: 0.55 }[WORLD.patte
 
 /* ---------------- renderer / scene ---------------- */
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { console.warn('[liv] WebGL unavailable', e && e.message); return null; } })();
+if (!renderer) await haltCard('3D graphics are turned off', 'This browser could not start WebGL, which the ride needs. Try another browser, turn on hardware acceleration, or update your graphics driver.');
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
@@ -67,7 +86,9 @@ scene.background = fogColor.clone();
 scene.fog = new THREE.FogExp2(fogColor, WORLD.fogDensity);
 ENV.uFog.value.copy(fogColor); ENV.uFogD.value = WORLD.fogDensity;
 
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, WORLD.far ?? 400);   // WORLD.far: optional draw distance (m)
+// flat screens only (XR sets its own projection): tall phones widen the view so the panels fit side to side; very wide screens narrow it a little
+const flatFov = a => a < 1 ? Math.max(72, Math.min(105, 2 * Math.atan(Math.tan(Math.PI / 6) / a) * 180 / Math.PI)) : Math.min(72, 2 * Math.atan(Math.tan(52 * Math.PI / 180) / a) * 180 / Math.PI);
+const camera = new THREE.PerspectiveCamera(flatFov(innerWidth / innerHeight), innerWidth / innerHeight, 0.05, WORLD.far ?? 400);   // WORLD.far: optional draw distance (m)
 // rig = moves along the route. seat = recliner offset so "forward" is wherever you chose to look.
 // view = the camera boom: (0,0,0) for "My eyes", up and back for "Behind me". It carries the seat and all UI, so menus stay in front of the eyes.
 const rig = new THREE.Group(), view = new THREE.Group(), seat = new THREE.Group(); scene.add(rig); rig.add(view); view.add(seat); seat.add(camera);
@@ -630,7 +651,7 @@ function drawMap(u) {
 /* ---------------- audio (all generated in code) ---------------- */
 let AC = null, master, whooshGain;
 function startAudio() {
-  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  if (AC) { if (AC.state === 'suspended' && !audioHeld) AC.resume(); return; }
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
   master = AC.createGain(); master.gain.value = 0.55; master.connect(AC.destination);
   const len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
@@ -640,6 +661,8 @@ function startAudio() {
   whooshGain = AC.createGain(); whooshGain.gain.value = 0.25; src.connect(lp).connect(whooshGain).connect(master); src.start();
   [1, 1.5].forEach((m, i) => { const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = WORLD.audio.drone * m; const g = AC.createGain(); g.gain.value = i ? 0.02 : 0.05; o.connect(g).connect(master); o.start(); });
 }
+let audioHeld = false;   // suspended because the tab / headset view is hidden
+function audioPause(v) { audioHeld = v; if (!AC) return; try { v ? AC.suspend() : AC.resume(); } catch (e) {} }
 function tone(freq, dur, vol = 0.2, type = 'sine', slide = 0) {
   if (!AC) return; const t = AC.currentTime; const o = AC.createOscillator(); const g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
@@ -871,7 +894,8 @@ function endLap(early) {   // the lap can always be ended from the HUD (it used 
 // stops one default lap passes through (used for the auto "visit every stop" mission)
 function lapStops() { if (!GRAPH) return stops.length; const seen = {}; let k = rSeg, n = 0, g = 0; while (!(k in seen) && g++ < 99) { seen[k] = true; n += segStops[k].length; k = nextSegK(k, true); } return Math.max(1, n); }
 game = createGame({ THREE, WORLD, stops, camera, scene, uiAnchor, hud, canvasPanel, Button, layoutRow, rr, wrapText, FONT, ACC, UIK, toast, factToast, tone, speak,
-  later: (f, ms) => setTimeout(f, ms), resume: () => continueRide(), lapStops, lapDone: () => GRAPH && rideDist >= LOOP_LEN * 0.9 });
+  later: (f, ms) => setTimeout(f, ms), resume: () => continueRide(), lapStops, lapDone: () => GRAPH && rideDist >= LOOP_LEN * 0.9,
+  toastBusy: () => toastT > 0, nextRide: NEXT_RIDE ? NEXT_RIDE.short : '' });
 earlyTargets.forEach(([o, opt]) => game.target(o, opt)); earlyTargets.length = 0; game.buildMissions();
 [modeEls.explore, modeEls.mission].forEach((el, k) => { if (el) el.addEventListener('click', () => setMode(k ? 'mission' : 'explore')); });
 if (params.get('mode') === 'mission') setMode('mission');
@@ -949,6 +973,7 @@ renderer.xr.setFoveation(FOV_LVL);
 { const k = +params.get('xrscale'); if (k >= 0.5 && k <= 1.5) renderer.xr.setFramebufferScaleFactor(k); }
 function exitRide() { hush(); const s = renderer.xr.getSession(); if (s) s.end(); else location.href = WORLD.page; }
 const overlay = document.getElementById('overlay');
+// "Next ride" on the start card (shown again after Exit / leaving VR) and on the badge panel: the following world in WORLD_LIST order
 const vrBtn = document.getElementById('enter-vr');
 const screenBtn = document.getElementById('play-screen');
 const note = document.getElementById('xr-note');
@@ -968,23 +993,35 @@ vrBtn.addEventListener('click', async () => {
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['hand-tracking'] });
     await renderer.xr.setSession(session);
     try { renderer.xr.setFoveation(FOV_LVL); } catch (e) {}   // harmless repeat, covers a browser that builds its layer late
-    overlay.hidden = true; camera.rotation.set(0, 0, 0); autoRecenterT = 1.5; exitArm = 0;
-    session.addEventListener('end', () => { overlay.hidden = false; seat.quaternion.identity(); seat.position.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); yaw = pitch = 0; });
+    hideCard(); camera.rotation.set(0, 0, 0); autoRecenterT = 1.5; exitArm = 0;
+    session.addEventListener('end', () => { showCard(); seat.quaternion.identity(); seat.position.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); yaw = pitch = 0; });
     session.addEventListener('select', () => { if (hovered) activate(hovered); });
-    session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible' && !paused) togglePause(); });
+    // headset taken off or the system menu opened: pause and go quiet; when the rider is back, say how to carry on
+    session.addEventListener('visibilitychange', () => { const away = session.visibilityState !== 'visible';
+      if (away) { if (!paused) togglePause(); hush(); audioPause(true); } else { audioPause(false); if (paused) toast('Paused', 'Look down and choose Play to carry on', 6); } });
     const refSpace = renderer.xr.getReferenceSpace();
     if (refSpace && refSpace.addEventListener) refSpace.addEventListener('reset', () => { autoRecenterT = 0.4; });
   } catch (e) { note.textContent = 'Could not start VR: ' + e.message; }
 });
-screenBtn.addEventListener('click', () => { startAudio(); overlay.hidden = true; });
-document.getElementById('back-btn').addEventListener('click', () => { overlay.hidden = false; });
+// the start card covers the ride, so opening it pauses (and goes quiet); closing it resumes only a pause the card itself made
+let cardPaused = false;
+function showCard() { if (!overlay.hidden) return; overlay.hidden = false; hush(); if (!paused) { togglePause(); cardPaused = true; } (screenBtn.disabled ? overlay.querySelector('a') : screenBtn)?.focus({ preventScroll: true }); }
+function hideCard() { overlay.hidden = true; if (cardPaused && paused) togglePause(); cardPaused = false; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+screenBtn.addEventListener('click', () => { startAudio(); hideCard(); });
+document.getElementById('back-btn').addEventListener('click', () => showCard());
+// tab hidden (desktop / phone): the draw loop already stops; also stop the sound
+document.addEventListener('visibilitychange', () => { if (renderer.xr.isPresenting) return; if (document.hidden) { hush(); audioPause(true); } else audioPause(false); });
 
 /* desktop / phone look controls */
 let dragging = false, lx = 0, ly = 0, yaw = 0, pitch = 0, moved = 0;
 const mouse = new THREE.Vector2(); let mouseActive = false;
+const TAP_RING = [[0, -14], [0, 14], [-14, 0], [14, 0], [-10, -10], [10, -10], [-10, 10], [10, 10]];
 canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; moved = 0; });
 addEventListener('pointerup', e => {
-  if (dragging && moved < 6) { setMouse(e); const hit = pick(true); if (hit) { exitNeedLeave = false; activate(hit); } }
+  if (dragging && moved < 6) { setMouse(e); let hit = pick(true);
+    // a fingertip is wide: on touch, also try a few points 14 px around the tap before giving up
+    if (!hit && e.pointerType !== 'mouse') for (const [ox, oy] of TAP_RING) { mouse.set(((e.clientX + ox) / innerWidth) * 2 - 1, -((e.clientY + oy) / innerHeight) * 2 + 1); if ((hit = pick(true))) break; }
+    if (hit) { exitNeedLeave = false; activate(hit); } }
   dragging = false;
 });
 addEventListener('pointermove', e => {
@@ -995,8 +1032,13 @@ addEventListener('pointermove', e => {
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
 });
 function setMouse(e) { mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mouseActive = e.pointerType === 'mouse'; }
-addEventListener('keydown', e => { if (e.code === 'Space') togglePause(); if (e.code === 'Escape') overlay.hidden = false; });
-addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+// keyboard: Space pauses while riding (on the start card it presses the focused button instead), Escape opens / closes the start card
+addEventListener('keydown', e => {
+  if (e.repeat || renderer.xr.isPresenting) return;
+  if (e.code === 'Space' && overlay.hidden) { e.preventDefault(); togglePause(); }
+  else if (e.code === 'Escape') { if (overlay.hidden) showCard(); else if (!screenBtn.disabled && !screenBtn.parentElement.hidden) screenBtn.click(); }
+});
+addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.fov = flatFov(camera.aspect); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 /* ---------------- picking ---------------- */
 const ray = new THREE.Raycaster(); const camPos = new THREE.Vector3(), camDir = new THREE.Vector3();
@@ -1040,7 +1082,7 @@ let hookErr = 0;
 const clock = new THREE.Clock(); let cullTimer = 0, fpsAvg = 72, lapShown = -1, frameK = 0, warm = 3;
 const SHOW_FPS = params.has('fps'); let fpsT = 0;
 uiTex.forEach(t => { try { renderer.initTexture(t); } catch (e) {} });   // upload every panel texture now, so the first stop / toast / quiz never hitches mid-ride
-buildParticles(); showIntro(); syncSettingsUI();
+buildParticles(); showIntro(); syncSettingsUI(); screenBtn.disabled = false;
 renderer.setAnimationLoop(() => {
   const tApp = performance.now();
   const rawDt = Math.min(0.25, clock.getDelta()), dt = Math.min(0.05, rawDt);
@@ -1175,6 +1217,8 @@ window.__liv = { stops, hzAt(u) { const f = mkF(); frameAt(u, f); return Math.ro
   // v3 QA: view, perf numbers, governor, game layer. game.addTarget puts a small test marker beside the path d metres ahead (tools/game-test.mjs)
   setView, setMode, perf: () => ({ ...perfLast, quality, qStep, govRaised, govLocked, foveation: FOV_LVL, view: viewMode, viewPhase, fade: fadeMat.opacity, frame: frameK }),
   game: { state: () => game.snapshot(),
+    // QA: drop the world's own missions, questions and targets so tools/game-test.mjs checks the engine with only its own test items
+    isolate() { WORLD.missions = null; stops.forEach(s => { delete s.quiz; }); game.targets.length = 0; game.buildMissions(); return game.missions.length; },
     setQuiz(i, q) { stops[i].quiz = q; game.buildMissions(); },
     addTarget(d = 6, o = {}) { const f = mkF(); if (GRAPH) relFrame(d, f); else frameAt((riderS + d) / L, f);
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd23a, fog: false, toneMapped: false })); m.position.copy(f.pos).addScaledVector(f.N, o.side ?? 0.5).addScaledVector(f.B, o.up ?? 0.2);
@@ -1191,4 +1235,10 @@ window.__liv = { stops, hzAt(u) { const f = mkF(); frameAt(u, f); return Math.ro
   aim(label) { const b = interactives.find(x => x.label === label && visibleDeep(x.mesh)); if (!b || renderer.xr.isPresenting) return false; mouseActive = false;
     b.mesh.getWorldPosition(tmpA); camera.getWorldPosition(tmpB); camera.parent.getWorldQuaternion(tmpQ); tmpA.sub(tmpB).normalize().applyQuaternion(tmpQ.invert());
     yaw = Math.atan2(-tmpA.x, -tmpA.z); pitch = Math.asin(Math.max(-1, Math.min(1, tmpA.y))); camera.rotation.set(pitch, yaw, 0, 'YXZ'); return true; },
-  look(y, p = 0) { yaw = y; pitch = p; camera.rotation.set(p, y, 0, 'YXZ'); } };
+  look(y, p = 0) { yaw = y; pitch = p; camera.rotation.set(p, y, 0, 'YXZ'); },
+  // QA (tools/flat-test.mjs): share of a visible button's rectangle that is inside the flat view, 0..1 (null if no such button)
+  onScreen(label) { const b = interactives.find(x => x.label === label && visibleDeep(x.mesh)); if (!b) return null; scene.updateMatrixWorld(true);
+    const g = b.mesh.geometry.parameters; let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { tmpA.set(sx * g.width / 2, sy * g.height / 2, 0).applyMatrix4(b.mesh.matrixWorld).project(camera); x0 = Math.min(x0, tmpA.x); x1 = Math.max(x1, tmpA.x); y0 = Math.min(y0, tmpA.y); y1 = Math.max(y1, tmpA.y); }
+    if (arguments[1] === 'px') return [(x0 + 1) / 2 * innerWidth, (1 - y1) / 2 * innerHeight, (x1 + 1) / 2 * innerWidth, (1 - y0) / 2 * innerHeight].map(Math.round);
+    const ix = Math.max(0, Math.min(1, x1) - Math.max(-1, x0)), iy = Math.max(0, Math.min(1, y1) - Math.max(-1, y0)); return +((ix * iy) / Math.max(1e-6, (x1 - x0) * (y1 - y0))).toFixed(3); } };

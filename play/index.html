@@ -11,14 +11,15 @@
 <link rel="canonical" href="https://www.lookinsidevr.com/play/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#ff2d8a">
-<link rel="stylesheet" href="/css/play.css">
+<link rel="stylesheet" href="/css/play.css?v=5.0">
 <!-- the import map must stay above every module preload and module script -->
 <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
 <link rel="modulepreload" href="/vendor/three/three.module.min.js">
-<link rel="modulepreload" href="/js/worlds.js">
-<link rel="modulepreload" href="/js/decor.js">
-<link rel="modulepreload" href="/js/game/game.js">
-<link rel="modulepreload" href="/js/fx/pod.js">
+<link rel="modulepreload" href="/js/app.js?v=5.0">
+<link rel="modulepreload" href="/js/worlds.js?v=5.0">
+<link rel="modulepreload" href="/js/decor.js?v=5.0">
+<link rel="modulepreload" href="/js/game/game.js?v=5.0">
+<link rel="modulepreload" href="/js/fx/pod.js?v=5.0">
 </head>
 <body>
 <canvas id="c" aria-label="3D ride view"></canvas>
@@ -36,19 +37,20 @@
     <p id="mode-note" aria-live="polite"></p>
     <div class="row">
       <button id="enter-vr" class="primary" type="button" disabled>Checking for headset…</button>
-      <button id="play-screen" type="button">Play on this screen</button>
+      <button id="play-screen" type="button" disabled>Play on this screen</button>
     </div>
     <p id="xr-note"></p>
     <ul>
       <li>Seated and hands-free: look at a button for about one second to choose it.</li>
       <li>Optional: pinch your fingers or pull a trigger to choose instantly.</li>
       <li>Look down for the menu: speed, settings, map, view, recenter.</li>
-      <li>On screen: drag to look around, click buttons.</li>
+      <li>On screen: drag to look around, click or tap buttons. Keyboard: Space pauses, Esc opens this card.</li>
     </ul>
+    <p id="next-ride" class="next-ride" hidden></p>
     <p class="beta-note"><b>Free while in beta.</b> Something wrong? <a href="/report-a-bug/">Report a bug</a></p>
-    <p class="worlds">Other worlds: <a href="/play/?w=body">Human Body</a><a href="/play/?w=tree">Tree</a><a href="/play/?w=volcano">Volcano</a><a href="/play/?w=phone">Smartphone</a><a href="/play/?w=ant">Ant Colony</a><a href="/play/?w=bee">Beehive</a><a href="/play/?w=engine">Car Engine</a><a href="/play/?w=atom">Atom</a><a href="/play/?w=hurricane">Hurricane</a></p>
+    <p class="worlds">Other worlds: <a href="/play/?w=body">Human Body</a><a href="/play/?w=tree">Tree</a><a href="/play/?w=volcano">Volcano</a><a href="/play/?w=phone">Smartphone</a><a href="/play/?w=ant">Ant Colony</a><a href="/play/?w=bee">Beehive</a><a href="/play/?w=engine">Car Engine</a><a href="/play/?w=atom">Atom</a><a href="/play/?w=hurricane">Hurricane</a><a href="/play/?w=guineapig">Guinea Pig Home</a><a href="/play/?w=ocean">Ocean Reef</a></p>
   </div>
 </div>
-<script type="module" src="/js/app.js"></script>
+<script type="module" src="/js/app.js?v=5.0"></script>
 </body>
 </html>

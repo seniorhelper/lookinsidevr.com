@@ -39,7 +39,8 @@ async function run(world) {
     /* ---------- Mission mode ---------- */
     await open('&mode=mission&perf=1');
     let u = await ui(); u.mode === 'mission' ? ok('?mode=mission starts in Mission mode') : fail('mode is ' + u.mode);
-    await p.eval(`__liv.game.setQuiz(0, ${Q(0)}); __liv.game.setQuiz(1, ${Q(1)});`);
+    // worlds now ship their own missions, questions and targets: set them aside so the counts below are the test's own
+    await p.eval(`__liv.game.isolate && __liv.game.isolate(); __liv.game.setQuiz(0, ${Q(0)}); __liv.game.setQuiz(1, ${Q(1)});`);
     await shot('1-intro-mission', true);
     await gaze('Start the ride', `__liv.ui().state === 'ride' && __liv.game.state().started`, 'mission: start the ride');
     await p.eval('__liv.togglePause()');

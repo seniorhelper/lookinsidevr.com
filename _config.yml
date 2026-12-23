@@ -1,6 +1,10 @@
 # GitHub Pages (Jekyll) publish settings. Static site: nothing here is built.
 # Keep dev tools, test scripts and notes out of the published site.
+# A dot folder is skipped by Jekyll unless it is listed under include.
+include:
+  - ".well-known"
 exclude:
+  - .claude
   - tools
   - tools-ant
   - tools-body
@@ -9,15 +13,22 @@ exclude:
   - js/worlds/phone/tools
   - js/worlds/tree/tools
   - js/worlds/volcano/tools
+  - js/worlds/guineapig/tools
+  - "js/worlds/*/tools"
   - WORLD-API.md
   - README.md
   - js/worlds/ant/PAGE-COPY.md
   - js/worlds/ant/FACTS-SOURCES.md
   - js/worlds/ant/NEEDS-FROM-ENGINE.md
+  - js/worlds/guineapig/PAGE-COPY.md
+  - js/worlds/guineapig/FACTS-SOURCES.md
   - "**/*.md"
   - "**/*.mjs"
+  - "**/*.py"
+  - "**/*.sh"
   - "**/*.bak"
   - "**/*.orig"
+  - "**/*~"
   - Gemfile
   - Gemfile.lock
   - node_modules

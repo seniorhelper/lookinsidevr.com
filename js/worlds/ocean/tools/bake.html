@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>ocean texture bake</title>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
+<script type="module">
+// Bakes the environment's procedural textures to PNG (run by tools/bake-tex.mjs). Same generators the world falls back to.
+import * as T from '../tex.js';
+const toPNG = (img, jpg) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d');
+  if (img.data) { const id = x.createImageData(img.width, img.height); id.data.set(img.data); x.putImageData(id, 0, 0); } else x.drawImage(img, 0, 0);
+  return c.toDataURL(jpg ? 'image/jpeg' : 'image/png', 0.9); };
+const sand = T.sandTextures(), rock = T.rockTextures(), atlas = T.coralAtlas();
+window.__bake = { caustics: toPNG(T.causticsTex().image), 'sand.jpg': toPNG(sand.map.image, 1), 'sand-n': toPNG(sand.normal.image), 'rock.jpg': toPNG(rock.map.image, 1), 'rock-n': toPNG(rock.normal.image),
+  'atlas.jpg': toPNG(atlas.map.image, 1), 'atlas-n': toPNG(atlas.normal.image), 'surface-n': toPNG(T.surfaceNormal().image), 'fan': toPNG(T.fanTexture().image) };
+</script>
