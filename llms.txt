@@ -1,10 +1,10 @@
 # LookInsideVR
 
-> Free-while-in-beta virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone, an ant colony, a beehive, a car engine, an atom and a hurricane. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads. A madwackd.ai project.
+> Virtual reality rides that put you inside a human body, a tree, a volcano, a smartphone, an ant colony, a beehive, a car engine, an atom and a hurricane. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads. A madwackd.ai project.
 
 LookInsideVR is headquartered in Denver, Colorado. Contact for schools: 1-800-481-8638.
 
-## Rides (open now, free while in beta)
+## Rides (open now; all free through December 31, 2026, then Human Body stays free)
 - [The Human Body](https://www.lookinsidevr.com/human-body/): Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Quest, phone or PC.
 - [Inside a Tree](https://www.lookinsidevr.com/inside-a-tree/): Become a drop of water and ride from the roots up the xylem, into a leaf, out through the stomata and into the clouds.
 - [Inside a Volcano](https://www.lookinsidevr.com/inside-a-volcano/): Become a drop of magma and rise from the mantle through the magma chamber and conduit to the eruption, then cool into new rock.
