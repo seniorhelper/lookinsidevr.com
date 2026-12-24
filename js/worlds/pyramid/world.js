@@ -10,7 +10,7 @@ import { drawMap, MAP_STOPS, MAP_ROUTE } from './map.js';
 import { SKY, STONE_VS, STONE_FS, SKY_FS } from './shaders.js';
 import { lanternGeo, buildProps } from './props.js';
 
-const A = '/assets/pyramid/', V = '?v=7.1';
+const A = '/assets/pyramid/', V = '?v=7.2';
 export default {
   id: 'pyramid', name: 'Inside the Great Pyramid', short: 'Great Pyramid', page: '/inside-the-great-pyramid/',
   blurb: 'Float past giant stones at sunset, slip into a hidden corridor, climb the Grand Gallery, stand in the King\'s Chamber and rise out of the top under the stars.',

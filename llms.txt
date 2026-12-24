@@ -1,12 +1,13 @@
 # LookInsideVR
 
-> Virtual reality rides that put you inside the Great Pyramid, the time of the dinosaurs, a garden, a crystal cave, the human body, a tree, a volcano, a smartphone, an ant colony, a beehive, a car engine, an atom, a hurricane, a guinea pig home and a coral reef. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads.
+> Virtual reality rides that put you inside a blue whale, the Great Pyramid, the time of the dinosaurs, a garden, a crystal cave, the human body, a tree, a volcano, a smartphone, an ant colony, a beehive, a car engine, an atom, a hurricane, a guinea pig home and a coral reef. They run in the Meta Quest Browser (WebXR), on a phone, a tablet or a computer. Made for ages 10 and up. No install, no account, no ads.
 
 LookInsideVR is headquartered in Denver, Colorado. Contact for schools, museums and libraries (licensing and custom worlds): 1-800-481-8638.
 
-## Rides (15 open now, all free through December 31, 2026, then Human Body stays free)
+## Rides (16 open now, all free through December 31, 2026, then Human Body stays free)
 - [Inside the Time of the Dinosaurs](https://www.lookinsidevr.com/inside-the-time-of-the-dinosaurs/): Go back 150 million years to Jurassic Colorado in VR. Meet Stegosaurus, Brachiosaurus and Allosaurus up close. Play: https://www.lookinsidevr.com/play/?w=dino
 - [Inside the Great Pyramid](https://www.lookinsidevr.com/inside-the-great-pyramid/): Go inside the Great Pyramid of Giza in VR: tight tunnels, the Grand Gallery, the King's Chamber and a hidden corridor. Play: https://www.lookinsidevr.com/play/?w=pyramid
+- [Inside a Blue Whale](https://www.lookinsidevr.com/inside-a-blue-whale/): Meet a life-size blue whale in VR, shrink to krill size, and ride past the baleen, heart and lungs, then out the blowhole. Play: https://www.lookinsidevr.com/play/?w=whale
 - [Inside a Garden](https://www.lookinsidevr.com/inside-a-garden/): Shrink to 1 centimeter tall and ride past ants, a snail, a spider web and a bumblebee. Play: https://www.lookinsidevr.com/play/?w=garden
 - [Inside a Crystal Cave](https://www.lookinsidevr.com/inside-a-crystal-cave/): Follow a raindrop into a cave with stone columns, glow-worms and giant crystals. Play: https://www.lookinsidevr.com/play/?w=cave
 - [The Human Body](https://www.lookinsidevr.com/human-body/): Become a red blood cell and ride through the bone marrow, heart, lungs, brain, liver, kidneys and toes. Play: https://www.lookinsidevr.com/play/?w=body
@@ -22,7 +23,7 @@ LookInsideVR is headquartered in Denver, Colorado. Contact for schools, museums 
 - [Inside the Ocean: Coral Reef Dive](https://www.lookinsidevr.com/inside-the-ocean/): Dive a coral reef in VR: float like a diver, meet clownfish, a sea turtle and a reef shark. Free for ages 10+ on Quest, phone or PC. Play (Realistic): https://www.lookinsidevr.com/play/?w=reef . Cartoon version: https://www.lookinsidevr.com/play/?w=ocean
 
 ## Coming soon (no release dates)
-- [Inside the Old West, Inside a Blue Whale](https://www.lookinsidevr.com/coming-soon/): teaser facts with sources.
+- [Inside the Old West](https://www.lookinsidevr.com/coming-soon/): teaser facts with sources.
 
 ## For schools and AI agents
 - [School programs](https://www.lookinsidevr.com/schools/): classroom use, NGSS alignment, inquiry form for teachers and administrators.
