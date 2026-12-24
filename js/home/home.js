@@ -11,7 +11,7 @@ const sync = () => { if (!dive) return; if (seen && !document.hidden && !held &&
 const label = () => { btn.textContent = held ? 'Play' : 'Pause'; btn.setAttribute('aria-label', held ? 'Play the background film' : 'Pause the background film'); };
 async function wake() {
   if (dive || calm.matches || thrifty || !window.WebGLRenderingContext) return;
-  try { const { startDive } = await import('./dive.js?v=7.2');
+  try { const { startDive } = await import('./dive.js?v=7.3');
     dive = startDive(box, { legs: LEGS, onPlace(k) { const a = now.querySelector('a'); a.textContent = PLACES[k][0]; a.href = PLACES[k][1]; }, onFail() { dive = null; btn.hidden = true; } });
     btn.hidden = false; label(); sync(); } catch { box.replaceChildren(); btn.hidden = true; }
 }
@@ -34,7 +34,7 @@ function pick() { // the card you point at always moves; besides that at most tw
   function dist(c) { const r = c.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - mid); }
   for (const c of cards) { if (on.has(c) && !calm.matches && !thrifty && !document.hidden) { const v = clip(c); if (v && v.paused) v.play().catch(() => {}); } else { const v = c.querySelector('video'); if (v && !v.paused) v.pause(); } } }
 let q = 0; const later = () => { if (!q) q = setTimeout(() => { q = 0; pick(); }, 120); };
-fetch('/assets/home/cards/cards.json?v=7.2').then(r => r.ok ? r.json() : { loops: [] }).then(j => { loops = new Set(j.loops); later(); }).catch(() => {});
+fetch('/assets/home/cards/cards.json?v=7.3').then(r => r.ok ? r.json() : { loops: [] }).then(j => { loops = new Set(j.loops); later(); }).catch(() => {});
 const io = new IntersectionObserver(es => { for (const e of es) e.intersectionRatio >= 0.6 ? inView.add(e.target) : inView.delete(e.target); later(); }, { threshold: [0, 0.6] });
 for (const c of cards) { io.observe(c);
   c.addEventListener('pointerenter', () => { pointed = c; pick(); }); c.addEventListener('pointerleave', () => { if (pointed === c) pointed = null; c.style.removeProperty('--lx'); c.style.removeProperty('--ly'); later(); });

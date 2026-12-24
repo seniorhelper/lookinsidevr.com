@@ -64,6 +64,7 @@ export const WORLD_LIST = [
   { id: 'cave', short: 'Crystal Cave', page: '/inside-a-crystal-cave/' },
   { id: 'dino', short: 'Dinosaurs', page: '/inside-the-time-of-the-dinosaurs/' },
   { id: 'pyramid', short: 'Great Pyramid', page: '/inside-the-great-pyramid/' },
+  { id: 'west', short: 'Old West', page: '/inside-the-old-west/' },
   { id: 'whale', short: 'Blue Whale', page: '/inside-a-blue-whale/' }
 ];
 

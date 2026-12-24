@@ -1,0 +1,22 @@
+# Asset credits: Inside the Old West, town and ride (assets/west/)
+| File shipped | Title | Author | Source | License | Changes |
+|---|---|---|---|---|---|
+| c0, n0 (weathered boards), c6, n6 (roof shingles), c10, c11 (wood under the signs) (.webp) | Brown Planks 03 | Poly Haven contributors | https://polyhaven.com/a/brown_planks_03 (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c1, n1 (.webp) | Old Planks 02 | Poly Haven contributors | https://polyhaven.com/a/old_planks_02 (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c1, n1 (.webp) | Weathered Planks | Poly Haven contributors | https://polyhaven.com/a/weathered_planks (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c2, n2 (.webp) | Weathered Brown Planks | Poly Haven contributors | https://polyhaven.com/a/weathered_brown_planks (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c2, n2 (.webp) | Wood Planks Grey | Poly Haven contributors | https://polyhaven.com/a/wood_planks_grey (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c3, n3 (.webp) | Rough Wood | Poly Haven contributors | https://polyhaven.com/a/rough_wood (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c4, n4 (.webp) | Wood Planks | Poly Haven contributors | https://polyhaven.com/a/wood_planks (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c4, n4 (.webp) | Wood Shutter | Poly Haven contributors | https://polyhaven.com/a/wood_shutter (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c5, n5 (.webp) | Red Brick | Poly Haven contributors | https://polyhaven.com/a/red_brick (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c7, n7 (.webp) | Metal 022 | ambientCG contributors | https://ambientcg.com/ (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c8, n8 (.webp) | Hessian 230 | Poly Haven contributors | https://polyhaven.com/a/hessian_230 (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| util, c10, c11 (how the paint peels) (.webp) | Wood Peeling Paint Weathered | Poly Haven contributors | https://polyhaven.com/a/wood_peeling_paint_weathered (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| dirt, dirt_n (.webp) | Dry Ground Rocks | Poly Haven contributors | https://polyhaven.com/a/dry_ground_rocks (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| dust, dust_n (.webp) | Dirt Floor | Poly Haven contributors | https://polyhaven.com/a/dirt_floor (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| plain (.webp) | Withered Grass | Poly Haven contributors | https://polyhaven.com/a/withered_grass (via https://github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | cut into single boards or tiles, recolored, resized, packed |
+| c10, c11, c12 (lettering on signs and labels, drawn into pictures; no font files are shipped) | Rye, Sancreek, Ultra, Bevan, Holtwood One SC, League Gothic, Old Standard TT, Smokum, Abril Fatface, Pinyon Script, Chonburi | their designers, see each font's page | https://github.com/fontsource/font-files (npm @fontsource) | SIL Open Font License 1.1 | used to draw our own signs |
+| town.bin, lm_*.webp, gr_*.webp, street.webp, sky_low.webp, sky_noon.webp, c9, c12 | Town buildings, furniture, locomotive, wagons, light maps, street, skies, wallpaper, labels | LookInsideVR | original work | all rights reserved | |
+
+All shop names, brand names on labels and the town name are invented.

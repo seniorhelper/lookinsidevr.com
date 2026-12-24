@@ -1,0 +1,68 @@
+// Stops, quiz questions, missions and find-by-looking facts for "Inside the Old West". Sources: FACTS-SOURCES.md.
+export const STOPS = [
+  { title: 'The edge of town', kicker: 'Stop 1 · Sunrise', pal: [0xd9a05a, 0x7a5a3a],
+    facts: ['Good morning! This is a small cattle town on the high plains in the 1880s. The town and its people are made up, built from real history.', 'Someone is riding in from the plains. Historians count roughly 35,000 cowboys in the years of the great trail drives.', 'Read the sign by the road. Many towns made visitors leave their guns at a hotel or with a lawman.'],
+    fun: 'Seats up front, dust in the back.',
+    quiz: { q: 'What did many towns ask visitors to leave at the hotel?', choices: ['Their guns', 'Their boots', 'Their hats'], answer: 0, why: 'Many towns made visitors leave their guns at a hotel or with a lawman.' } },
+  { title: 'Main Street', kicker: 'Stop 2 · Here comes the wagon', pal: [0xc79a62, 0x5f7a86],
+    facts: ['Look at the tall front walls, then look behind them. The front rises above the roof to make a small shop look bigger and grander. It is called a false front.', 'False fronts were common in Colorado\'s mining, farm and railroad towns.', 'Sawmills and railroads made lumber easier to get, and that helped these towns grow.'],
+    fun: 'From the street: a palace. From the side: a shed with big dreams.',
+    quiz: { q: 'Why did shops have a false front?', choices: ['To look bigger', 'To stop the rain', 'To hide a door'], answer: 0, why: 'A tall front wall made a small shop look bigger and grander.' } },
+  { title: 'The livery stable', kicker: 'Stop 3 · Horses for hire', pal: [0x8a3f2c, 0xc7a468],
+    facts: ['This big red barn is the livery stable. It cared for horses.', 'It also rented out horses and buggies.', 'Watch the stable hand work the brush along the horse\'s side, one slow stroke at a time.'],
+    fun: 'The rental comes with one horsepower. Exactly one.',
+    quiz: { q: 'What could you rent at a livery stable?', choices: ['Horses and buggies', 'Books', 'Beds'], answer: 0, why: 'The livery stable cared for horses and rented out horses and buggies.' } },
+  { title: 'The blacksmith', kicker: 'Stop 4 · Hot iron', pal: [0xe0702a, 0x4a3a30],
+    facts: ['The blacksmith made and fixed tools, horseshoes and wagon parts.', 'Every town needed one.', 'See the glowing coals in the brick forge, the anvil on its block and the wagon wheels waiting along the wall.'],
+    fun: 'Strike while the iron is hot. He means it.',
+    quiz: { q: 'What did a blacksmith make and fix?', choices: ['Tools and horseshoes', 'Newspapers', 'Dresses'], answer: 0, why: 'Blacksmiths made and fixed tools, horseshoes and wagon parts.' } },
+  { title: 'The general store', kicker: 'Stop 5 · A bit of everything', pal: [0x5f7a5a, 0xc9a25a],
+    facts: ['Welcome in. The general store sold nearly everything: flour, tools and fabric.', 'You could also pick up news from your neighbors.', 'Look up: buckets, boots, pots and lanterns hang from the beams. Look for the dust floating in the sunlight.'],
+    fun: 'Flour, nails and gossip. Two of them are sold by the pound.',
+    quiz: { q: 'What came with your shopping for free?', choices: ['News from neighbors', 'A horse', 'A train ride'], answer: 0, why: 'People also came to the general store to hear news from their neighbors.' } },
+  { title: 'The railroad depot', kicker: 'Stop 6 · Noon', pal: [0x2f3a36, 0xb9843c],
+    facts: ['The operator sits at the open window with her telegraph key. Behind her waits a steam locomotive.', 'The Chisholm Trail ran more than 600 miles, from Texas to Kansas. Historians estimate that five to six million cattle were driven north.', 'Dodge City, Kansas, was the last and most famous of the cattle towns.'],
+    fun: 'Tap, tap, tap. The original text message.',
+    quiz: { q: 'How long was the Chisholm Trail?', choices: ['Over 600 miles', 'About 6 miles', 'About 60 miles'], answer: 0, why: 'It ran over 600 miles, from Texas to Kansas.' } },
+  { title: 'The saloon', kicker: 'Stop 7 · Coffee and piano', pal: [0x7a2f22, 0xd9a24a],
+    facts: ['Step in, the piano is playing. People eat, talk and drink coffee or sarsaparilla.', 'Movies exaggerate the shootouts. In the five largest Kansas cattle towns, one historian counted 45 murders in 15 years, from 1870 to 1885.', 'Newspapers helped invent the wild reputation of Dodge City.'],
+    fun: 'The loudest thing in here is the piano.',
+    quiz: { q: 'Who helped invent Dodge City\'s wild reputation?', choices: ['Newspapers', 'Blacksmiths', 'Teachers'], answer: 0, why: 'Newspapers told wild stories, and the reputation stuck.' } },
+  { title: 'On the boardwalk', kicker: 'Stop 8 · News of the day', pal: [0xc98a4a, 0x4a6272],
+    facts: ['The schoolteacher has stopped to chat with two neighbors beside the wooden sidewalk, called a boardwalk.', 'In one museum\'s rebuilt cattle town from around 1900, the school, church and doctor stand at one side of town. The railroad, blacksmith and livery stable stand at the other.', 'Stores and the sheriff\'s office line the Main Street in between.'],
+    fun: 'The dust gets full marks for attendance. It never misses a day.',
+    quiz: { q: 'What lined Main Street in that rebuilt town?', choices: ['Stores and the sheriff', 'Corn fields', 'Castles'], answer: 0, why: 'Stores and the sheriff\'s office lined Main Street.' } },
+  { title: 'The cattle pen', kicker: 'Stop 9 · Real cowboys', pal: [0xb5713a, 0x6a4a34],
+    facts: ['Meet two cowboys at the fence. About one in four cowboys was Black.', 'The first cowboys in the Americas were Spanish and Mexican vaqueros.', 'Ranch hands learned roping and riding from the vaqueros.'],
+    fun: 'Nine to five? Try sunup to sundown.',
+    quiz: { q: 'Who were the first cowboys in the Americas?', choices: ['Vaqueros', 'Movie stars', 'Train drivers'], answer: 0, why: 'They were Spanish and Mexican vaqueros. Ranch hands learned roping and riding from them.' } },
+  { title: 'Campfire at sunset', kicker: 'Stop 10 · The end of the day', pal: [0xe08a3a, 0x3a3444],
+    facts: ['Supper smells good. This is the trail cook.', 'On a cattle drive the cook was the highest-ranking person after the trail boss.', 'The sun goes down over the plains. Tomorrow the herd moves on.'],
+    fun: 'Rule one of the trail: never upset the cook.',
+    quiz: { q: 'Who ranked right after the trail boss?', choices: ['The cook', 'The youngest rider', 'The horse'], answer: 0, why: 'The cook was the highest-ranking person on a cattle drive after the trail boss.' } }
+];
+export const MISSIONS = [
+  { id: 'fronts', title: 'Find 3 false fronts', kind: 'find', tag: 'front', count: 3, short: 'Fronts' },
+  { id: 'work', title: 'Find 5 things people work with', kind: 'find', tag: 'work', count: 5, short: 'Work' },
+  { id: 'quiz', title: 'Answer 4 questions', kind: 'quiz', count: 4, short: 'Quiz' },
+  { id: 'tour', title: 'Visit every stop', kind: 'visit', short: 'Stops' }
+];
+export const BADGE = { title: 'Friend of Dry Willow', line: 'You met the whole town, from the forge to the campfire.' };
+// id: [tag, label, fact, [x, y, z], radius, range]
+export const FINDS = {
+  front1: ['front', 'False front', 'The tall wall hides a plain pointed roof. It makes the shop look bigger.', [-14.6, 5.0, 11.9], 1.6, 34],
+  front2: ['front', 'False front', 'Only the front is this tall. Look for the lower roof behind it.', [15, 6.2, 11.9], 2.2, 34],
+  front3: ['front', 'False front', 'Fronts like this were common in Colorado\'s mining, farm and railroad towns.', [15, 6.3, -11.9], 2.2, 34],
+  front4: ['front', 'False front', 'A small shop with a grand face.', [-10.5, 4.7, -11.9], 1.5, 26],
+  sign: ['town', 'Sign at the edge of town', 'Many towns made visitors leave their guns at a hotel or with a lawman.', [-51.6, 1.75, 8.3], 1.0, 24],
+  anvil: ['work', 'Anvil', 'Here the blacksmith shapes horseshoes, tools and wagon parts.', [-3.5, 0.75, 11.8], 0.55, 14],
+  wheels: ['work', 'Wagon wheels', 'Wagon parts were made and fixed at the blacksmith shop.', [-7.4, 0.7, 14.6], 0.9, 16],
+  flour: ['work', 'Sacks of flour', 'The general store sold nearly everything, flour included.', [20.8, 0.8, 24.5], 0.8, 12],
+  scale: ['work', 'Balance scale', 'Goods go in one pan and weights in the other.', [11.55, 1.6, 20.1], 0.4, 10],
+  cloth: ['work', 'Bolts of fabric', 'Fabric was one of the many things sold at the general store.', [18.3, 1.35, 16.3], 0.7, 10],
+  key: ['work', 'Telegraph key', 'Press it down and let it up: that is how the operator sends a message along the wire.', [49.75, 1.2, 7.2], 0.6, 16],
+  engine: ['town', 'Steam locomotive', 'Sawmills and railroads made lumber easier to get, and that helped towns grow.', [57.3, 2.4, 0.0], 2.4, 30],
+  lumber: ['work', 'Stack of lumber', 'Sawmills and railroads made boards like these easier to get.', [22.8, 0.4, 25.4], 0.9, 14],
+  buggy: ['work', 'Buggy', 'The livery stable rented out horses and buggies.', [28.6, 1.4, -6.5], 1.3, 18],
+  pot: ['work', 'The cook\'s kettle', 'On a cattle drive the cook ranked right after the trail boss.', [-81.5, 0.75, -6.8], 0.6, 16]
+};
