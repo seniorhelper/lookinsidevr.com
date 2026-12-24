@@ -59,10 +59,10 @@ sources below. Each source page was opened and read on 2026-12-20. Codes are use
 | Fleece or paper-based bedding | H | "Line the bottom of the cage with paper-based bedding or fleece." |
 
 ## Not facts (labelled as such in the ride)
-- Fluffles is the family's real guinea pig; his carrier hidey, rug, fleece, snuffle mat, hay box, playpen and kitchen are recreated from the family's own video (no photo is used as a texture).
-- "Everything here is about 25 times bigger": the ride's own scale (1 m in the world = 4 cm).
+- Fluffles is the family's real guinea pig; his looks, carrier, rug, quilted cave, fleece, mesh playpen and kitchen are recreated from the family's own video (no photo of the home is used as a texture).
+- "About 25 times bigger" and "the size of a mouse": the ride's own scale (1 m in the world = 4 cm; the rider's eyes are 6 cm off the floor).
 - The grassland trip is framed as imagination. The ride says pet guinea pigs always live indoors (H) and that there is no wild guinea pig (Z2).
-- The dream habitat is an idea of a roomy, fun home, not a sizing recommendation beyond fact H above.
+- "Under the old roots": the bank with roots and stones is scenery. The ride says plainly that wild cavies do not dig burrows (A) and never says that cavies made the hollow.
 
 ## Left out on purpose
 - Lifespan: sources disagree (H: 5 to 7 years; V: 5 to 6, some 8 to 10; P: average 8, up to 14 in captivity).

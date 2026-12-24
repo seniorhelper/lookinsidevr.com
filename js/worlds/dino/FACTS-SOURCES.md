@@ -1,0 +1,13 @@
+# Sources for the facts in stops.js
+All facts come from the lead's fact sheet for this ride; the source is in brackets.
+dawn: About 150 million years ago (Late Jurassic) this was a warm, wet lowland with big rivers and floodplains, and the Rocky Mountains did not exist yet. No grass and no flowers existed. [National Park Service]
+ferns: Ferns were the ground cover; cycads, tree ferns, ginkgoes and tall conifers grew here; the small mammals were no bigger than a badger. [National Park Service]
+stego: Stegosaurus was 9 m (30 ft) long, a plant eater with two rows of plates, tail spikes about as long as a person's forearm and a brain about the size of a plum or lime. [Natural History Museum London; AMNH] What the plates were for is still debated; blood vessels suggest temperature control, or they were for show. [Live Science] One Allosaurus tail bone has a hole that fits a Stegosaurus spike. [BBC Science Focus; Nat Geo Kids]
+river: Turtles, clams and crocodile relatives lived here; horsetails grew along the rivers. [National Park Service] Tracks show turtles, crocodile relatives, pterosaurs, meat eaters, long-necks and stegosaurs all walked here. [New Mexico Museum bulletin on Morrison tracks]
+nest: Baby sauropod footprints about 148 million years old were found near Morrison. [ScienceDaily] Colors and sounds are guesses (said once, at this stop).
+giants: Diplodocus was 26 m (85 ft) long with comb-like rows of teeth and a whip-like tail that could swing at about 62 mph (100 km/h); it grew a new tooth about every 35 days. [NHM; NPS; Great North Museum] Apatosaurus was first discovered at Morrison in 1877 by the quarries of Arthur Lakes. [ScienceDaily / Morrison Natural History Museum; NPS]
+canopy: Brachiosaurus had longer front legs than back legs and a giraffe-like high neck, and was first found in Colorado in 1900. [Museum of Ancient Life]
+hunter: Allosaurus was 9.7 m (32 ft) long, a meat eater on two legs with dagger-like, saw-edged teeth, and the most common big hunter there. [NHM; NPS] T. rex, Triceratops and Velociraptor came much later. [NPS]
+sky: Pterosaurs lived here and left tracks. [NPS; New Mexico Museum bulletin] The Morrison Formation is named after the town of Morrison, Colorado, and covers much of the western US. [NPS] Camarasaurus, Ceratosaurus, Brontosaurus and Apatosaurus lived here. [NPS]
+tracks: Real dinosaur footprints can be seen at Dinosaur Ridge near Morrison (those are from later, the Cretaceous). Dinosaur National Monument sits on the Colorado-Utah line. [NPS]
+finds: The egg, tooth, footprint and ginkgo lines repeat the facts above. The droppings line only says that fossil droppings are called coprolites (named in the lead's brief for this ride, not in the fact sheet).

@@ -1,12 +1,12 @@
-// Headless QA for the guinea pig world. Run from the repo root, inside the shared Chrome lock:
-//   node tools/with-lock.mjs world-guineapig node js/worlds/guineapig/tools/qa.mjs <outDir> <plan.json>
+// Headless QA for the guinea pig home. Run from the repo root, inside the shared Chrome lock:
+//   node tools/with-lock.mjs guineapig node js/worlds/guineapig/tools/qa.mjs <outDir> <plan.json>
 // Needs the site served on LIV_PORT (default 8771). Launches its own muted headless Chrome (software GL) and closes it.
 // plan.json: [{ "js": "...", "wait": ms, "name": "shot-name" }, ...]  (js runs in the page; name = screenshot file)
 import fs from 'fs';
 import { spawn } from 'child_process';
-const out = process.argv[2] || '/tmp/gp-shots'; fs.mkdirSync(out, { recursive: true });
+const out = process.argv[2] || '/tmp/gd-shots'; fs.mkdirSync(out, { recursive: true });
 const plan = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : [];
-const PORT = process.env.LIV_PORT || 8771, CDP = process.env.LIV_CDP_PORT || 9871, W = +(process.env.LIV_W || 1280), H = +(process.env.LIV_H || 800);
+const PORT = process.env.LIV_PORT || 8774, CDP = process.env.LIV_CDP_PORT || 9874, W = +(process.env.LIV_W || 1280), H = +(process.env.LIV_H || 800);
 const chrome = spawn('/usr/bin/google-chrome', ['--headless=new', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=user-gesture-required',
   `--remote-debugging-port=${CDP}`, `--user-data-dir=/tmp/gp-chrome-${CDP}`, `--window-size=${W},${H}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -27,10 +27,12 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://localhost:${PORT}/play/?w=guineapig&noadapt=1${process.env.LIV_Q || ''}&t=${Date.now()}` });
   let ok = false; for (let i = 0; i < 240; i++) { await sleep(500); ok = await ev('!!(window.__liv && window.__gp)'); if (ok === true || logs.some(l => /no v2 module|build failed|EXCEPTION/.test(l))) break; }
-  console.log('loaded', ok, 'build ms', await ev('window.__gp && Math.round(window.__gp.buildMs)'), await ev('window.__gp && window.__gp.TT.join(" ")'));
+  console.log('loaded', ok, 'build ms', await ev('window.__gp && Math.round(window.__gp.buildMs)'), await ev('1'));
   if (ok === true) {
     await ev(`(document.getElementById('play-screen')||{click(){}}).click(); 1`); await sleep(1500); await ev('__liv.hideUI(); 1');
+    if (plan.some(s => s.name && (s.stop !== undefined || s.u !== undefined))) await ev('__liv.qa.hold(true); 1');
     for (const s of plan) {
+      if (s.stop !== undefined || s.u !== undefined) { const r = await ev(`(() => { const q = __liv.qa; ${s.stop !== undefined ? `__liv.jump(${s.stop});` : `__liv.at(${s.u}); q.begin();`} for (let i = 0; i < ${s.n || 40}; i++) q.step(0.1, 0, false); __liv.look(${(s.yaw || 0) * Math.PI / 180}, ${(s.pitch || 0) * Math.PI / 180}); const vis = q.ui.map(o => o.visible); ${s.ui ? '' : 'q.ui.forEach(o => { o.visible = false; o.traverse(c => c.layers.set(31)); }); q.rig.traverse(o => { if (o.isMesh && o.renderOrder >= 10) { o.userData.v0 = o.visible; o.visible = false; } });'} q.step(0.02, 0, true); const d = q.renderer.domElement.toDataURL('image/jpeg', 0.88); q.rig.traverse(o => { if (o.userData.v0 !== undefined) { o.visible = o.userData.v0; delete o.userData.v0; } }); q.ui.forEach((o, i) => o.visible = vis[i]); const f = q.renderer.info.render; return [d, f.calls, f.triangles, __liv.u.toFixed(4)]; })()`); if (!Array.isArray(r)) { console.log(s.name, 'FAILED', r); continue; } fs.writeFileSync(`${out}/${s.name}.jpg`, Buffer.from(r[0].split(',')[1], 'base64')); console.log(s.name, "u", r[3], "calls", r[1], "tris", r[2]); continue; }
       if (s.js) { const r = await ev(s.js); if (r !== undefined && r !== 1 && r !== true) console.log('js>', typeof r === 'string' ? r : JSON.stringify(r)); }
       await sleep(s.wait ?? 2500);
       if (s.name) { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 82 }); fs.writeFileSync(`${out}/${s.name}.jpg`, Buffer.from(r.result.data, 'base64'));

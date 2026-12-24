@@ -1,70 +1,45 @@
-// Route and layout for "Inside a Guinea Pig Home". Scale: 1 m in the world is 4 cm in real life (everything is 25 times
-// bigger), so Fluffles is about 6 m long and the rider's eyes are where a guinea pig's eyes are, about 7 cm off the floor.
-// Plan (top view, +x east, +z south): kitchen cabinets along the north wall (z = -52), the pop-up playpen at (0, -20),
-// the dream habitat (a big grid-and-tray cage) south of it, the west wall at x = -45. The wild grassland lies west of
-// that wall (x < -50): it shares no space with the kitchen on screen, because the two sets are never drawn together
-// (each tunnel has a dog-leg in the middle where the swap happens out of sight).
+// Route and layout of "Inside a Guinea Pig Home". Scale: 1 m in the world is 4 cm in real life (25 times bigger). The rider
+// is mouse-size: eyes about 6 cm off the floor. Home (the playpen in a kitchen corner) is at x > 8, the wild grassland at
+// x < -12; two hay tunnels with a bend join them, and the two places are never drawn together.
 import * as THREE from 'three';
-
-export const EYE = 1.8;
-export const PEN = { x: 0, z: -20, r: 19, h: 15 };            // pop-up playpen (152 cm across, 60 cm tall)
-export const HAB = { x0: -30, x1: 22, z0: 5, z1: 47, tray: 3.5, grid: 8.75, loftY: 3.0 };
-export const LOFT = { x0: -8, x1: 16, z0: 35.5, z1: 45.5 };
-export const CAB = { z: -52, wall: -67, top: 22.5, x0: -45, x1: 110 };
-export const WALLX = -45;
-export const TUBE_R = 3.2;
-// outdoor ground: gentle undulation, flattened along the runways (pressed into the grass by many little feet)
-export function groundH(x, z) {
-  const n = Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.05 - 0.4) * 0.9 + Math.sin(x * 0.11 + z * 0.07) * 0.35;
-  const k = Math.min(1, Math.max(0, (-62 - x) / 10));   // flat (y = 0) where the tunnels run, under their floors
-  return n * 0.8 * k * k * (3 - 2 * k);
-}
-
-// [x, z, floor] ; floor 'g' = outdoor ground. Tags mark tunnel spans for the tunnel builder.
+export const EYE = 1.5, TUBE_R = 3.3, PEN = { x: 50, z: 0, r: 24.5, h: 14.5 };
+// [x, z] control points, a closed loop. The ride starts at the first one.
 export const ROUTE = [
-  [44, 27, 0], [38, 14, 0], [33, 2, 0], [27, -7, 0], [22.5, -12.5, 0], [19.5, -15, 0.06],
-  [13, -16, 0.32], [5, -19, 0.32], [-1, -20.5, 0.32], [-6, -21.6, 0.32], [-9, -24.3, 0.06], [-12.2, -26, 0.06], [-15.5, -24.2, 0.06],
-  [-16.6, -19.5, 0.06], [-15.5, -16, 0.06], [-12.5, -12.5, 0.06], [-9, -11.2, 0.06], [-6.5, -7.5, 0.06], [-3, -4, 0.06], [-1, -1.5, 0],
-  [0, 2, 0], [0, 7, 0.3], [0.4, 11, 0.3], [1, 14.5, 0.3], [1.8, 17.8, 0.3, 'CT0'], [2, 22, 0.3], [2, 26.4, 0.3, 'CT1'],
-  // up the grip-rung ramp to the hay loft, across it, down the back ramp to the tunnel
-  [2, 28, 0.3], [2, 30, 0.98], [2, 32, 1.65], [2, 34, 2.33], [2, 36, 3.0], [1.5, 39, 3.0], [-1, 41, 3.0], [-5, 41.5, 3.0], [-8, 41.5, 3.0],
-  [-10, 41.5, 2.33], [-12, 41.5, 1.65], [-14, 41.5, 0.98], [-16, 41.5, 0.3], [-19, 40, 0.3], [-21.5, 38, 0.3],
-  // tunnel 1 (habitat -> grassland): two 90-degree bends of 6 m radius; the swap happens in the short leg between them
-  [-24, 37, 0.15, 'T1a'], [-28, 37, 0.15], [-31.6, 36.8, 0.15], [-34.2, 35.2, 0.15], [-35.8, 32.6, 0.15], [-36, 29.5, 0.15], [-36, 27.2, 0.15, 'SW1'], [-36, 24.5, 0.15],
-  [-36.8, 21.2, 0.15], [-39, 18.8, 0.15], [-42, 18, 0.15], [-46, 18, 0.15], [-51, 18, 0.15], [-57, 18, 'g', 'T1b'],
-  // the wild grassland
-  [-63, 18.5, 'g'], [-71, 21, 'g'], [-79, 22, 'g'], [-87, 20, 'g'], [-96, 16, 'g'], [-104, 9, 'g'], [-110, 2, 'g'], [-114, -4.5, 'g'],
-  [-116, -12, 'g'], [-114, -20, 'g'], [-109, -27, 'g'], [-103, -32, 'g'], [-95, -37, 'g'], [-86, -42, 'g'], [-78, -46, 'g'], [-71, -51, 'g'], [-67, -57, 'g'], [-64.5, -62, 'g'],
-  // tunnel 2 (grassland -> playpen): two bends again, then east along the cabinets and into the playpen
-  [-61.5, -64, 0.15, 'T2a'], [-58, -64, 0.15], [-55, -63.2, 0.15], [-52.8, -61, 0.15], [-52, -58, 0.15], [-52, -55, 0.15, 'SW2'], [-52, -52.5, 0.15], [-52, -50, 0.15],
-  [-51.2, -47, 0.15], [-49, -44.8, 0.15], [-46, -44, 0.15], [-42, -44, 0.15], [-33, -44, 0.15], [-23, -44, 0.15], [-13, -44, 0.15], [-4, -44, 0.15], [5, -44, 0.15],
-  [12.5, -43.6, 0.15], [17, -41.2, 0.15], [17.8, -37.6, 0.15], [15, -34.6, 0.15], [12.6, -32.6, 0.15, 'T2b'],
-  // home again: up to the carrier door, then out of the east door
-  [10.9, -30.9, 0.06], [10, -28.2, 0.06], [10.2, -25.4, 0.06], [12.3, -23.1, 0.06], [15.5, -22.2, 0.06], [20, -22.5, 0], [27, -25, 0], [38, -27, 0], [49, -20, 0], [55, -7, 0], [56, 7, 0], [52, 20, 0], [48, 26, 0]
+  [55, -7], [61, -5.4], [65, -1.2], [65.6, 3.4], [62.4, 8.8], [56, 11.6], [49, 12.2], [43, 12], [35, 12], [27, 12],
+  [21, 12], [14, 12], [6.5, 12.6], [2, 16.6], [1.2, 23], [-1.2, 30], [-6, 33.4], [-14, 34],
+  [-23, 31.4], [-33, 26.8], [-44, 27.6], [-55, 32.6], [-66, 33.6], [-76, 28.4], [-81.6, 18], [-80, 6], [-73, -4], [-70, -15], [-65.4, -26], [-55, -32.4], [-44, -31], [-32, -27.6], [-22, -28.6],
+  [-14, -30], [-6, -29.4], [-1.2, -26], [1.2, -19.5], [2, -13.6], [6.5, -10.2], [14, -9.4], [22, -9.2], [30, -9.4], [37, -9.2], [46, -8.2]
 ];
-const tagI = t => ROUTE.findIndex(p => p[3] === t);
-export const TUNNEL1 = [tagI('T1a'), tagI('T1b')], TUNNEL2 = [tagI('T2a'), tagI('T2b')], SWAP = [tagI('SW1'), tagI('SW2')], CLEARTUBE = [tagI('CT0'), tagI('CT1')];
-export function floorOf(p) { return p[2] === 'g' ? groundH(p[0], p[1]) : p[2]; }
-export function routePoints() { return ROUTE.map(p => [p[0], floorOf(p) + EYE, p[1]]); }
-// where each stop sits (nearest route point to these marks)
-export const MARKS = [
-  [33, 2],        // 0 the giant kitchen
-  [5, -19],       // 1 Fluffles' hidey
-  [-6.4, -21.7],  // 2 the hay pile (stops at its edge, then rides through it)
-  [-9, -11.2],    // 3 the veggie bar
-  [0.4, 11],      // 4 dream habitat: the whole playground rises in front of you
-  [-87, 20],      // 5 the grass runways
-  [-114, -6],     // 6 the cavy family
-  [-103, -32],    // 7 lookout (hawk shadow)
-  [-74.5, -48.5], // 8 dusk grazing
-  [10.9, -30.9]   // 9 home again
-];
-let CURVE = null, SPACED = null;
-function spaced() { if (!SPACED) SPACED = curve().getSpacedPoints(8000); return SPACED; }
-export function curve() { if (!CURVE) CURVE = new THREE.CatmullRomCurve3(routePoints().map(p => new THREE.Vector3(...p)), true, 'centripetal'); return CURVE; }
-export function stopU() {
-  const N = 8000, pts = spaced();
-  return MARKS.map(m => { let b = 0, bd = 1e18; for (let i = 0; i < N; i++) { const p = pts[i], d = (p.x - m[0]) ** 2 + (p.z - m[1]) ** 2; if (d < bd) { bd = d; b = i; } } return +(b / N).toFixed(4); });
+export const T1 = [10, 17], T2 = [33, 40], SWAP = [13.6, 36];   // route points: tunnel spans and the middle of each bend, where the places change over
+export const STOP_AT = [0, 3, 5, 7, 19, 22, 25, 27, 30, 42];
+const N = 2400, S = Math.sin, C = Math.cos, cl = x => Math.min(1, Math.max(0, x)), ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const flat = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
+export const LINE = (() => { const o = []; for (let i = 0; i < N; i++) { const p = flat.getPoint(i / N); o.push([p.x, p.z]); } return o; })();
+// distance from the route on the ground plan, looked up in a grid (1 m cells, bilinear)
+const GX = -170, GZ = -110, GW = 262, GH = 222, G = new Float32Array(GW * GH);
+{ for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = GX + i, z = GZ + j; let b = 1e9; for (let k = 0; k < N; k += 6) { const p = LINE[k], d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < b) b = d; } G[j * GW + i] = Math.sqrt(b); } }
+export function routeD(x, z) { const u = x - GX, v = z - GZ; if (u < 0 || v < 0 || u >= GW - 1 || v >= GH - 1) return 99; const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * GW + i; return (G[k] * (1 - a) + G[k + 1] * a) * (1 - b) + (G[k + GW] * (1 - a) + G[k + GW + 1] * a) * b; }
+// wild ground: soft swells, the runway pressed a little into them, a bank behind the old roots
+export const BANK = { x: -89.5, z: -7.5, yaw: 0.95 };
+export function groundH(x, z) {
+  if (x > -8) return 0; const k = ss(-9, -24, x), d = routeD(x, z), far = ss(4, 26, d);
+  const swell = S(x * 0.05 + 1.1) * C(z * 0.047 - 0.5) * 0.9 + S(x * 0.11 + z * 0.08) * 0.28, edge = 0.34 * ss(1.0, 3.2, d) + 0.10 * S(x * 0.9) * S(z * 0.8 + 1) * ss(0.8, 2.5, d), hill = 2.6 * far * (0.5 + 0.5 * S(x * 0.031 - 0.4) * C(z * 0.037 + 1.2));
+  const b = Math.hypot((x - BANK.x + 5) / 11, (z - BANK.z + 4) / 9); return k * (swell * 0.7 + edge + hill + 4.6 * ss(1.15, 0.35, b));
 }
-// u of a route point (arc-length parameter of the closed curve)
-export function routeU(i) { const N = 8000, pts = spaced(), P = routePoints()[i]; let b = 0, bd = 1e18; for (let k = 0; k < N; k++) { const p = pts[k], d = (p.x - P[0]) ** 2 + (p.y - P[1]) ** 2 + (p.z - P[2]) ** 2; if (d < bd) { bd = d; b = k; } } return b / N; }
+export function routePoints() { return ROUTE.map((p, i) => [p[0], (p[0] < -12 ? groundH(p[0], p[1]) : 0) + EYE, p[1]]); }
+let CURVE = null; const curve = () => { if (!CURVE) { CURVE = new THREE.CatmullRomCurve3(routePoints().map(p => new THREE.Vector3(...p)), true, 'centripetal'); CURVE.arcLengthDivisions = 2000; } return CURVE; };
+export const ptU = (() => { const c = curve(), L = c.getLengths(2000), n = ROUTE.length; return i => L[Math.round(i / n * 2000)] / L[2000]; })();
+export const LEN = curve().getLength();
+export function posAt(u, o) { return curve().getPointAt(((u % 1) + 1) % 1, o); }
+export function tanAt(u, o) { return curve().getTangentAt(((u % 1) + 1) % 1, o); }
+export const stopU = () => STOP_AT.map(i => +ptU(i).toFixed(5));
+// where Fluffles stands for the rider at each stop: metres ahead along the route, metres to the right of it, which way he faces
+// (0 = away from the rider; positive = turned to the rider's right) and what he does there
+export const POSES = [
+  { a: 6.0, r: -0.9, y: -2.32, act: 'greet' }, { a: 6.4, r: -2.8, y: 2.32, act: 'rest' }, { a: 6.4, r: 2.3, y: -2.32, act: 'munch' }, { a: 6.4, r: 2.1, y: -2.32, act: 'munch' }, { a: 6.0, r: -1.3, y: 2.32, act: 'sniff' },
+  { a: 6.2, r: 2.2, y: -2.32, act: 'sniff' }, { a: 6.4, r: 2.2, y: -2.32, act: 'sniff' }, { a: 6.4, r: 2.2, y: -2.32, act: 'freeze' }, { a: 6.4, r: -1.4, y: 2.32, act: 'munch' }, { a: 6.4, r: 2.2, y: -2.32, act: 'hop' }
+];
+// between stops he waits for the rider at places about 16 m apart, turned back to look, then trots on to the next one.
+// MARKS: rider distance s (metres) at which he stands `a` metres ahead in the pose given
+export const MARKS = (() => { const o = [], S0 = STOP_AT.map(i => ptU(i) * LEN), n = S0.length, tun = [[ptU(T1[0]) * LEN - 9, ptU(T1[1]) * LEN - 3], [ptU(T2[0]) * LEN - 9, ptU(T2[1]) * LEN - 3]]; for (let k = 0; k < n; k++) { const a = S0[k], b = k + 1 < n ? S0[k + 1] : LEN + S0[0], m = Math.max(1, Math.round((b - a) / 17)); o.push({ s: a, ...POSES[k] }); for (let j = 1; j < m; j++) { const s = a + (b - a) * j / m, inT = tun.some(t => s > t[0] && s < t[1]), sd = (k + j) & 1 ? 1 : -1; o.push(inT ? { s, a: 7.4, r: 0, y: sd * 2.55, act: 'sniff' } : { s, a: 6.6, r: sd * 1.9, y: -sd * 2.05, act: 'sniff' }); } } return o; })();
+export const STAND = MARKS.map(P => { const u = P.s / LEN, q = posAt(u + P.a / LEN), t = tanAt(u + P.a / LEN), l = Math.hypot(t.x, t.z), e = posAt(u); return { x: q.x - t.z / l * P.r, z: q.z + t.x / l * P.r, ex: e.x, ez: e.z }; });

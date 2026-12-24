@@ -635,7 +635,7 @@ Updated 2026-12-23. Every ride page lists its sources; facts below are copied fr
 
 ### Stops and facts
 
-The ride has ten stops: 1. The giant kitchen (Shrink to guinea pig size. Guinea pigs are rodents, not pigs.) 2. Fluffles' hidey (Meet Fluffles and the carrier he loves to hide in.) 3. The hay pile (Why guinea pigs chew grass hay every day.) 4. The veggie bar (Vitamin C: guinea pigs cannot make their own.) 5. The dream habitat (Ramps, a loft and a fleece forest. Space, company and popcorning.) 6. The grass runways (An imagination trip: wild cavies do not dig burrows. They use runways in thick grass.) 7. A cavy family (Wild cavies live in small family groups.) 8. The lookout (A hawk's shadow passes. The cavies freeze, then scatter.) 9. Dusk grazing (When and what wild cavies eat.) 10. Home sweet home (Back with Fluffles, safe and warm indoors.)
+The ride has ten stops: 1. Meet Fluffles (Face to face with a real guinea pig, at mouse size.) 2. The carrier hideout (Why guinea pigs love a cave, and what their sounds mean.) 3. The hay pile (Why guinea pigs chew grass hay every day.) 4. Greens and water (Vitamin C: guinea pigs cannot make their own.) 5. The grass runways (An imagination trip. Wild cavies use paths pressed into thick grass.) 6. A cavy family (Wild cavies live in small family groups.) 7. Under the old roots (A cavy rests under roots and stones.) 8. The lookout (A hawk circles very high. The cavies hold still.) 9. Golden hour grazing (When and what wild cavies eat.) 10. Home sweet home (Back at the quilted cave for a happy hop.)
 
 **Rodents, not pigs**
 - Guinea pigs are rodents from South America. They are not pigs.
@@ -663,7 +663,7 @@ The ride has ten stops: 1. The giant kitchen (Shrink to guinea pig size. Guinea 
 - Source: San Diego Humane Society
 
 ### Questions
-- Is Fluffles a real guinea pig? Yes. Fluffles is the family's own guinea pig. His home in the ride (the carrier he hides in, his rug, hay box and playpen) was rebuilt in 3D from their video, then given a fun dream-habitat upgrade. The photos on this page are of him.
+- Is Fluffles a real guinea pig? Yes. Fluffles is the family's own guinea pig. He and his home in the ride (the carrier he hides in, his rug, quilted cave and playpen) were rebuilt in 3D from their video. The photos on this page are of him.
 - Are guinea pigs really pigs? No. Guinea pigs are rodents from South America, with 20 teeth that never stop growing. People began keeping them around 5000 B.C.
 - Why do guinea pigs eat so much hay? All of a guinea pig's teeth keep growing for its whole life, and chewing grass hay wears them down. Grass hay such as timothy should make up about 75 percent of what a guinea pig eats every day, with fresh, clean water always available.
 - Do guinea pigs need vitamin C? Yes. Like humans, guinea pigs cannot make their own vitamin C, so it must come from their food every day. Red and green bell peppers, parsley, cauliflower and broccoli are high in it.
@@ -918,3 +918,126 @@ The ride has ten stops: 1. The giant kitchen (Shrink to guinea pig size. Guinea 
 
 ## Credits
 Third-party models, textures and code, with authors and licenses: https://www.lookinsidevr.com/credits/
+
+## Inside the Time of the Dinosaurs
+- Page: https://www.lookinsidevr.com/inside-the-time-of-the-dinosaurs/
+- Play: https://www.lookinsidevr.com/play/?w=dino
+- You are: a time traveler
+- Summary: Go back 150 million years to Jurassic Colorado in VR. Meet Stegosaurus, Brachiosaurus and Allosaurus up close. Quest, phone or PC.
+
+**Route**
+1. Morning on the river plain: A wide river valley wakes up.
+2. The fern floor: Small, quick animals among the ferns.
+3. Stegosaurus: Plates, spikes and a very small brain.
+4. The river bank: Turtles and a relative of crocodiles.
+5. The nest: Eggs and wobbly hatchlings.
+6. The parade of giants: A Diplodocus herd walks past.
+7. Eye to eye with Brachiosaurus: Rise into the treetops to meet one.
+8. The hunter: Allosaurus takes a look and moves on.
+9. Wings over the water: Pterosaurs glide by.
+10. Footprints in the mud: Tracks, and the way back to today.
+
+**Jurassic Colorado**
+- The Morrison Formation is a rock layer laid down about 157 to 149 million years ago by rivers, floodplains and lakes.
+- Source: National Park Service: Colorado National Monument (https://www.nps.gov/colm/learn/nature/paleontology.htm)
+
+**Stars of the Morrison**
+- Allosaurus, Apatosaurus, Brontosaurus, Diplodocus and Stegosaurus all come from this rock layer. Turtles and crocodiles were common too.
+- Source: National Park Service: Jurassic dinosaurs (https://www.nps.gov/subjects/fossils/jurassic-dinosaurs.htm)
+
+**Stegosaurus**
+- It was about 9 meters (30 feet) long, with a brain around the size of a plum.
+- Scientists still debate its plates. Blood vessels in them suggest they helped control heat.
+- Source: Natural History Museum, London: Stegosaurus (https://www.nhm.ac.uk/discover/dino-directory/stegosaurus.html); Live Science: Stegosaurus (https://www.livescience.com/24184-stegosaurus-facts.html)
+
+**Spikes that worked**
+- One Allosaurus tail bone has a hole that a Stegosaurus tail spike fits perfectly.
+- Source: BBC Science Focus: Stegosaurus (https://www.sciencefocus.com/nature/stegosaurus)
+
+**Diplodocus**
+- It was about 26 meters (85 feet) long. One study found its tail could whip at about 62 miles (100 kilometers) per hour.
+- Source: Natural History Museum, London: Diplodocus (https://www.nhm.ac.uk/discover/dino-directory/Diplodocus.html); National Park Service: Dinosaur National Monument (https://www.nps.gov/dino/learn/nature/diplodocus-longus.htm)
+
+**Brachiosaurus**
+- Its front legs were longer than its back legs. It was first found in Colorado in 1900.
+- Source: Museum of Ancient Life: Brachiosaurus (https://thanksgivingpoint.org/15-big-time-brachiosaurus-facts/)
+
+**Allosaurus**
+- This hunter was about 9.7 meters (32 feet) long, walked on two legs and had dagger-like teeth with saw edges.
+- Source: Natural History Museum, London: Allosaurus (https://www.nhm.ac.uk/discover/dino-directory/Allosaurus.html)
+
+**Baby footprints**
+- Footprints of baby dinosaurs, some 148 million years old, were found near Morrison, Colorado. The Rocky Mountains had not risen yet.
+- Source: ScienceDaily: infant dinosaur footprints (https://www.sciencedaily.com/releases/2010/11/101101083150.htm)
+
+**Questions**
+- Is there a T. rex? No. T. rex lived tens of millions of years later. This ride shows the Late Jurassic, so the big hunter is Allosaurus.
+- Why is there no grass? Grass and flowers had not appeared there yet. Ferns covered the ground, with cycads, ginkgoes, horsetails and tall conifers.
+- Are the colors real? They are our best guess. Fossils show size and shape well, but rarely color or sound.
+- Is it scary for kids? It is made to be calm for ages 10 and up. The animals are very big, but nothing attacks and there are no jump scares.
+- Can I see real dinosaur tracks? Yes. Dinosaur Ridge near Morrison, Colorado has tracks you can visit. Most of those are from the Cretaceous, which came later than this ride.
+- Is it free? It is free until midnight Mountain Time on December 31, 2026. After that it opens with the VR All-Access Pass. No ads.
+- Do I need a VR headset? No. It runs in the Meta Quest Browser and also on a phone, tablet or computer screen. It is seated and hands-free.
+
+## Inside the Great Pyramid
+- Page: https://www.lookinsidevr.com/inside-the-great-pyramid/
+- Play: https://www.lookinsidevr.com/play/?w=pyramid
+- You are: an explorer with a brass lamp
+- Summary: Go inside the Great Pyramid of Giza in VR: tight tunnels, the Grand Gallery, the King's Chamber and a hidden corridor. Quest, phone or PC.
+
+**Route**
+1. The Great Pyramid: Look up along a wall of giant blocks.
+2. The giant leaning stones: Huge chevrons above the old entrance.
+3. The hidden corridor: A tiny camera looked in here in 2023.
+4. The tight passage: Down, then up, through solid stone.
+5. The Queen's Chamber: A peaked roof and no queen.
+6. The Grand Gallery: Walls that step inward, 28 feet high.
+7. The stone doorway: Tall slots cut into red granite.
+8. The King's Chamber: Granite walls and an empty stone box.
+9. Above the King's Chamber: Giant beams that hold back the weight.
+10. The Big Void: Our guess at a space nobody has entered.
+11. On top of the pyramid: Stars over Giza, then sunrise.
+
+**A mountain of blocks**
+- Khufu's pyramid was begun around 2550 B.C. It first stood about 481 feet (147 meters) tall.
+- It holds about 2.3 million stone blocks, averaging 2.5 to 15 tons each.
+- Source: National Geographic: the pyramids of Giza (https://www.nationalgeographic.com/history/article/giza-pyramids)
+
+**Stone by boat**
+- The white outer stone came by boat from Tura. Granite blocks of up to 80 tonnes came from Aswan.
+- Source: Wikipedia: Great Pyramid of Giza (https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza); National Geographic: the pyramids of Giza (https://www.nationalgeographic.com/history/article/giza-pyramids)
+
+**The hidden corridor**
+- A corridor about 30 feet (9 meters) long sits behind the leaning stones above the entrance.
+- In 2023 a tiny camera looked inside. The builders were the last people to see it before that.
+- Source: Discover Magazine, 2023
+
+**The Grand Gallery**
+- It is about 153 feet (46.7 meters) long and 28 feet (8.6 meters) high.
+- Its walls step inward, from about 2.1 meters wide at the bottom to about 1 meter at the top.
+- Source: Research paper on the muon scans, 2017 (https://arxiv.org/abs/1711.01576); National Geographic: the pyramids of Giza (https://www.nationalgeographic.com/history/article/giza-pyramids)
+
+**The wrong name**
+- No queen is thought to have been buried in the "Queen's Chamber". It may have held a statue.
+- Source: National Geographic: the pyramids of Giza (https://www.nationalgeographic.com/history/article/giza-pyramids); PBS NOVA: inside the Great Pyramid
+
+**The King's Chamber**
+- It is about 35 by 17 feet, 19 feet high and lined with red granite. The granite sarcophagus is empty.
+- Source: PBS NOVA: inside the Great Pyramid; National Geographic: the pyramids of Giza (https://www.nationalgeographic.com/history/article/giza-pyramids)
+
+**No painted walls**
+- The chambers have no paintings or carved writing. The exception is graffiti left by work gangs, which includes Khufu's name.
+- Source: Wikipedia: Great Pyramid of Giza (https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza)
+
+**The Big Void**
+- Scientists used particles from space called muons to scan the pyramid. In 2017 they reported a space at least 30 meters (98 feet) long above the Grand Gallery.
+- Nobody knows what it was for.
+- Source: Research paper on the muon scans, 2017 (https://arxiv.org/abs/1711.01576); Smithsonian Magazine
+
+**Questions**
+- Is this what the real pyramid looks like inside? The main rooms are modeled at their real size, from published measurements where we have them. Passages are roomier so nothing comes close to your face. The rough tunnels between some rooms and the Big Void are imagined.
+- Why are there no paintings or hieroglyphs on the walls? The real chambers of the Great Pyramid are plain. The famous painted walls belong to other tombs. The only writing found is graffiti from the work gangs.
+- Has anyone been inside the Big Void? No. Scientists found it by scanning with muons, tiny particles made by cosmic rays. Nobody knows what it was for.
+- Is the ride cramped or scary? It is made to be calm. The tunnels are wider than the real ones, there are no jump scares and there is always light ahead.
+- Is it free? It is free until midnight Mountain Time on December 31, 2026. After that it opens with the VR All-Access Pass. No ads.
+- Do I need a VR headset? No. It runs in the Meta Quest Browser and also on a phone, tablet or computer screen. It is seated and hands-free.

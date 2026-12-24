@@ -1,250 +1,123 @@
-// Guinea pigs, built in code: Fluffles (smooth short coat, glossy black, white blaze and muzzle) and his wild cousins
-// (Cavia aperea, short brown agouti coats). One deformed sphere for body + head, closed petal ears and little pink feet,
-// all in one mesh; eyes and whiskers are two more draws. Everything moves in the vertex shader (breathing, nose twitch,
-// chewing, ear flicks, head down to graze, little stepping feet, squash and stretch), driven by a few uniforms per animal,
-// so a pose change never allocates and never rebuilds geometry. Units: world metres (1 m = 4 cm real). Nose points to +z.
+// Guinea pigs: Fluffles and the wild cavies. One skinned mesh each (skin, about 9,000 combed hair tufts, ears, eyes with
+// lids, nails, whiskers) drawn in a single call, with a hair shader: two broad sheens along the hair, soft wrap light, rim
+// light and window reflections in the eyes. The model files are original work sculpted for this ride (assets/guineapig).
 import * as THREE from 'three';
-import { ss, lerp } from './tex.js';
+const A = new URL('../../../assets/guineapig/', import.meta.url).href;
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-const LH = 2.75;   // half body length (nose to rump about 5.7 m = 23 cm real)
-// smooth interpolation through knots
-function knots(T, V) { return t => { if (t <= T[0]) return V[0]; for (let i = 1; i < T.length; i++) if (t <= T[i]) { const k = (t - T[i - 1]) / (T[i] - T[i - 1]), s = k * k * (3 - 2 * k); return V[i - 1] + (V[i] - V[i - 1]) * s; } return V[V.length - 1]; }; }
-const KT = [-1, -0.55, -0.1, 0.3, 0.55, 0.8, 1];
-const W = knots(KT, [1.32, 1.45, 1.45, 1.2, 1.2, 1.02, 0.86]);
-const H = knots(KT, [1.12, 1.36, 1.4, 1.18, 1.1, 0.95, 0.8]);
-const YC = knots(KT, [1.3, 1.48, 1.5, 1.45, 1.47, 1.33, 1.2]);
-const YB = knots([-1, 0, 0.4, 0.8, 1], [0.24, 0.1, 0.22, 0.56, 0.85]);   // flat belly line
-const gs = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
-// the body surface: t along the body (-1 rump .. 1 nose), (side, up) a direction around the body axis (unit circle)
-export function shapeAt(t, side, up, out = [0, 0, 0]) {
-  const rho = Math.sqrt(Math.max(1e-6, 1 - t * t)), sx = side * rho, sy = up * rho;
-  const sp = v => Math.sign(v) * Math.pow(Math.abs(v), 0.85) * Math.pow(rho, 0.15);   // fuller, loaf-like cross-section
-  let X = sp(sx) * W(t), Y = YC(t) + sp(sy) * H(t);
-  X *= (1 + 0.1 * gs(t, 0.62, 0.12) * ss(0.1, -0.5, up)) * (1 - 0.06 * gs(t, 0.33, 0.1));   // cheeks, a hint of a neck
-  Y += -0.18 * Math.max(0, up) * gs(t, 0.33, 0.1) + 0.1 * Math.max(0, up) * gs(t, 0.6, 0.12);
-  const yb = YB(t); if (Y < yb) Y = yb - (yb - Y) * 0.15;
-  let Z = t * LH; if (t > 0.82) Z = LH * (0.82 + (t - 0.82) * 0.55); if (t < -0.85) Z = LH * (-0.85 + (t + 0.85) * 0.75);
-  const fr = ss(0.9, 1, t); Z += fr * (0.09 * gs(up, 0.15, 0.25) * gs(side, 0, 0.35) - 0.06 * gs(up, -0.38, 0.12) * gs(side, 0, 0.22));
-  out[0] = X; out[1] = Y; out[2] = Z; return out;
+export async function loadCavy(file) {
+  const r = await fetch(A + file); if (!r.ok) throw new Error('missing ' + file);
+  const buf = await r.arrayBuffer(), hl = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), n = h.n; let o = 4 + hl;
+  const take = (T, k, b) => { const a = new T(buf, o, n * k); o += n * k * b; return a; }, g = new THREE.BufferGeometry(), at = (a, k, nm) => new THREE.BufferAttribute(a, k, nm);
+  g.setAttribute('position', at(take(Int16Array, 4, 2), 4, true)); g.setAttribute('normal', at(take(Int8Array, 4, 1), 4, true)); g.setAttribute('aTan', at(take(Int8Array, 4, 1), 4, true)); g.setAttribute('aCol', at(take(Uint8Array, 4, 1), 4, true));
+  g.setAttribute('uv', at(take(Uint16Array, 2, 2), 2, true)); g.setAttribute('aMisc', at(take(Uint8Array, 4, 1), 4, false)); g.setAttribute('skinIndex', at(take(Uint8Array, 4, 1), 4, false)); g.setAttribute('skinWeight', at(take(Uint8Array, 4, 1), 4, true));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o, h.ni), 1)); g.boundingSphere = new THREE.Sphere(V3(0, 0.22 / h.scale, 0), 0.75 / h.scale); g.boundingBox = new THREE.Box3(V3(-1, -0.1, -1), V3(1, 1, 1));
+  return { geo: g, info: h };
 }
-
-// coat painters: (t along body -1 rump .. 1 nose, side -1..1, up -1..1, X world) -> rgb (linear)
-const BLACK = [0.026, 0.025, 0.029], WHITE = [0.82, 0.81, 0.78], NOSE = [0.32, 0.22, 0.22];
-function fluffCoat(t, side, up, X, out) {
-  let c = BLACK.slice();
-  // the blaze: a white stripe from the nose up the forehead between the eyes, to between the ears
-  const bw = knots([0.34, 0.46, 0.62, 0.75, 0.9, 1], [0.0, 0.19, 0.15, 0.15, 0.2, 0.28])(t);
-  const blaze = (1 - ss(bw * 0.75, bw * 1.15, Math.abs(X))) * ss(0.05, 0.3, up) * ss(0.36, 0.42, t);
-  // white muzzle and chin
-  const muzzle = Math.max(ss(0.83, 0.9, t) * ss(-0.2, 0.25, -up + 0.15), ss(0.72, 0.82, t) * ss(0.3, 0.55, -up));
-  const w = Math.max(blaze, muzzle);
-  for (let k = 0; k < 3; k++) c[k] = lerp(c[k], WHITE[k], w);
-  // nose leather and the little mouth line
-  const nose = ss(0.955, 0.985, t) * (1 - ss(0.25, 0.5, Math.abs(up - 0.05))) * (1 - ss(0.35, 0.6, Math.abs(side)));
-  for (let k = 0; k < 3; k++) c[k] = lerp(c[k], NOSE[k], nose);
-  const mouth = ss(0.9, 0.95, t) * (1 - ss(0.05, 0.12, Math.abs(up + 0.42))) * (1 - ss(0.2, 0.35, Math.abs(side)));
-  for (let k = 0; k < 3; k++) c[k] = lerp(c[k], 0.03, mouth * 0.8);
-  out[0] = c[0]; out[1] = c[1]; out[2] = c[2];
+export async function loadHair(renderer) {
+  const r = await fetch(A + 'hair.webp'), bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(bmp); t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; if (renderer) renderer.initTexture(t); return t;
 }
-function wildCoat(t, side, up, X, out) {
-  // agouti: darkest along the spine, warmer brown on the flanks, paler belly (camouflage in dry grass)
-  const back = ss(0.2, 0.95, up), belly = ss(-0.15, -0.75, up);
-  let r = lerp(0.2, 0.11, back), g = lerp(0.135, 0.075, back), b = lerp(0.075, 0.042, back);
-  r = lerp(r, 0.34, belly); g = lerp(g, 0.27, belly); b = lerp(b, 0.19, belly);
-  const face = ss(0.8, 0.95, t) * ss(-0.1, -0.5, up); r = lerp(r, 0.3, face * 0.6); g = lerp(g, 0.24, face * 0.6); b = lerp(b, 0.17, face * 0.6);
-  const nose = ss(0.955, 0.985, t) * (1 - ss(0.25, 0.5, Math.abs(up - 0.05))) * (1 - ss(0.35, 0.6, Math.abs(side)));
-  r = lerp(r, 0.09, nose); g = lerp(g, 0.06, nose); b = lerp(b, 0.05, nose);
-  out[0] = r; out[1] = g; out[2] = b;
+// light: { key:[x,y,z] to the light, keyC:[r,g,b], rim, rimC, sky, gnd, bounce } in world space. eyeWin: 1 = window panes in the eyes, 0 = sun and sky
+export function cavyLight(o) { const c = a => ({ value: V3(...a) }), d = a => ({ value: V3(...a).normalize() }); return { uKey: d(o.key), uKeyC: c(o.keyC), uRim: d(o.rim), uRimC: c(o.rimC), uSky: c(o.sky), uGnd: c(o.gnd), uWin: { value: o.eyeWin ?? 1 }, uSheen: { value: o.sheen ?? 1 } }; }
+// edges are softened through sample coverage; this keeps the picture's own alpha at 1, so no edge can glow or let the page through
+const KEEP = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+export function cavyMaterial(hair, light, scale, tick = 0) {
+  const m = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, alphaToCoverage: true, fog: true, ...KEEP,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tHair: { value: hair }, ...light, uPx: { value: 0.0012 }, uShade: { value: 1 }, uTick: { value: tick } },
+    vertexShader: `
+      #include <common>
+      #include <fog_pars_vertex>
+      #include <skinning_pars_vertex>
+      attribute vec3 aTan; attribute vec4 aCol; attribute vec4 aMisc; uniform float uPx;
+      varying vec3 vN, vT, vC, vW; varying vec2 vU; varying float vKind, vRnd, vAO, vFade, vWhite;
+      void main() {
+        vec3 objectNormal = normal, transformed = position; vU = uv; vKind = aMisc.x / 40.0; vRnd = aMisc.y / 255.0; vWhite = aMisc.z / 255.0; vC = pow(aCol.rgb, vec3(2.2)); vAO = aCol.a; vFade = 1.0;
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        vec4 tt = skinMatrix * vec4(aTan, 0.0); vec3 T = (bindMatrixInverse * tt).xyz;
+        #include <skinning_vertex>
+        vec4 wp = modelMatrix * vec4(transformed, 1.0); vN = normalize(mat3(modelMatrix) * objectNormal); vT = normalize(mat3(modelMatrix) * T);
+        if (vKind > 2.5) {   // whisker: a thin ribbon that always faces the eye and never gets thinner than a pixel
+          vec3 V = cameraPosition - wp.xyz; float dist = length(V), ms = length(modelMatrix[0].xyz) , w = 0.00062 * (1.0 - 0.86 * uv.y) * ms * ${scale.toFixed(4)}, px = uPx * dist; vec3 S = normalize(cross(vT, V)); float ww = max(w, px); vFade = clamp(w / px, 0.0, 1.0); vFade *= vFade *  (1.0 - 0.5 * uv.y); wp.xyz += S * (uv.x - 0.5) * 2.0 * ww; vN = normalize(V / dist + S * (uv.x - 0.5) * 1.4); }
+        vW = wp.xyz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <fog_pars_fragment>
+      uniform sampler2D tHair; uniform vec3 uKey, uKeyC, uRim, uRimC, uSky, uGnd; uniform float uWin, uSheen, uShade, uTick;
+      varying vec3 vN, vT, vC, vW; varying vec2 vU; varying float vKind, vRnd, vAO, vFade, vWhite;
+      float hs(vec3 T, vec3 H, float e) { float d = dot(T, H); return pow(max(1.0 - d * d, 0.0), e * 0.5) * smoothstep(-1.0, 0.0, d); }
+      vec3 room(vec3 r) {   // what the wet eye mirrors: a bright window with a cross bar (home), or the sun and a pale sky (outdoors)
+        float up = r.y * 0.5 + 0.5; vec3 c = mix(uGnd * 0.3, uSky * 0.8, smoothstep(0.35, 0.8, up));
+        vec3 k = uKey, s = normalize(cross(vec3(0.0, 1.0, 0.0), k)), t = cross(k, s); float f = dot(r, k); vec2 q = vec2(dot(r, s), dot(r, t)) / max(f, 0.05);
+        float win = step(0.0, f) * smoothstep(0.42, 0.36, abs(q.x)) * smoothstep(0.52, 0.46, abs(q.y)) * (0.25 + 0.75 * smoothstep(0.02, 0.05, abs(q.x))) * (0.25 + 0.75 * smoothstep(0.02, 0.05, abs(q.y)));
+        float sun = smoothstep(0.955, 0.975, f) + 0.25 * smoothstep(0.75, 1.0, f); return c + mix(sun * 2.6, win * 1.9, uWin) * uKeyC; }
+      void main() {
+        vec3 V = normalize(cameraPosition - vW), N = normalize(vN), T = normalize(vT), col; float alpha = 1.0;
+        if (vKind > 1.5 && vKind < 2.5) {   // eye
+          if (dot(N, V) < 0.0) N = -N; vec3 ax = T; float a = vU.x * 3.14159; float pup = smoothstep(0.62, 0.50, a), rimd = smoothstep(1.15, 0.85, a);
+          vec3 iris = mix(vec3(0.018, 0.010, 0.006), vec3(0.042, 0.022, 0.012), smoothstep(0.5, 0.95, a)) * rimd; iris = mix(iris, vec3(0.004), pup);
+          float nv = max(dot(N, V), 0.0), fr = 0.04 + 0.5 * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, N);
+          vec3 L = uSky * (0.5 + 0.5 * N.y) * 0.6 + uKeyC * max(dot(N, uKey), 0.0) * 0.5 + uGnd * 0.3; col = iris * L + room(R) * fr * 2.1; float lid = smoothstep(0.55, 1.0, N.y * 0.75 + 0.25); col *= 1.0 - 0.45 * lid; col *= mix(1.0, 0.55, smoothstep(1.0, 1.5, a));
+          { vec3 Hc = normalize(uKey * 0.7 + vec3(0.0, 0.55, 0.0) + V * 0.9); float ca = acos(clamp(dot(N, Hc), -1.0, 1.0)), sz = max(0.13, 1.1 * length(fwidth(N))); col += vec3(1.0, 0.98, 0.94) * 1.5 * smoothstep(sz, sz * 0.55, ca); }   // a catchlight that never gets smaller than about two pixels
+        } else {
+          float hair = step(0.4, vKind) * step(vKind, 0.6), whisk = step(2.5, vKind), skin = step(0.8, vKind) * (1.0 - whisk); vec3 alb = vC; float jit = (vRnd - 0.5) * 0.05, depth = 1.0, hr = 0.5;
+          if (hair > 0.5) { vec4 h = texture2D(tHair, vU, 0.15); float cov = h.r * smoothstep(0.0, 0.16, vU.y + (h.g - 0.6) * 0.16); alpha = clamp((cov - 0.38) / max(fwidth(cov), 0.26) + 0.5, 0.0, 1.0); if (alpha < 0.08) discard; hr = h.g; alb *= 0.45 + 0.85 * h.g; if (uTick > 0.5) { float q = fract(h.g * 7.3 + vRnd * 3.1), y = vU.y; alb *= mix(1.0, 0.24, step(0.45, q) * smoothstep(0.50, 0.68, y)); alb *= 1.0 + 0.55 * smoothstep(0.30, 0.45, y) * (1.0 - smoothstep(0.55, 0.72, y)); } jit += (h.g - 0.6) * 0.50; depth = 0.30 + 1.05 * h.g * (0.75 + 0.25 * h.b); }
+          if (vKind < 0.4) { depth = 0.85; hr = 0.6; }
+          if (uTick < 0.5 && (hair > 0.5 || vKind < 0.3) && vWhite >= 0.0) { float q = 0.5 * fract(vRnd * 7.7) + 0.5 * smoothstep(0.35, 0.9, hr), w = smoothstep(0.22, 0.78, vWhite + (q - 0.5) * 0.66); vec3 dark = vec3(0.0104, 0.0101, 0.0103) * (0.85 + 0.3 * hr), cream = vec3(0.47, 0.41, 0.335) * (0.80 + 0.32 * hr); float skinned = hair > 0.5 ? 0.0 : clamp(vKind / 0.3, 0.0, 1.0); alb = mix(mix(dark, cream, w), alb, skinned); }
+          if (whisk > 0.5) { alpha = vFade; if (alpha < 0.03) discard; }
+          if (!gl_FrontFacing && skin > 0.5) N = -N; if (hair > 0.5 && dot(N, V) < 0.0) N = normalize(N + V * (0.02 - dot(N, V)));
+          float nl = dot(N, uKey), nr = dot(N, uRim), wrap = max((nl + 0.35) / 1.35, 0.0), ao = vAO * uShade, nv = clamp(dot(N, V), 0.0, 1.0);
+          vec3 amb = mix(uGnd, uSky, 0.5 + 0.5 * N.y) * ao;
+          col = alb * (uKeyC * wrap * wrap * mix(0.45, 1.0, ao) + amb + uRimC * max(nr + 0.2, 0.0) * 0.5 * ao) * depth;
+          if (hair > 0.5 || vKind < 0.4) {
+            vec3 T1 = normalize(T + N * (0.10 + jit * 0.30)), T2 = normalize(T + N * (-0.16 + jit * 0.40)); float lum = dot(alb, vec3(0.33)); vec3 tint = mix(vec3(1.0, 0.95, 0.88), alb / max(lum, 0.004) * 0.6 + 0.4, 0.45);
+            if (uTick < 0.5) tint = mix(vec3(0.985, 0.99, 1.0), tint, smoothstep(0.03, 0.2, lum)); vec3 kc = uTick < 0.5 ? mix(vec3(dot(uKeyC, vec3(0.3, 0.5, 0.2))), uKeyC, 0.3) : uKeyC, Hk = normalize(uKey + V), Hr = normalize(uRim + V), Hs = normalize(vec3(0.0, 1.0, 0.0) + V);
+            float sk = hs(T1, Hk, 46.0) * 0.030 + hs(T2, Hk, 9.0) * 0.016, sr = hs(T1, Hr, 40.0) * 0.040 + hs(T2, Hr, 9.0) * 0.022, sa = hs(T2, Hs, 9.0) * 0.011;
+            col += uSheen * depth * tint * (kc * sk * smoothstep(-0.15, 0.45, nl) + uRimC * sr * smoothstep(-0.25, 0.35, nr) + uSky * sa * (0.35 + 0.65 * smoothstep(-0.3, 0.9, N.y))) * ao;
+            vec3 Hg = normalize(vec3(0.0, -1.0, 0.0) + V); col += uSheen * depth * tint * (uTick < 0.5 ? vec3(dot(uGnd, vec3(0.33))) : uGnd) * (0.012 + 0.030 * hs(T2, Hg, 6.0)) * smoothstep(0.45, -0.75, N.y) * mix(0.45, 1.0, ao);   // light thrown back up by the floor
+            col += uRimC * pow(1.0 - nv, 3.5) * 0.10 * smoothstep(-0.3, 0.6, nr) * ao;
+          } else if (whisk > 0.5) { col = alb * (uKeyC * 0.35 + uSky * 0.42 + uRimC * 0.25); }
+          else { vec3 H = normalize(uKey + V); float sp = pow(max(dot(N, H), 0.0), 26.0) * (vKind > 1.05 && vKind < 1.15 ? 0.012 : 0.10); col += (uKeyC * sp + uSky * 0.03 * pow(1.0 - nv, 4.0)) * ao; float bk = max(dot(-N, uKey), 0.0); if (vKind > 1.05 && vKind < 1.15) col += alb * vec3(1.5, 0.55, 0.42) * uKeyC * bk * 0.16; }
+        }
+        gl_FragColor = vec4(max(col, 0.0), alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }` });
+  return m;
 }
-
-function bodyGeometry(wild, seg) {
-  const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.66)); g.rotateX(Math.PI / 2);   // poles on z: +1 nose, -1 rump
-  const p = g.attributes.position, n = p.count, col = new Float32Array(n * 3), reg = new Float32Array(n * 4), foot = new Float32Array(n), o = [0, 0, 0];
-  const q = [0, 0, 0];
-  for (let i = 0; i < n; i++) {
-    const sx = p.getX(i), sy = p.getY(i), t = p.getZ(i), rho = Math.sqrt(Math.max(1e-6, 1 - t * t)), side = sx / rho, up = sy / rho;
-    shapeAt(t, side, up, q); const X = q[0]; p.setXYZ(i, q[0], q[1], q[2]);
-    (wild ? wildCoat : fluffCoat)(t, side, up, X, o); col[i * 3] = o[0]; col[i * 3 + 1] = o[1]; col[i * 3 + 2] = o[2];
-    reg[i * 4] = ss(0.2, 0.42, t); reg[i * 4 + 1] = ss(0.86, 0.98, t); reg[i * 4 + 2] = ss(0.66, 0.8, t) * ss(-0.15, -0.5, up); reg[i * 4 + 3] = 0;
-  }
-  g.computeVertexNormals();
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aReg', new THREE.BufferAttribute(reg, 4)); g.setAttribute('aFoot', new THREE.BufferAttribute(foot, 1));
-  return g;
-}
-// one closed petal ear: flattened ellipsoid, drooping outward and back from the top of the head
-function earGeometry(sd, wild) {
-  const g = new THREE.SphereGeometry(1, 18, 12); g.scale(0.5, 0.06, 0.5);
-  const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) + (x * x + z * z) * 0.18); }
-  g.translate(0.45, 0, 0);   // hinge at the inner edge
-  g.rotateZ(-0.85); g.rotateY(-0.45); if (sd < 0) g.scale(-1, 1, 1);
-  const b = shapeAt(0.42, 0.5 * sd, 0.87); g.translate(b[0] - sd * 0.12, b[1] + 0.02, b[2]);
-  g.computeVertexNormals();
-  const n = p.count, col = new Float32Array(n * 3), reg = new Float32Array(n * 4), foot = new Float32Array(n).fill(-1), N = g.attributes.normal;
-  for (let i = 0; i < n; i++) { const inner = ss(0.1, 0.7, N.getY(i)) * 0.6; const base = wild ? [0.06, 0.042, 0.032] : [0.03, 0.028, 0.03]; const pink = [0.3, 0.2, 0.19];
-    for (let k = 0; k < 3; k++) col[i * 3 + k] = lerp(base[k], pink[k] * (wild ? 0.45 : 0.25), inner);
-    const dx = Math.abs(p.getX(i) - b[0]); reg[i * 4] = 1; reg[i * 4 + 3] = sd * ss(0.1, 0.8, dx); }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aReg', new THREE.BufferAttribute(reg, 4)); g.setAttribute('aFoot', new THREE.BufferAttribute(foot, 1));
-  return g;
-}
-function footGeometry(k, wild) {
-  const front = k < 2, sd = k % 2 ? -1 : 1, g = new THREE.SphereGeometry(1, 14, 9);
-  g.scale(front ? 0.15 : 0.12, front ? 0.08 : 0.06, front ? 0.22 : 0.26); g.translate(sd * (front ? 0.45 : 0.55), front ? 0.08 : 0.06, front ? 1.28 : -0.55);
-  const p = g.attributes.position, n = p.count, col = new Float32Array(n * 3), reg = new Float32Array(n * 4), foot = new Float32Array(n).fill(k + 1);
-  const c = wild ? [0.1, 0.075, 0.06] : [0.42, 0.31, 0.3];
-  for (let i = 0; i < n; i++) { const toe = ss(0.05, 0.2, p.getZ(i) - (front ? 1.28 : -0.55)); for (let q = 0; q < 3; q++) col[i * 3 + q] = c[q] * (1 + toe * 0.25); }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aReg', new THREE.BufferAttribute(reg, 4)); g.setAttribute('aFoot', new THREE.BufferAttribute(foot, 1));
-  return g;
-}
-function mergeAll(list) {
-  const names = ['position', 'normal', 'uv', 'color', 'aReg', 'aFoot'], geos = list.map(g => g.index ? g.toNonIndexed() : g);
-  let n = 0; geos.forEach(g => { n += g.attributes.position.count; });
-  const out = new THREE.BufferGeometry();
-  for (const nm of names) { const sz = geos[0].attributes[nm].itemSize, arr = new Float32Array(n * sz); let o = 0; geos.forEach(g => { arr.set(g.attributes[nm].array, o); o += g.attributes[nm].array.length; }); out.setAttribute(nm, new THREE.BufferAttribute(arr, sz)); }
-  return out;
-}
-function eyeGeometry() {
-  const list = [-1, 1].map(sd => { const e = shapeAt(0.6, 0.8 * sd, 0.6), g = new THREE.SphereGeometry(0.2, 20, 14); g.scale(0.7, 1, 1); g.translate(e[0] - sd * 0.09, e[1] - 0.02, e[2]); return g; });
-  const g = mergeAll(list.map(q => { const n = q.attributes.position.count; q.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); const r = new Float32Array(n * 4); for (let i = 0; i < n; i++) r[i * 4] = 1; q.setAttribute('aReg', new THREE.BufferAttribute(r, 4)); q.setAttribute('aFoot', new THREE.BufferAttribute(new Float32Array(n), 1)); return q; }));
-  return g;
-}
-function whiskerGeometry(R) {
-  const pos = [], reg = [], foot = [];
-  for (const sd of [-1, 1]) for (let k = 0; k < 9; k++) { const a = -0.5 + k * 0.12 + (R() - 0.5) * 0.06, y0 = shapeAt(0.93, 0.62, -0.15)[1] + (k % 3) * 0.06 - 0.06, len = 0.9 + R() * 0.6;
-    const wb = shapeAt(0.93, 0.62 * sd, -0.15), x0 = wb[0], z0 = wb[2]; pos.push(x0, y0, z0, x0 + sd * Math.cos(a) * len, y0 + Math.sin(a) * len * 0.5 - 0.08, z0 + 0.25 - Math.abs(Math.sin(a)) * 0.3 - len * 0.15);
-    reg.push(1, 0.6, 0, 0, 1, 0.6, 0, 0); foot.push(0, 0); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aReg', new THREE.Float32BufferAttribute(reg, 4)); g.setAttribute('aFoot', new THREE.Float32BufferAttribute(foot, 1));
-  return g;
-}
-
-// vertex shader pose: uPose = (breath phase, squash, head dip, walk phase), uPose2 = (walk amp, nose, chew, ear)
-const FUR_PARS = `varying vec3 vObjP; float gpH(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float gpN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(gpH(i), gpH(i + vec3(1,0,0)), f.x), mix(gpH(i + vec3(0,1,0)), gpH(i + vec3(1,1,0)), f.x), f.y), mix(mix(gpH(i + vec3(0,0,1)), gpH(i + vec3(1,0,1)), f.x), mix(gpH(i + vec3(0,1,1)), gpH(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
-const POSE_PARS = `attribute vec4 aReg; attribute float aFoot; uniform vec4 uPose; uniform vec4 uPose2; uniform vec3 uShell;
-mat3 gpHead(){ float a = uPose.z * aReg.x; float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }`;
-const POSE_NORMAL = `{ objectNormal = gpHead() * objectNormal; }`;
-const POSE_VERT = `{
-  float fm = (abs(aFoot) < 0.5 ? 1.0 : 0.0) * (1.0 - 0.8 * aReg.y);
-  vec3 p = transformed;
-#ifdef GP_FUR
-  p += objectNormal * (uShell.z * fm); p.z -= uShell.z * fm * 0.95;   // coat layers: out along the normal, swept back toward the rump
-#endif
-  float br = sin(uPose.x) * 0.018 * (1.0 - aReg.x);
-  p.x *= 1.0 + br; p.y = 1.4 + (p.y - 1.4) * (1.0 + br);
-  float fo = (aFoot < 0.5) ? 0.0 : ((abs(aFoot - 1.0) < 0.1 || abs(aFoot - 4.0) < 0.1) ? 0.0 : 3.14159);
-  float isF = step(0.5, aFoot);
-  p.z += uPose2.x * 0.24 * sin(uPose.w + fo) * isF;
-  p.y += uPose2.x * 0.14 * max(0.0, cos(uPose.w + fo)) * isF;
-  p.y += uPose2.x * 0.05 * abs(sin(uPose.w)) * (1.0 - isF);
-  p.y += aReg.y * uPose2.y * 0.04; p.z += aReg.y * uPose2.y * 0.025;
-  p.y -= aReg.z * uPose2.z * 0.06;
-  p.y += abs(aReg.w) * uPose2.w * 0.16; p.x += aReg.w * uPose2.w * 0.06;
-  vec3 piv = vec3(0.0, 1.55, 0.85); p = piv + gpHead() * (p - piv);
-  float sq = uPose.y; p.y *= (1.0 - sq); p.xz *= (1.0 + sq * 0.5);
-  transformed = p; }`;
-export function poseMaterial(mat, key, U = null, shell = null) {
-  U = U || { uPose: { value: new THREE.Vector4() }, uPose2: { value: new THREE.Vector4() } };
-  mat.userData.U = U; const uShell = { value: shell || new THREE.Vector3(1, 0, 0) }; mat.userData.shellU = uShell;
-  const tick = key === 'w' ? 0.55 : 0.16;
-  mat.onBeforeCompile = sh => {
-    sh.uniforms.uPose = mat.userData.U.uPose; sh.uniforms.uPose2 = mat.userData.U.uPose2; sh.uniforms.uShell = uShell;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObjP;\n' + POSE_PARS)
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + POSE_NORMAL)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjP = position;\n' + POSE_VERT).replace('#include <common>', '#define GP_FUR\n#include <common>');
-    // fine hairs lying along the body (stretched noise along z), plus agouti ticking on the wild coat
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uShell;\n' + FUR_PARS)
-      // hairs scatter the light: break the smooth highlight into fine streaks along the lie of the coat (base layer only)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        if (uShell.y < 0.5) { vec3 fq = vec3(vObjP.x * 46.0, vObjP.y * 46.0, vObjP.z * 6.0);
-          normal = normalize(normal + vec3(gpN(fq) - 0.5, gpN(fq + 19.7) - 0.5, gpN(fq + 41.3) - 0.5) * 0.55); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        { float h1 = gpN(vec3(vObjP.x * 34.0, vObjP.y * 34.0, vObjP.z * 4.0)), h2 = gpN(vec3(vObjP.x * 90.0, vObjP.y * 90.0, vObjP.z * 9.0));
-          diffuseColor.rgb *= 1.0 - ${tick.toFixed(2)} * 0.5 + ${tick.toFixed(2)} * (h1 * 0.6 + h2 * 0.4);
-          diffuseColor.rgb *= mix(0.6, 1.0, uShell.x);   // roots sit in shade, tips catch the light
-          if (uShell.y > 0.5) { float hd = gpN(vec3(vObjP.x * 64.0, vObjP.y * 64.0, vObjP.z * 12.0)); if (hd < 0.3 + 0.52 * uShell.x) discard; } }`);
-  };
-  mat.customProgramCacheKey = () => 'gp-pose2-' + key;
-  return U;
-}
-
-export function cavyKit({ envMap, fur, R, seg = 72 }) {
-  const geoF = mergeAll([bodyGeometry(false, seg), earGeometry(1, false), earGeometry(-1, false), ...[0, 1, 2, 3].map(k => footGeometry(k, false))]);
-  const geoW = mergeAll([bodyGeometry(true, Math.round(seg * 0.8)), earGeometry(1, true), earGeometry(-1, true), ...[0, 1, 2, 3].map(k => footGeometry(k, true))]);
-  const eyeGeo = eyeGeometry(), whiskGeo = whiskerGeometry(R);
-  const furF = { vertexColors: true, roughness: 0.6, metalness: 0, sheen: 1, sheenColor: new THREE.Color(0.3, 0.31, 0.37), sheenRoughness: 0.5, envMap, envMapIntensity: 0.4, specularIntensity: 0.4 };
-  const furW = { vertexColors: true, roughness: 0.74, metalness: 0, sheen: 0.8, sheenColor: new THREE.Color(0.55, 0.45, 0.3), sheenRoughness: 0.6, envMap, envMapIntensity: 0.6, specularIntensity: 0.3 };
-  const eyeP = { color: 0x010101, roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMap, envMapIntensity: 0.7 };
-  const SHELLS = 5, shadowGeo = new THREE.PlaneGeometry(1, 1);
-  const shadowMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    vertexShader: 'varying vec2 vU; void main(){ vU = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 vU; void main(){ float d = length(vU) * 2.0; float a = smoothstep(1.0, 0.25, d); gl_FragColor = vec4(0.03, 0.025, 0.03, a * a * 0.5); }' });
-  function make(wild, opts = {}) {
-    const bodyMat = new THREE.MeshPhysicalMaterial(wild ? furW : furF), U = poseMaterial(bodyMat, wild ? 'w' : 'f');
-    const eyeMat = new THREE.MeshPhysicalMaterial(eyeP); eyeMat.userData.U = U; poseShare(eyeMat, U, 'e');
-    const whMat = new THREE.LineBasicMaterial({ color: wild ? 0x1c1712 : 0x141414, transparent: true, opacity: 0.6 }); poseShare(whMat, U, 'l');
-    const g = new THREE.Group(), body = new THREE.Mesh(wild ? geoW : geoF, bodyMat), eyes = new THREE.Mesh(eyeGeo, eyeMat), wh = new THREE.LineSegments(whiskGeo, whMat);
-    // the pose moves vertices outside the static bounds a little: use generous spheres so culling never clips a hop
-    for (const m of [body, eyes, wh]) { m.frustumCulled = true; }
-    // soft contact shadow so the animal sits on the floor instead of floating over it
-    const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.035, 0.1); sh.scale.set(3.5, 6.6, 1); sh.renderOrder = -1; const extra = [sh];
-    // hero coat: a few see-through layers of fine hairs over the body give a soft, furry edge (Fluffles only; costs 5 draws)
-    if (opts.hero) { bodyMat.userData.shellU.value.set(0, 0, 0);
-      for (let i = 1; i <= SHELLS; i++) { const k = i / SHELLS, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, envMap, envMapIntensity: 0.25 });
-        poseMaterial(m, wild ? 'ws' : 'fs', U, new THREE.Vector3(k, 1, k * (wild ? 0.06 : 0.062)));
-        const sm = new THREE.Mesh(wild ? geoW : geoF, m); sm.frustumCulled = true; extra.push(sm); } }
-    g.userData.shadow = sh;
-    body.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.4, 0), 4.6); eyeGeo.boundingSphere = body.geometry.boundingSphere; whiskGeo.boundingSphere = body.geometry.boundingSphere;
-    g.add(body, eyes, wh); for (const m of extra) g.add(m);
-    return new Cavy(g, U, opts);
-  }
-  return { make, geoF, geoW };
-}
-function poseShare(mat, U, key) {
-  mat.userData.U = U;
-  mat.onBeforeCompile = sh => { sh.uniforms.uPose = U.uPose; sh.uniforms.uPose2 = U.uPose2; sh.uniforms.uShell = { value: new THREE.Vector3(1, 0, 0) };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + POSE_PARS).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + POSE_NORMAL).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + POSE_VERT); };
-  mat.customProgramCacheKey = () => 'gp-pose2-' + key;
-}
-
-// One animal: owns its pose and little habits (sniffing, ear flicks, chewing, a popcorn now and then).
-// Movement (position / heading) is set by whoever drives it. update() never allocates.
+// One animal: bones, a behaviour mixer (all motion is eased, nothing snaps) and a soft blob shadow handled by the caller.
 export class Cavy {
-  constructor(group, U, { scale = 1, seed = 1 } = {}) {
-    this.obj = group; this.U = U; this.scale = scale; group.scale.setScalar(scale);
-    this.seed = seed; this.t = seed * 3.7; this.breath = seed; this.walkPh = 0; this.walkAmp = 0; this.wantWalk = 0;
-    this.dip = 0; this.wantDip = 0; this.chew = 0; this.chewOn = 0; this.sniff = 0; this.sniffT = 1 + (seed % 3); this.ear = 0; this.earT = 2 + (seed % 5); this.earV = 0;
-    this.pop = -1; this.popH = 1.5; this.yaw = 0; this.lift = 0; this.frozen = 0; this.wheek = 0; this.headUp = 0;
-    this.base = new THREE.Vector3();
+  constructor(model, material, size = 1, seed = 1) {
+    const h = model.info, bones = h.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; return o; }); this.rest = h.bones.map(b => V3(...b.v)); this.b = {}; this.size = size;
+    h.bones.forEach((b, i) => { bones[i].position.copy(this.rest[i]); if (b.p >= 0) { bones[i].position.sub(this.rest[b.p]); bones[b.p].add(bones[i]); } this.b[b.n] = bones[i]; }); this.p0 = {}; for (const k in this.b) this.p0[k] = this.b[k].position.clone();
+    this.obj = new THREE.Group(); this.body = new THREE.Group(); this.obj.add(this.body); this.body.scale.setScalar(size);
+    // positions are stored as -1..1 (times info.scale): the bind matrix undoes that, so bones work in model units (length 1)
+    const mesh = this.mesh = new THREE.SkinnedMesh(model.geo, material); this.body.add(bones[0], mesh); mesh.scale.setScalar(h.scale); this.obj.updateMatrixWorld(true);
+    this.skel = new THREE.Skeleton(bones); mesh.bind(this.skel, mesh.matrixWorld); mesh.name = 'cavy'; mesh.boundingSphere = model.geo.boundingSphere.clone(); mesh.onBeforeRender = (r, s, c) => { const u = material.uniforms.uPx; if (u) u.value = (c.isArrayCamera ? 1 : 1) * 1.1 / ((r.getDrawingBufferSize(this._sz || (this._sz = new THREE.Vector2())).y || 900) * 0.5 * c.projectionMatrix.elements[5]); };
+    this.eye = V3(...h.eye); this.t = seed * 17.3; this.seed = seed; this.w = { munch: 0, walk: 0, sniff: 0, look: 0, graze: 0, freeze: 0, hop: 0 }; this.goal = { munch: 0, walk: 0, sniff: 0.4, look: 0, graze: 0, freeze: 0 }; this.phase = 0; this.hopT = -1; this.yaw = 0; this.pitch = 0; this.blinkT = 2 + seed % 3; this.blink = 0; this.turn = 0; this._v = V3(); this._q = new THREE.Quaternion(); this.speed = 0; this.neck = 0.55;
   }
-  popcorn(h = 1.6) { if (this.pop < 0) { this.pop = 0; this.popH = h; } }
-  // speed: metres per second over the ground (drives the legs)
-  update(dt, speed = 0) {
-    this.t += dt; const fz = this.frozen;
-    const live = 1 - fz;
-    this.breath += dt * lerp(5.5, 9, Math.min(1, Math.abs(speed) / 3)) * (fz ? 0.55 : 1);
-    // legs: about 3 strides a second at most, so they never blur into flicker
-    this.walkAmp += ((speed > 0.15 ? Math.min(1, speed / 1.2) : 0) * live - this.walkAmp) * Math.min(1, dt * 4);
-    this.walkPh += dt * Math.min(19, 4 + Math.abs(speed) * 6) * (this.walkAmp > 0.01 ? 1 : 0);
-    // sniff bursts
-    this.sniffT -= dt; if (this.sniffT < 0) { this.sniffOn = !this.sniffOn; this.sniffT = this.sniffOn ? 0.8 + ((this.t * 7.13) % 1.5) : 1.2 + ((this.t * 3.31) % 3); }
-    this.sniff += ((this.sniffOn ? 1 : 0) * live - this.sniff) * Math.min(1, dt * 6);
-    // ear flicks
-    this.earT -= dt; if (this.earT < 0 && !fz) { this.earV = 1; this.earT = 2.5 + ((this.t * 5.7) % 4); }
-    this.earV = Math.max(0, this.earV - dt * 3.2); this.ear = Math.sin(this.earV * Math.PI) * 0.9;
-    // grazing / chewing
-    if (!fz) this.dip += (this.wantDip - this.dip) * Math.min(1, dt * 1.6);
-    this.chew += ((this.chewOn ? 1 : 0) * live - this.chew) * Math.min(1, dt * 5);
-    // popcorn: a quick hop straight up with a little twist, squash on take-off and landing
-    let sq = 0, hop = 0, tw = 0;
-    if (this.pop >= 0) { this.pop += dt; const T = 0.62, k = this.pop / T;
-      if (k < 0.12) sq = 0.12 * Math.sin(k / 0.12 * Math.PI);
-      else if (k < 0.88) { const q = (k - 0.12) / 0.76; hop = this.popH * Math.sin(q * Math.PI); tw = Math.sin(q * Math.PI * 2) * 0.35; sq = -0.06 * Math.sin(q * Math.PI); }
-      else if (k < 1.1) sq = 0.1 * Math.sin((k - 0.88) / 0.22 * Math.PI);
-      else this.pop = -1; }
-    const U = this.U.uPose.value, U2 = this.U.uPose2.value;
-    U.x = this.breath; U.y = sq; U.z = this.dip - this.headUp * 0.18; U.w = this.walkPh;
-    U2.x = this.walkAmp; U2.y = this.sniff * Math.sin(this.t * 15) ; U2.z = this.chew * (0.5 + 0.5 * Math.sin(this.t * 8.5)); U2.w = this.ear;
-    const o = this.obj; o.position.set(this.base.x, this.base.y + (hop + this.lift) * this.scale, this.base.z); o.rotation.set(0, this.yaw + tw, 0);
-    const sd = o.userData.shadow; if (sd) sd.position.y = 0.035 - (hop + this.lift);
+  set(o) { Object.assign(this.goal, o); }
+  hop() { if (this.hopT < 0) this.hopT = 0; }
+  // target: world point the head turns to when goal.look > 0. speed: walking speed in body lengths a second
+  update(dt, target) {
+    const b = this.b, w = this.w, g = this.goal, S = Math.sin; this.t += dt; const t = this.t, ez = 1 - Math.exp(-dt * 2.6); for (const k in g) w[k] += (g[k] - w[k]) * ez; const live = 1 - 0.93 * w.freeze;
+    const br = S(t * 2.1) * live; b.chest.scale.setScalar(1 + 0.008 * br); b.hips.scale.setScalar(1 + 0.011 * S(t * 2.1 - 0.5) * live); b.head.scale.setScalar(1 / (1 + 0.008 * br));
+    // head: look, graze, sniff
+    let ty = 0.10 * S(t * 0.31 + this.seed) * live, tp = 0.03 * S(t * 0.43 + this.seed * 2) * live; if (target && w.look > 0.01) { this._v.copy(target); this.body.worldToLocal(this._v); this._v.sub(this.rest[3]); const yw = Math.atan2(this._v.x, this._v.z), pt = Math.atan2(this._v.y, Math.hypot(this._v.x, this._v.z)); ty = ty * (1 - w.look) + cl(yw, -this.neck, this.neck) * w.look; tp = tp * (1 - w.look) + cl(-pt + 0.05, -0.32, 0.22) * w.look; }
+    tp += 0.30 * w.graze; const eh = 1 - Math.exp(-dt * 2.2); this.yaw += (ty - this.yaw) * eh; this.pitch += (tp - this.pitch) * eh; const sn = w.sniff * live;
+    b.head.rotation.set(this.pitch * 0.75 + 0.012 * S(t * 11) * sn * (0.5 + 0.5 * S(t * 0.7)), this.yaw * 0.72, this.yaw * -0.10, 'YXZ'); b.chest.rotation.set(this.pitch * 0.18, this.yaw * 0.22, 0); b.head.position.copy(this.p0.head);
+    const mu = w.munch, mc = S(t * 15.5) * mu * live; b.jaw.rotation.set(0.075 * mu * (0.5 + 0.5 * S(t * 15.5)), 0.045 * S(t * 15.5 + 1.1) * mu, 0); const nt = sn * (0.55 + 0.45 * S(t * 0.9 + this.seed)); b.nose.rotation.set(-0.055 * nt * S(t * 21) - 0.03 * mc, 0.03 * nt * S(t * 10.5), 0); b.nose.position.copy(this.p0.nose); b.nose.position.y += 0.0016 * nt * S(t * 21);
+    const ef = 0.05 * S(t * 0.8 + this.seed) + 0.16 * Math.max(0, S(t * 0.37 + this.seed * 3) - 0.86) * 7 * S(t * 19) * 0.35; b.earL.rotation.set(-0.10 * w.look, 0, -ef * live - 0.10 * w.freeze); b.earR.rotation.set(-0.10 * w.look, 0, ef * live + 0.10 * w.freeze);
+    // slow blinks
+    this.blinkT -= dt; if (this.blinkT < 0) { this.blink += dt / 0.34; if (this.blink >= 1) { this.blink = 0; this.blinkT = 3.5 + 4 * Math.abs(S(t * 3.1)); } } const bl = S(Math.PI * cl(this.blink)) , la = 1.30 * bl; this._v.set(0, 1, 0); for (const [n, s] of [['lidL', 1], ['lidR', -1]]) { const ax = this._ax || (this._ax = {}); if (!ax[n]) { const e = V3(...this.mesh.geometry.userData.eyeAx || [0.9, 0.14, 0.34]).normalize(); e.x *= s; ax[n] = V3(0, 1, 0).cross(e).normalize(); } b[n].quaternion.setFromAxisAngle(ax[n], la); }
+    // walk: diagonal pairs, body sway; the caller moves obj and sets this.speed so that the feet match the ground
+    const wk = w.walk; this.phase += dt * this.speed * 5.4; const ph = this.phase, leg = (up, ft, p, hind) => { const c = S(p), l = Math.max(0, Math.cos(p)); b[up].rotation.x = -c * (hind ? 0.40 : 0.46) * wk; b[ft].rotation.x = (c * 0.30 + l * 0.38) * wk; b[up].position.copy(this.p0[up]); b[up].position.y += l * 0.020 * wk; };
+    leg('flL', 'ffL', ph, 0); leg('hlR', 'hfR', ph + 0.5, 1); leg('flR', 'ffR', ph + Math.PI, 0); leg('hlL', 'hfL', ph + Math.PI + 0.5, 1); b.hips.rotation.set(0, 0.035 * S(ph) * wk + this.turn * 0.2, 0.03 * S(ph + 0.6) * wk); b.root.position.y = 0.006 * Math.abs(S(ph)) * wk;
+    // popcorn: a small crouch, a straight jump with a wiggle, a soft landing
+    if (this.hopT >= 0) { this.hopT += dt; const q = this.hopT, cr = ss(0, 0.16, q) * (1 - ss(0.16, 0.26, q)) + ss(0.62, 0.70, q) * (1 - ss(0.70, 0.98, q)) * 0.8, a = cl((q - 0.20) / 0.44), y = 4 * a * (1 - a) * 0.20; b.root.position.y += y - 0.022 * cr; b.hips.rotation.y += S(a * Math.PI * 2) * 0.22 * (a > 0 && a < 1 ? 1 : 0); b.hips.rotation.x = -0.10 * S(a * Math.PI); for (const k of ['flL', 'flR']) b[k].rotation.x += -0.5 * S(a * Math.PI); for (const k of ['hlL', 'hlR']) b[k].rotation.x += 0.6 * S(a * Math.PI); this.air = y * this.size; if (q > 1) { this.hopT = -1; this.air = 0; } } else b.hips.rotation.x = 0;
   }
 }

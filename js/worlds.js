@@ -61,7 +61,9 @@ export const WORLD_LIST = [
   { id: 'reef', short: 'Ocean Reef', page: '/inside-the-ocean/', look: 'Realistic' },
   { id: 'ocean', short: 'Ocean (Cartoon)', page: '/inside-the-ocean/', look: 'Cartoon' },
   { id: 'garden', short: 'Garden', page: '/inside-a-garden/' },
-  { id: 'cave', short: 'Crystal Cave', page: '/inside-a-crystal-cave/' }
+  { id: 'cave', short: 'Crystal Cave', page: '/inside-a-crystal-cave/' },
+  { id: 'dino', short: 'Dinosaurs', page: '/inside-the-time-of-the-dinosaurs/' },
+  { id: 'pyramid', short: 'Great Pyramid', page: '/inside-the-great-pyramid/' }
 ];
 
 export const WORLDS = {

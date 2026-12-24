@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 // ?v= cache key: bump it in ALL places together (play/index.html: app.js, play.css and the modulepreload links; here: the
 // imports below and the world import; js/fx/pod.js: its decor.js import). A module loaded under two URLs runs twice.
-import { WORLDS, WORLD_LIST } from './worlds.js?v=6.1';
-import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=6.1';
-import { createGame } from './game/game.js?v=6.1';
-import { buildPod } from './fx/pod.js?v=6.1';
-import { createSfx } from './fx/sfx.js?v=6.1';
+import { WORLDS, WORLD_LIST } from './worlds.js?v=7.0';
+import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=7.0';
+import { createGame } from './game/game.js?v=7.0';
+import { buildPod } from './fx/pod.js?v=7.0';
+import { createSfx } from './fx/sfx.js?v=7.0';
 
 const params = new URLSearchParams(location.search);
 // v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
@@ -40,7 +40,7 @@ if (PRELOAD[WORLD_ID] && !params.has('classic')) for (const as of ['fetch', 'ima
   const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.crossOrigin = 'anonymous'; l.href = `/assets/${WORLD_ID}/${f}`; document.head.appendChild(l); });
 if (!W_META) await haltCard('World not found', 'There is no world with that name. Please pick one of the worlds below.');
 if (!params.has('classic') || !WORLD) {
-  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=6.1`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
+  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=7.0`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
   catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message);
     // a missing file reads "failed to fetch / import"; anything else (a syntax error in the module) is a real load failure
     if (!/fetch|import|module script/i.test(String(e && e.message))) loadFail = String(e && e.name || 'Error'); }
@@ -531,8 +531,15 @@ class Button {
 
 /* info panel */
 const info = canvasPanel(1.7, 0.98, 1360, 784);
-info.mesh.position.set(0, 0.12, -2.05); uiAnchor.add(info.mesh);
-const infoButtons = new THREE.Group(); uiAnchor.add(infoButtons);
+info.mesh.position.set(0, 0.12, -2.05);
+const infoButtons = new THREE.Group();
+// The fact card sits in a small dock. In the realistic worlds it opens beside the animal or room, never on top of it: to the left in a headset or on a wide screen, above on a phone held upright.
+const REAL_LOOK = ['garden', 'reef', 'cave', 'guineapig', 'dino', 'pyramid'].includes(WORLD_ID);
+const infoDock = new THREE.Group(), infoSlab = new THREE.Group(); infoDock.add(infoSlab); infoSlab.add(info.mesh, infoButtons); uiAnchor.add(infoDock);
+function dockInfo(side) {
+  const tall = side && !renderer.xr.isPresenting && innerWidth / innerHeight < 0.85;
+  infoDock.rotation.set(tall ? 0.42 : 0, side && !tall ? 0.52 : 0, 0, 'YXZ'); infoSlab.position.set(0, 0, side && !tall ? -0.95 : 0);
+}
 function layoutRow(group, buttons, y, z, gap = 0.04) {
   group.clear();
   const total = buttons.reduce((s, b) => s + b.mesh.geometry.parameters.width, 0) + gap * (buttons.length - 1);
@@ -558,7 +565,7 @@ const appearing = [];
 const setOpacity = (root, k) => root.traverse(o => { const m = o.material; if (m && m.isMeshBasicMaterial && m.transparent) m.opacity = k; });
 function appear(obj) { let a = appearing.find(x => x.obj === obj); if (!a) appearing.push(a = { obj, t: 0 }); a.t = 0; setOpacity(obj, 0); }
 function appearTick(dt) { for (let i = appearing.length - 1; i >= 0; i--) { const a = appearing[i]; a.t += dt; const k = Math.min(1, a.t / 0.25); setOpacity(a.obj, k * k * (3 - 2 * k)); if (k >= 1) appearing.splice(i, 1); } }
-function showInfo(v) { if (v && !info.mesh.visible) { appear(info.mesh); appear(infoButtons); } info.mesh.visible = v; infoButtons.visible = v; guide.visible = v; }
+function showInfo(v) { if (v && !info.mesh.visible) { appear(info.mesh); appear(infoButtons); } info.mesh.visible = v; infoButtons.visible = v; guide.visible = v && !REAL_LOOK; if (v) dockInfo(REAL_LOOK && state === 'stop'); }
 
 /* toast: short messages that float above your view. They ease in and out, and always close by themselves. */
 const toastP = canvasPanel(1.0, 0.24, 1000, 240); toastP.mesh.position.set(0, 0.8, -1.9); toastP.mesh.visible = false; uiAnchor.add(toastP.mesh);
@@ -723,7 +730,17 @@ const riderF = mkF(), aheadF = mkF(), targetQ = new THREE.Quaternion(), UP = new
 // the view only ever turns left/right with the route (never tilts or rolls) — much easier on the stomach
 const riderTargetQuat = (u, out) => {
   if (GRAPH) { relFrame(3, aheadF); routeFrame(rSeg, rS, riderF); tmpB.subVectors(aheadF.pos, riderF.pos); return out.setFromAxisAngle(UP, Math.atan2(-tmpB.x, -tmpB.z)); }
-  frameAt(u, riderF); return out.setFromAxisAngle(UP, Math.atan2(-riderF.T.x, -riderF.T.z)); };
+  frameAt(u, riderF); return out.setFromAxisAngle(UP, stopYaw(u, Math.atan2(-riderF.T.x, -riderF.T.z))); };
+// a stop may name what it is about: look: [x, y, z]. The ride turns that way (left/right only) while it rolls in, holds it at the stop, and turns back while it rolls out.
+const smooth01 = x => (x = Math.max(0, Math.min(1, x))) * x * (3 - 2 * x);
+const stopYaw = (u, yaw0) => {
+  for (const s of stops) { if (!s.look) continue;
+    let d = (u - 0.004 - s.u); d -= Math.round(d); d *= L;                     // metres past the stop (negative: still ahead)
+    if (s.lookD === undefined) { frameAt(s.u, aheadF); const y = Math.atan2(aheadF.pos.x - s.look[0], aheadF.pos.z - s.look[2]), y0 = Math.atan2(-aheadF.T.x, -aheadF.T.z);
+      s.lookY = y + 0.17; s.lookD = 6 + Math.abs(Math.atan2(Math.sin(y - y0), Math.cos(y - y0))) / Math.PI * 16; }   // bigger turns take more metres
+    const w = d < 0 ? smooth01((d + s.lookD + 1.5) / s.lookD) : 1 - smooth01((d - 1) / s.lookD);
+    if (w > 0) yaw0 += Math.atan2(Math.sin(s.lookY - yaw0), Math.cos(s.lookY - yaw0)) * w; }
+  return yaw0; };
 // default loop length (for the 60-second lap): ride the default choices once round from the first junction-free loop
 const LOOP_LEN = (() => { if (!GRAPH) return L; const seen = {}; let k = rSeg, g = 0; while (!(k in seen) && g++ < 99) { seen[k] = true; k = nextSegK(k, true); }
   let len = 0, k2 = k; g = 0; do { len += SEGS[k2].len; k2 = nextSegK(k2, true); } while (k2 !== k && g++ < 99); return len; })();
@@ -1167,7 +1184,11 @@ async function warmUp() {
 }
 riderTargetQuat(riderS / L + 0.004, targetQ); rig.quaternion.copy(targetQ);   // face the ride from the very first frame
 if (!params.has('nowarm')) await warmUp();
-loadDone(); screenBtn.disabled = false; setupXR(); clock.getDelta();
+loadDone(); screenBtn.disabled = false; setupXR().then(() => {
+  // "Jump in" from the homepage (&go=1) starts at once on a phone or computer. With a headset the card stays, because Enter VR needs a press.
+  if (!params.has('go') || !vrBtn.disabled || overlay.hidden || (window.VRPass && !VRPass.ok(WORLD_ID))) return;
+  screenBtn.click(); addEventListener('pointerup', () => startAudio(), { once: true });   // browsers allow sound only after the first touch
+}); clock.getDelta();
 // Frame time. In the headset it comes from the frame's own time stamp, rounded to whole display refreshes, so the ride glides evenly
 // even when this code starts a millisecond early or late.
 let lastT = 0, wasXR = false, qaDt = 0, qaVel = -1, qaDraw = true;
