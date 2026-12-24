@@ -85,7 +85,7 @@ async function build(ctx) {
         const mIdx = mn ? new THREE.BufferAttribute(I.subarray(mt * 3, (mt + mn) * 3), 1) : geo.index, spans = { drip: [0, routeU(14)], river: [routeU(17), routeU(40) + 0.004], shaft: [routeU(40) + 0.0041, 0.999] };
         for (const k in spans) { let any = false; for (let i = Math.floor(spans[k][0] * NS); i < spans[k][1] * NS; i++) if (vis.charCodeAt(i) & 2) { any = true; break; } if (!any) continue;
           const g2 = new THREE.BufferGeometry(); for (const a in geo.attributes) g2.setAttribute(a, geo.attributes[a]); g2.setIndex(mIdx); g2.boundingSphere = new THREE.Sphere(new THREE.Vector3(), rad + 1.5);
-          const m = new THREE.Mesh(g2, mir[k][kind]); m.position.set(ctr.x, 2 * WATER[k] - ctr.y, ctr.z); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.renderOrder = 1; scene.add(m); const [a0, a1] = spans[k]; C.push({ obj: m, mirror: true, test: u => { const w = wrap(u); return w >= a0 && w <= a1 && (vis.charCodeAt(visAt(u)) & 2) === 2; } }); } } } }
+          const m = new THREE.Mesh(g2, mir[k][kind]); m.position.set(ctr.x, 2 * WATER[k] - ctr.y, ctr.z); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.renderOrder = 1; scene.add(m); const [a0, a1] = spans[k]; C.push({ obj: m, mirror: true, span: [a0, a1], test: u => (vis.charCodeAt(visAt(u)) & 2) === 2 }); } } } }
   prog(0.66); await tick();
 
   /* ---------- water sheets, rimstone pools ---------- */
@@ -198,6 +198,8 @@ async function build(ctx) {
     let j = 0; while (j < ENVU.length - 1 && ENVU[j + 1] <= w) j++; const j2 = (j + 1) % ENVU.length, u1 = j2 ? ENVU[j2] : 1; U.tEnv0.value = ENVT[j]; U.tEnv1.value = ENVT[j2]; U.uEnvK.value = ss(0.15, 0.85, (w - ENVU[j]) / (u1 - ENVU[j])); }
 
   /* ---------- the cave photographed once from eleven places, for wet shine, water and crystal reflections ---------- */
+  // everything is switched on well before it can be seen and off well after (no pop-in)
+  for (const c of C) { const t0 = c.test, D = [0, -0.012, 0.012, -0.024, 0.024, -0.036, 0.036, -0.05, 0.05, -0.064, 0.064]; c.test = u => { if (c.span) { const w = wrap(u); if (w < c.span[0] || w > c.span[1]) return false; } for (const d of D) if (t0((u + d + 1) % 1)) return true; return false; }; }
   for (const c of C) c.obj.visible = false;
   prog(0.8); await tick(); const F = ctx.mkF(), cubeCam = [];
   const oldTM = renderer.toneMapping, wasXR = renderer.xr.enabled; renderer.xr.enabled = false; const hidden = []; rig.traverse(o => { if (o !== camera && o.isMesh && o.visible) { hidden.push(o); o.visible = false; } }); motes.visible = false;

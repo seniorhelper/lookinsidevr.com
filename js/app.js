@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 // ?v= cache key: bump it in ALL places together (play/index.html: app.js, play.css and the modulepreload links; here: the
 // imports below and the world import; js/fx/pod.js: its decor.js import). A module loaded under two URLs runs twice.
-import { WORLDS, WORLD_LIST } from './worlds.js?v=7.0';
-import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=7.0';
-import { createGame } from './game/game.js?v=7.0';
-import { buildPod } from './fx/pod.js?v=7.0';
-import { createSfx } from './fx/sfx.js?v=7.0';
+import { WORLDS, WORLD_LIST } from './worlds.js?v=7.1';
+import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=7.1';
+import { createGame } from './game/game.js?v=7.1';
+import { buildPod } from './fx/pod.js?v=7.1';
+import { createSfx } from './fx/sfx.js?v=7.1';
 
 const params = new URLSearchParams(location.search);
 // v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
@@ -40,7 +40,7 @@ if (PRELOAD[WORLD_ID] && !params.has('classic')) for (const as of ['fetch', 'ima
   const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.crossOrigin = 'anonymous'; l.href = `/assets/${WORLD_ID}/${f}`; document.head.appendChild(l); });
 if (!W_META) await haltCard('World not found', 'There is no world with that name. Please pick one of the worlds below.');
 if (!params.has('classic') || !WORLD) {
-  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=7.0`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
+  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=7.1`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
   catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message);
     // a missing file reads "failed to fetch / import"; anything else (a syntax error in the module) is a real load failure
     if (!/fetch|import|module script/i.test(String(e && e.message))) loadFail = String(e && e.name || 'Error'); }
@@ -534,7 +534,7 @@ const info = canvasPanel(1.7, 0.98, 1360, 784);
 info.mesh.position.set(0, 0.12, -2.05);
 const infoButtons = new THREE.Group();
 // The fact card sits in a small dock. In the realistic worlds it opens beside the animal or room, never on top of it: to the left in a headset or on a wide screen, above on a phone held upright.
-const REAL_LOOK = ['garden', 'reef', 'cave', 'guineapig', 'dino', 'pyramid'].includes(WORLD_ID);
+const REAL_LOOK = ['garden', 'reef', 'cave', 'guineapig', 'dino', 'pyramid', 'west', 'whale'].includes(WORLD_ID);
 const infoDock = new THREE.Group(), infoSlab = new THREE.Group(); infoDock.add(infoSlab); infoSlab.add(info.mesh, infoButtons); uiAnchor.add(infoDock);
 function dockInfo(side) {
   const tall = side && !renderer.xr.isPresenting && innerWidth / innerHeight < 0.85;

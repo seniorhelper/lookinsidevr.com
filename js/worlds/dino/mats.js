@@ -3,9 +3,9 @@
 // gets milkier with distance and near the damp ground, warmer towards the sun.
 import * as THREE from 'three';
 
-export const LOD_D = 50, LOW_D = 33;      // metres: whole trees and small ferns end here
+export const LOD_A = 30, LOD_D = 56, LOW_D = 33;      // metres: whole trees and small ferns end here
 export function sceneUniforms(uTime, LIGHT, size, cx, cz) {
-  return { uTime, uSunW: { value: new THREE.Vector3(...LIGHT.sunDir).normalize() }, uShade: { value: null }, uShadeR: { value: new THREE.Vector4(cx, cz, 1 / size, 0) }, uWind: { value: 1 }, uSunFog: { value: new THREE.Color() }, uMist: { value: 0.34 }, uToday: { value: 0 } };
+  return { uTime, uSunW: { value: new THREE.Vector3(...LIGHT.sunDir).normalize() }, uShade: { value: null }, uShadeR: { value: new THREE.Vector4(cx, cz, 1 / size, 0) }, uWind: { value: 1 }, uSunFog: { value: new THREE.Color() }, uLodEye: { value: new THREE.Vector3(1e4, 0, 0) }, uMist: { value: 0.40 }, uToday: { value: 0 } };
 }
 const HEAD = `
 uniform sampler2D uShade; uniform vec4 uShadeR; uniform vec3 uSunW, uSunFog; uniform float uMist; varying vec3 vWp;
@@ -30,9 +30,13 @@ export function dinoMat(params, U, opts = {}) {
     // small ferns sink into the ground far away; whole trees dissolve into their far version, and back, over a slow 8 m band (through the edge smoothing samples, so no dots)
     if (opts.low) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed.y -= 1.5 * smoothstep(${(opts.low - 11).toFixed(1)}, ${opts.low.toFixed(1)}, distance(position.xz, cameraPosition.xz));`);
-    if (opts.fade) { s.vertexShader = 'attribute vec2 aRoot; varying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vFade = smoothstep(${(LOD_D - 8).toFixed(1)}, ${LOD_D.toFixed(1)}, distance(aRoot, cameraPosition.xz));${opts.fade < 0 ? ' transformed.xz += normalize(aRoot - cameraPosition.xz) * 1.1 * (1.0 - vFade);' : ''}`); s.fragmentShader = 'varying float vFade;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-      diffuseColor.a *= min(1.0, 2.0 * ${opts.fade > 0 ? '(1.0 - vFade)' : 'vFade'}); if (diffuseColor.a < 0.03) discard;`); }
+    if (opts.fade) { s.vertexShader = 'attribute vec2 aRoot; uniform vec3 uLodEye; varying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float dq = distance(aRoot, uLodEye.xz) + 6.0 * fract(sin(dot(aRoot, vec2(12.99, 78.23))) * 43758.5); vFade = clamp((dq - ${LOD_A.toFixed(1)}) / ${(LOD_D - LOD_A).toFixed(1)}, 0.0, 1.0);${opts.fade < 0 ? ' transformed.xz += normalize(aRoot - uLodEye.xz) * 1.1 * (1.0 - vFade);' : ''} }`);
+      // the light version grows outward from the trunk behind the detailed tree, then the detailed one gives way from its tips inward: always one connected tree, fixed to the world, so nothing crawls over the picture
+      s.vertexShader = s.vertexShader.replace('varying float vFade;', 'varying float vFade; varying vec2 vRel;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRel = position.xz - aRoot;');
+      s.fragmentShader = 'varying float vFade; varying vec2 vRel;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      { vec3 cq = vWp * 1.6; float w = 0.5 + 0.167 * (sin(cq.x + 1.3 * sin(cq.y * 0.7)) + sin(cq.y * 1.3 + cq.z) + sin(cq.z * 1.1 - cq.x * 0.6)); float rr = clamp(length(vRel) / 11.0, 0.0, 1.0);
+        float q = ${opts.fade > 0 ? '1.0 - smoothstep(0.0, 0.16, vFade * 2.0 - 1.0 - 0.84 * ((1.0 - rr) * 0.82 + w * 0.18))' : 'smoothstep(0.0, 0.16, vFade * 2.0 - 0.84 * (rr * 0.82 + w * 0.18))'}; diffuseColor.a *= q; if (diffuseColor.a < 0.03) discard; }`); }
     if (opts.vert) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + opts.vert);
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `
       #ifdef USE_INSTANCING

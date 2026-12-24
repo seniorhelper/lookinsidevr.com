@@ -3,6 +3,7 @@ Every animal mesh and fish skin comes from PolyAqua by Henry Luo (https://github
 
 | File shipped | Title | Author | Source URL | License | What was changed |
 |---|---|---|---|---|---|
+| turtle2.webp, turtle2-n.webp, turtle2.bin, turtle2.json | Green sea turtle | LookInsideVR | made for this ride | own work | none. Replaces the earlier turtle by Eloi, which is no longer shown (its old mesh is still inside life.bin, unused) |
 | turtle.webp, turtle-n.webp, meshes `turtle.*` | Sea Turtle | Eloi (https://sketchfab.com/Eloiart), adapted by Henry Luo | https://sketchfab.com/3d-models/sea-turtle-23dcb315dea44f5082b020b04710bd31 via https://github.com/henry-luo/polyaqua | CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) | PolyAqua: new pose, flipper weights, simplified mesh, adapted material. Here: repacked mesh, brighter color map, new swimming motion |
 | shark.webp, meshes `shark.*` | Blacktip reef shark | Henry Luo | https://github.com/henry-luo/polyaqua (aqua-sea/blacktip) | MIT | New painted skin and texture layout, new motion |
 | whaleshark.webp, meshes `whaleshark.*` | Whale shark | Henry Luo | same repository (aqua-sea/whale-shark) | MIT | Head and front body reshaped, new painted skin, new motion |

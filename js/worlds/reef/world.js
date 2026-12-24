@@ -8,7 +8,7 @@ import { STOPS, MISSIONS, BADGE, FINDS, CREATURE_FINDS } from './stops.js';
 import { drawMap, MAP_STOPS, MAP_ROUTE } from './map.js';
 import { waterUniforms, patchWater } from './water-glsl.js';
 import { waterDome, seaSurface, lightShafts, marineSnow, bubbles } from './water.js';
-import { loadMeshes, buildReef, single, makeMaterials, NCH, NP } from './reef.js';
+import { loadMeshes, buildReef, single, REACH, REACH_K } from './reef.js';
 
 export default {
   id: 'reef', name: 'Inside the Ocean: Coral Reef Dive', short: 'Ocean Reef', page: '/inside-the-ocean/',
@@ -88,17 +88,12 @@ async function build(ctx) {
 
   /* ---------- culling by distance (the haze has swallowed everything by then) ---------- */
   const C = [], CF = mkF(); let cfU = -1; const riderAt = u => { if (u !== cfU) { cfU = u; frameAt(u, CF); } return CF.pos; };
-  // rock and coral: a detailed and a light version per stretch of route. They trade places far ahead with a slow dither, one stretch at a time
-  const L = ctx.L, fIn = { value: new THREE.Vector2(1, 1) }, fOut = { value: new THREE.Vector2(1, -1) }, mIn = makeMaterials(W, tex, fIn), mOut = makeMaterials(W, tex, fOut), ST = reef.chunks.map(() => ({ a: 1e9, b: -1e9, on: 1, near: [], far: [], bs: new THREE.Sphere() }));
-  { const f = mkF(); for (let i = 0; i < 1400; i++) { frameAt(i / 1400, f); const c = ST[Math.min(NCH - 1, Math.floor(routeAt(f.pos.x, f.pos.z).k / NP * NCH))], s = i / 1400 * L; if (s < c.a) c.a = s; if (s > c.b) c.b = s; }
-    reef.chunks.forEach((c, i) => { if (c.outer) { for (const m of c.obj.children) { const b = m.geometry.boundingSphere; C.push({ obj: m, test: u => riderAt(u).distanceTo(b.center) - b.radius < 45 }); } return; } for (const m of c.obj.children) { (m.userData.far ? ST[i].far : ST[i].near).push(m); m.userData.mat = m.material; if (!m.userData.far) ST[i].bs.radius ? ST[i].bs.union(m.geometry.boundingSphere) : ST[i].bs.copy(m.geometry.boundingSphere); } }); }
-  let nearK = 1, sw = null, swK = 0, swTo = 0, lastS = -50; const along = (c, s) => { const m = (c.a + c.b) / 2, h = (c.b - c.a) / 2; let d = m - s; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d > 0 ? Math.max(0, d - h) : Math.max(0, -d - h) * 2.2; };   // metres ahead; behind counts double, the rider has passed it
-  const show = (c, vis, near) => { for (const m of c.near) { m.visible = vis && near; m.material = m.userData.mat; } for (const m of c.far) { m.visible = vis && !near; m.material = m.userData.mat; } };
-  const mix = (list, set) => { for (const m of list) { m.visible = true; m.material = set[m.userData.kind]; } };
-  function stretches(u, dt) { const s = ((u % 1) + 1) % 1 * L, p = riderAt(u), snap = Math.abs(s - lastS) > 6 && Math.abs(s - lastS) < L - 6; lastS = s;
-    if (snap && sw) { sw.on = swTo; sw = null; }
-    for (const c of ST) { c.vis = p.distanceTo(c.bs.center) - c.bs.radius < 45; const d = along(c, s); if (snap || !c.vis) { if (c !== sw) c.on = d < 7 * nearK ? 1 : 0; } else if (!sw && c.on !== (d < (c.on ? 9.5 : 7) * nearK ? 1 : 0)) { sw = c; swK = 0; swTo = 1 - c.on; } if (c !== sw) show(c, c.vis, c.on === 1); }
-    if (sw) { swK += dt / 1.5; const k = Math.min(1, swK); fIn.value.set(k, 1); fOut.value.set(k, -1); mix(swTo ? sw.near : sw.far, mIn); mix(swTo ? sw.far : sw.near, mOut); if (k >= 1) { sw.on = swTo; show(sw, sw.vis, sw.on === 1); sw = null; } } }
+  // rock and coral: the detailed version of a stretch is drawn while any of its pieces can still be in reach, the light one until the blue has it.
+  // Nothing changes at either switch: the pieces themselves ease in and out by distance (see makeMaterials in reef.js).
+  const ST = reef.chunks.map(() => ({ near: [], far: [], bs: new THREE.Sphere() }));
+  reef.chunks.forEach((c, i) => { for (const m of c.obj.children) { if (c.outer) { const b = m.geometry.boundingSphere; C.push({ obj: m, test: u => riderAt(u).distanceTo(b.center) - b.radius < 45 }); continue; }
+    (m.userData.far ? ST[i].far : ST[i].near).push(m); ST[i].bs.radius ? ST[i].bs.union(m.geometry.boundingSphere) : ST[i].bs.copy(m.geometry.boundingSphere); } });
+  function stretches(u) { const p = riderAt(u); reef.uEye.value.copy(p); for (const c of ST) { if (!c.near.length && !c.far.length) continue; const d = p.distanceTo(c.bs.center) - c.bs.radius; for (const m of c.near) m.visible = d < REACH * REACH_K.value; for (const m of c.far) m.visible = d < 45; } }
   C.push({ obj: moor.obj, test: u => riderAt(u).distanceTo(mp) < 60 }); if (clam) C.push({ obj: clam, test: u => riderAt(u).distanceTo(clam.position) < 30 });
 
   /* ---------- the animals (their own module; the ride runs without them if it fails) ---------- */
@@ -112,12 +107,11 @@ async function build(ctx) {
 
   /* ---------- upload every texture and program now, so nothing compiles during the ride ---------- */
   try { for (const k in tex) renderer.initTexture(tex[k]); renderer.initTexture(cau); renderer.initTexture(surfN); await tick();
-    const c0 = ST.find(c => c.near.length > 1) || ST[0]; mix(c0.near, mIn); mix(c0.far, mOut);
     if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera); await tick();
     const rt = new THREE.WebGLRenderTarget(16, 16), old = renderer.getRenderTarget(), wild = []; scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; wild.push(o); } }); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(old); for (const o of wild) o.frustumCulled = true; rt.dispose(); } catch (e) { /* warm-up only */ }
-  C.forEach(c => { c.obj.visible = c.test(0); }); stretches(0, 0);
+  C.forEach(c => { c.obj.visible = c.test(0); }); stretches(0);
 
-  const setQ = q => { q = Math.max(0.3, Math.min(1, q)); nearK = q > 0.7 ? 1 : 0.35 + 0.6 * q; for (const s of snows) s.geometry.setDrawRange(0, Math.round(s.userData.max * (0.4 + 0.6 * q))); shafts.geometry.instanceCount = q > 0.7 ? 18 : q > 0.5 ? 9 : 0; };
+  const setQ = q => { q = Math.max(0.3, Math.min(1, q)); REACH_K.value = q > 0.7 ? 1 : 0.55 + 0.5 * q; for (const s of snows) s.geometry.setDrawRange(0, Math.round(s.userData.max * (0.4 + 0.6 * q))); shafts.geometry.instanceCount = q > 0.7 ? 18 : q > 0.5 ? 9 : 0; };
   setQ(quality); if (ctx.onQuality) ctx.onQuality(setQ);
 
   /* ---------- comfort: the breathing bob is off when the rider asked for a comfort frame or less motion ---------- */
@@ -128,7 +122,7 @@ async function build(ctx) {
   const F = mkF(), cam = new THREE.Vector3(), camQ = new THREE.Quaternion(), fwd = new THREE.Vector3(), mouth = new THREE.Vector3(), mv = new THREE.Vector3(), eye = new THREE.Vector3(), drift = new THREE.Vector3(), H0 = W.uScatH.value.clone(), KV = W.uKv.value.clone();
   const BREATH = 6.2; let lastPh = 0, side = 1; const fogC = scene.fog && scene.fog.color;
   function update(dt, t, u, riderVel, state) {
-    dt = Math.min(dt, 0.1); camera.getWorldPosition(cam); camera.getWorldQuaternion(camQ); fwd.set(0, 0, -1).applyQuaternion(camQ); frameAt(u, F); eye.copy(F.pos); stretches(u, dt);
+    dt = Math.min(dt, 0.1); camera.getWorldPosition(cam); camera.getWorldQuaternion(camQ); fwd.set(0, 0, -1).applyQuaternion(camQ); frameAt(u, F); eye.copy(F.pos); stretches(u);
     const depth = Math.max(0, -cam.y), open = ss(97, 106, cam.x);
     W.uScatH.value.set(H0.x * (1 - 0.35 * open), H0.y * (1 - 0.14 * open), H0.z * (1 + 0.06 * open)); W.uKv.value.copy(KV).multiplyScalar(1 - 0.22 * open);     // clearer, bluer water off the wall
     if (fogC) fogC.setRGB(0.016, 0.16, 0.30);

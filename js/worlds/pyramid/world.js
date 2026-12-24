@@ -10,7 +10,7 @@ import { drawMap, MAP_STOPS, MAP_ROUTE } from './map.js';
 import { SKY, STONE_VS, STONE_FS, SKY_FS } from './shaders.js';
 import { lanternGeo, buildProps } from './props.js';
 
-const A = '/assets/pyramid/', V = '?v=7.0';
+const A = '/assets/pyramid/', V = '?v=7.1';
 export default {
   id: 'pyramid', name: 'Inside the Great Pyramid', short: 'Great Pyramid', page: '/inside-the-great-pyramid/',
   blurb: 'Float past giant stones at sunset, slip into a hidden corridor, climb the Grand Gallery, stand in the King\'s Chamber and rise out of the top under the stars.',
@@ -103,6 +103,8 @@ async function build(ctx) {
   // the lantern hangs in the rider's own frame, a little low and to one side, so it never crosses the middle of the view
   function lampAt(t) { guide.position.set(-0.52 + 0.02 * Math.sin(t * 0.63), -0.72 + 0.02 * Math.sin(t * 0.9) + F.T.y * 1.1, -1.75); guide.rotation.set(0.03 * Math.sin(t * 0.8), 0.4, 0.03 * Math.sin(t * 0.7 + 1)); rig.updateMatrixWorld(true); U.uLamp.value.setFromMatrixPosition(guide.matrixWorld); }
   function update(dt, t, u, vel, state) { U.uTime.value = t % 3600; U.uScale.value = ctx.pointScale || 700; ctx.frameAt(u, F); mood(u); lampAt(t); props.update(Math.min(dt, 0.1), t, wrap(u), state); }
+  // rooms are switched on well before the rider can see them and off well after (no pop-in)
+  for (const c of C) { const t0 = c.test; c.test = u => { for (const d of [0, -0.011, 0.011, -0.022, 0.022]) if (t0((u + d + 1) % 1)) return true; return false; }; }
   ctx.frameAt(0, F); mood(0); lampAt(0); for (const c of C) c.obj.visible = c.test(0);
   for (const k in FINDS) { const p = props.at[k] || (TG[k] && new THREE.Vector3(...TG[k])); if (!p) continue; const [tag, label, fact, radius, range] = FINDS[k]; try { if (ctx.game) ctx.game.target(p, { tag, label, fact, radius, range, onFind: () => props.found(k) }); } catch (e) { /* older engine */ } }
   window.__pyramid = { buildMs: performance.now() - T0, TT, C, U, M, tris, uAt, props, META, outG }; prog(1);

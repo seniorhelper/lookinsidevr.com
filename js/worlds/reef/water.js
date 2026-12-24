@@ -22,7 +22,7 @@ export function waterDome(W) {
   const m = new THREE.ShaderMaterial({ uniforms: { ...W, uRay: { value: 0.085 } }, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*modelViewMatrix*vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: HEAD + RAYS + `uniform float uRay; varying vec3 vD; void main(){ vec3 d = normalize(vD); float A = 1.0; float dep = max(-cameraPosition.y, 0.0);
-      vec3 col = waterScatter(d, dep); col += uScatU*sunRays(d)*uRay*exp(-dep*0.05); ${OUT} }` });
+      vec3 col = waterScatter(d, dep); col += uScatU*sunRays(d)*uRay*exp(-dep*0.05)*smoothstep(0.02, 0.30, d.y); ${OUT} }` });
   const o = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), m); o.frustumCulled = false; o.renderOrder = 2; return o;
 }
 

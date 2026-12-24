@@ -46,15 +46,26 @@ void lifeMove(inout vec3 p, inout vec3 n){
     float a = 0.5 - p.x, w = abs(p.z), e = smoothstep(0.05, 0.27, w), s = ph - 10.0*a - 1.2*w, A = 0.105*ef;
     p.y += A*e*e*sin(s) + 0.03*e*ef; n.z -= sign(p.z)*n.y*A*2.6*e*sin(s); n.x -= n.y*A*7.0*e*e*cos(s)*0.6;
     float t = max(0.0, a - 0.55); p.z += t*t*(0.5*bend + 0.22*sin(ph*0.33 - 5.0*t)); p.y += t*t*0.10*sin(ph*0.21 + 1.0);
-  } else if (uMode < 4.5) {                                              // turtle: power stroke of the front flippers, then a long glide
-    float sd2 = sign(p.z), fr = reach, re = aFin.z/255.0;
-    float cyc = mod(ph - 0.7*abs(p.z), 6.2832)/6.2832;                   // one stroke, then rest
-    float dn = smoothstep(0.0, 0.26, cyc)*(1.0 - smoothstep(0.34, 0.80, cyc));   // 0 = flipper up and out, 1 = swept down and back
-    vec3 j = vec3(fr > 0.0 ? 0.198 : -0.283, -0.038, sd2*0.086);
-    float fl = fr*(mix(0.42, -0.72, dn)*ef + 0.12*sin(uTime*0.9 + sd - 2.0*abs(p.z))*(1.0 - 0.6*ef) - 0.10) + 0.20*re*sin(uTime*0.8 + sd + sd2);
-    float sw = fr*(mix(0.02, 0.85, dn)*ef + 0.30*(1.0 - ef)) + 0.16*re*sin(uTime*0.6 + 1.0 + sd2 + sd) + bend*sd2*0.35*(re - fr*0.5);
-    p -= j; mat2 S = rot2(sd2*sw), F = rot2(sd2*fl); p.xz = S*p.xz; n.xz = S*n.xz; p.yz = F*p.yz; n.yz = F*n.yz; p += j;
-    float hd = smoothstep(0.24, 0.42, p.x)*(1.0 - max(fr, re)); p.z += hd*0.05*(sin(uTime*0.37 + sd) + bend*1.4); p.y += hd*0.02*sin(uTime*0.51 + sd);
+  } else if (uMode < 4.5) {                                              // turtle: power strokes that run out along the flippers, then a glide
+    float sd2 = sign(aPiv.z + p.z*1e-3), fr = reach, re = aFin.z/255.0, hd = aFin.w/255.0;
+    if (abs(kind - 9.0) < 0.5) {                                         // the upper eyelid closes over the eye now and then
+      float t = mod(uTime + sd*3.0, 6.3), b = smoothstep(0.0, 0.16, t)*(1.0 - smoothstep(0.30, 0.62, t)); vec3 v = p - aPiv.xyz*uR; mat2 m = rot2(sd2*b*1.05); v.yz = m*v.yz; n.yz = m*n.yz; p = v + aPiv.xyz*uR;
+    }
+    float g = ef*(0.58 + 0.42*sin(ph*0.23 + sd)), id = 1.0 - min(ef, 1.0), c = ph - 1.15*fr;
+    if (fr > 0.0) {
+      float w = smoothstep(0.0, 0.24, fr), fl = g*(0.02 + 0.66*sin(c)) + id*(0.10*sin(uTime*0.75 + sd - 1.4*fr + sd2*0.7) - 0.12) - 0.05;
+      float sw = 0.10 + g*(0.22 - 0.36*sin(c - 0.55)) + 0.18*(ef - g) + id*(0.16 + 0.08*sin(uTime*0.55 + sd + sd2)) - bend*sd2*0.22;
+      float tw = -g*0.72*cos(c) - 0.05 + id*0.12*sin(uTime*0.6 + sd + sd2);        // the leading edge turns down for the push, up on the way back
+      vec3 a = aPiv.xyz*uR, v = p - a; mat2 T = rot2(-tw*smoothstep(0.04, 0.5, fr)); v.xy = T*v.xy; n.xy = T*n.xy; p = a + v;
+      vec3 j = vec3(0.155, -0.030, sd2*0.110); p -= j; mat2 F = rot2(-sd2*fl*w), S = rot2(sd2*sw*w); p.yz = F*p.yz; n.yz = F*n.yz; p.xz = S*p.xz; n.xz = S*n.xz; p += j;
+    } else if (re > 0.0) {                                               // hind flippers steer
+      float w = smoothstep(0.0, 0.35, re), fl = 0.10*sin(ph*0.5 + sd2*0.8 - re)*ef + id*0.12*sin(uTime*0.6 + sd + sd2 - re) - 0.06, sw = 0.10*sin(uTime*0.45 + sd2 + sd) - bend*0.55*sd2*0.5;
+      vec3 j = vec3(-0.330, -0.038, sd2*0.100); p -= j; mat2 F = rot2(-sd2*fl*w), S = rot2(sd2*sw*w); p.yz = F*p.yz; n.yz = F*n.yz; p.xz = S*p.xz; n.xz = S*n.xz; p += j;
+    }
+    if (hd > 0.0) {                                                      // the head turns to look, the neck follows softly
+      float yw = (iT.w - 1.0)*hd + bend*0.25*hd, pt = hd*(0.05*sin(uTime*0.43 + sd) + g*0.05*sin(ph + 2.4)); vec3 j = vec3(0.235, -0.010, 0.0); p -= j; mat2 Y = rot2(yw), P = rot2(pt); p.xy = P*p.xy; n.xy = P*n.xy; p.xz = Y*p.xz; n.xz = Y*n.xz; p += j;
+    }
+    p.y += g*(0.016*sin(ph + 2.6) + 0.030*p.x*cos(ph + 2.2));
   } else if (uMode < 5.5) {                                              // octopus: breathing mantle, arms that keep feeling their way
     float r = length(p.xz), arm = smoothstep(0.12, 0.48, r), an = atan(p.z, p.x), q = floor(an*1.2732 + 0.5);
     float w1 = sin(uTime*0.55 + q*2.1 - r*9.0), w2 = sin(uTime*0.83 + q*1.3 - r*14.0);
@@ -108,11 +119,13 @@ export class Kit {
   constructor(ctx, W, quality) { this.ctx = ctx; this.W = W; this.q = quality; this.group = new THREE.Group(); this.group.name = 'reef-life'; this.sp = {}; this.batches = []; this.white = null; }
   async load(names, onStep) {
     const [man, bin] = await Promise.all([fetch(BASE + 'life.json').then(r => { if (!r.ok) throw Error('life.json'); return r.json(); }), fetch(BASE + 'life.bin').then(r => { if (!r.ok) throw Error('life.bin'); return r.arrayBuffer(); })]);
+    // the hero turtle has its own files
+    try { const [tm, tb] = await Promise.all([fetch(BASE + 'turtle2.json').then(r => r.json()), fetch(BASE + 'turtle2.bin').then(r => { if (!r.ok) throw Error('turtle2.bin'); return r.arrayBuffer(); })]); for (const k in tm) { tm[k].bin = tb; man[k] = tm[k]; } } catch (e) { console.warn('[reef-life] turtle missing', e && e.message); }
     this.man = man; this.bin = bin; const tl = new THREE.TextureLoader(); this.tex = {}; let k = 0;
     await Promise.all(names.map(async n => { try { const t = await tl.loadAsync(BASE + n + '.webp'); t.flipY = false; t.colorSpace = n.endsWith('-n') ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.anisotropy = 4; this.tex[n] = t; } catch (e) { console.warn('[reef-life] skin missing: ' + n); } onStep && onStep(++k / names.length); }));
   }
   geo(key) {
-    const m = this.man[key], b = this.bin, g = new THREE.BufferGeometry(); if (!m) return null;
+    const m = this.man[key], b = m && m.bin || this.bin, g = new THREE.BufferGeometry(); if (!m) return null;
     g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(b, m.pos, m.nv * 4), 4, true)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, m.nor, m.nv * 4), 4, true));
     g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(b, m.uv, m.nv * 2), 2, true)); g.setAttribute('aFin', new THREE.BufferAttribute(new Uint8Array(b, m.fin, m.nv * 4), 4, false));
     g.setAttribute('aPiv', new THREE.BufferAttribute(new Int16Array(b, m.piv, m.nv * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, m.idx, m.ni), 1));
@@ -137,7 +150,7 @@ export class Kit {
       const mat = this.material(o.tex || name, e.m, mode, o), mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.name = 'life-' + name + '-' + tag; if (mode === MODE.jelly) mesh.renderOrder = 4; this.group.add(mesh);
       return { mesh, g, arr, ib, n: 0, max: n, tris: e.m.ni / 3 };
     };
-    const s = { name, mode, hi: mk('hi', o.nHi || 0), lo: mk('lo', o.nLo ?? 0), near: o.near ?? 3.2 }; if (s.hi) this.batches.push(s.hi); if (s.lo) this.batches.push(s.lo); return this.sp[name] = s;
+    const s = { name, mode, hi: mk('hi', o.nHi || 0), lo: mk('lo', o.nLo ?? 0), near: o.near ?? 5 }; if (s.hi) this.batches.push(s.hi); if (s.lo) this.batches.push(s.lo); return this.sp[name] = s;
   }
   begin() { for (const b of this.batches) b.n = 0; }
   put(s, d, x, y, z, size, q, ph, ef, bend, seed, r, g, b, look) {
