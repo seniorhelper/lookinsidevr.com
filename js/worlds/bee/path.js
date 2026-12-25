@@ -14,7 +14,7 @@ export const HIVE = {
   LAND: 70,         // landing board reaches out to z = +70
   P: 49, CT: 25,    // comb pitch (center to center) and comb thickness
   KMIN: -3, KMAX: 3,
-  CY0: 26, CY1: 145,        // wax comb from bottom bar to top bar
+  CY0: 16, CY1: 145,        // wax comb from bottom bar to top bar
   CZ0: -35, CZ1: -330,      // wax comb front and back (end bars sit just outside)
   BAR: 9,                   // end bar thickness along z
   TOP: 19,                  // top bar thickness

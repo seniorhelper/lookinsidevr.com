@@ -32,13 +32,13 @@ const inside = (x, y, z) => Math.abs(x) < 200 - H.WT + 0.01 && z < -H.WT + 0.01 
 export function buildHive(ctx, envOut, envIn) {
   const group = new THREE.Group(); group.name = 'hive';
   const paintT = woodTextures(512, 1, 5), rawT = woodTextures(512, 0, 9), hexT = hexFarTextures(128), waxT = waxTextures(128);
-  const painted = new THREE.MeshStandardMaterial({ map: paintT.map, normalMap: paintT.normal, roughnessMap: paintT.rough, roughness: 1, metalness: 0, vertexColors: true, envMap: envOut, envMapIntensity: 0.7, normalScale: new THREE.Vector2(1.2, 1.2) });
+  const painted = new THREE.MeshStandardMaterial({ map: paintT.map, normalMap: paintT.normal, roughnessMap: paintT.rough, roughness: 1, metalness: 0, vertexColors: true, envMap: envOut, envMapIntensity: 0.7, normalScale: new THREE.Vector2(0.7, 0.7) });
   const raw = new THREE.MeshStandardMaterial({ map: rawT.map, normalMap: rawT.normal, roughnessMap: rawT.rough, roughness: 1, metalness: 0, vertexColors: true, envMap: envIn, envMapIntensity: 0.6 });
-  const combFar = new THREE.MeshStandardMaterial({ map: hexT.map, normalMap: hexT.normal, color: 0xd9a050, roughness: 0.5, metalness: 0, vertexColors: true, envMap: envIn, envMapIntensity: 0.5, emissive: 0x3a1a04, emissiveIntensity: 0.6 });
+  const combFar = new THREE.MeshStandardMaterial({ map: hexT.map, normalMap: hexT.normal, color: 0xf2b654, roughness: 0.5, metalness: 0, vertexColors: true, envMap: envIn, envMapIntensity: 0.5, emissive: 0x6a3206, emissiveIntensity: 0.6 });
   const B = new Buckets(3);   // 0 painted outside, 1 raw inside, 2 far comb
   const outer = (N, cx, cy, cz) => inside(cx + N[0], cy + N[1], cz + N[2]) ? 1 : 0;
   // interior occlusion: darker toward the floor corners and far from the entrance
-  const aoIn = (x, y, z) => 0.45 + 0.55 * Math.min(1, (y + 8) / 80) * (0.55 + 0.45 * Math.min(1, (z + 420) / 400)) * (0.7 + 0.3 * (1 - Math.abs(x) / 200));
+  const aoIn = (x, y, z) => 0.68 + 0.32 * Math.min(1, (y + 8) / 80) * (0.55 + 0.45 * Math.min(1, (z + 420) / 400)) * (0.7 + 0.3 * (1 - Math.abs(x) / 200));
   const aoOut = (x, y) => 0.75 + 0.25 * Math.min(1, (y + 40) / 120);
   const ao = (x, y, z) => inside(x * 0.999, y, z) || (Math.abs(x) <= 181.5 && z < -18 && z > -386 && y >= -0.5 && y < 351) ? aoIn(x, y, z) : aoOut(x, y);
   const HX = 200, WT = H.WT, ZB = H.ZB;

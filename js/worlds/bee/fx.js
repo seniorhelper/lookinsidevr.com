@@ -164,8 +164,10 @@ export function entranceGlow() {
     vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }',
     fragmentShader: `uniform float uK; varying vec2 vUv; varying float vD;
 #include <common>
-void main(){ float e = smoothstep(0.0, 0.06, vUv.x) * (1.0 - smoothstep(0.94, 1.0, vUv.x)) * smoothstep(0.0, 0.1, vUv.y) * (1.0 - smoothstep(0.85, 1.0, vUv.y)) * smoothstep(3.0, 22.0, vD);
-  vec3 c = mix(vec3(1.0, 0.92, 0.72), vec3(0.85, 0.92, 1.0), vUv.y) * 2.4; gl_FragColor = vec4(c * uK, e * uK);
+void main(){ vec2 q = vec2((vUv.x - 0.5) * 2.0, vUv.y * 1.08);
+  float r = pow(q.x * q.x * q.x * q.x + q.y * q.y, 0.5);
+  float e = (1.0 - smoothstep(0.35, 1.0, r)) * smoothstep(0.0, 0.18, vUv.y) * smoothstep(3.0, 22.0, vD) * (1.0 - smoothstep(75.0, 135.0, vD));   // far away it melts into the warm air
+  vec3 c = mix(vec3(1.0, 0.86, 0.55), vec3(1.0, 0.95, 0.8), 1.0 - r) * 1.7; gl_FragColor = vec4(c, e * uK);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });

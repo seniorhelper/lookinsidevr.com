@@ -48,32 +48,26 @@ export function paint(w, h, fill, nStrength = 2, opt = {}) {
   return out;
 }
 
-// Wood. paint = 1: white exterior paint, weathered through to gray wood in places. paint = 0: raw pine inside the hive with propolis stains.
+// Wood, painted-film style. paint = 1: cream paint on boards, a little worn at the edges. paint = 0: warm honey pine
+// inside the hive. Grain runs along u, fine and nearly straight.
 export function woodTextures(size, paintOn, seed) {
   return paint(size, size, (u, v, o) => {
-    // grain runs along u; growth rings wobble
-    const warp = pfbm(u, v, 4, 3, seed) * 3.2 + pfbm(u, v * 0.5 + 0.3, 2, 2, seed + 9) * 2;
-    const ring = 0.5 + 0.5 * Math.sin((v * 46 + warp * 5) * Math.PI);
-    const late = Math.pow(ring, 6), fine = pfbm(u * 0.25, v, 64, 2, seed + 3);
-    const knot = 0;
-    let r = 0.78 - late * 0.22 - fine * 0.08, g = 0.6 - late * 0.2 - fine * 0.07, b = 0.4 - late * 0.15 - fine * 0.05;
-    let hgt = -late * 0.6 - fine * 0.3 + knot, rough = 0.72 + late * 0.12;
+    const warp = pfbm(u, v, 2, 3, seed) - 0.5;
+    const line = 0.5 + 0.5 * Math.sin((v * 22 + warp * 1.6) * Math.PI * 2), late = Math.pow(line, 4);
+    const fine = pfbm(u * 0.12, v, 96, 2, seed + 3), tone = pfbm(u * 0.5, v, 6, 2, seed + 7);
+    const board = (v * 3) % 1, seam = 1 - ss(0.008, 0.035, Math.min(board, 1 - board));    // three boards per tile
+    const bt = hash(Math.floor(v * 3), 3, seed) - 0.5;
+    let r, g, b, hgt, rough;
     if (paintOn) {
-      // weathered wood under the paint is silver-gray
-      const gr = 0.55 - late * 0.16 - fine * 0.1; r = gr * 1.02; g = gr * 0.98; b = gr * 0.9;
-      const wear = pfbm(u, v, 6, 4, seed + 21) + (pfbm(u, v, 24, 2, seed + 5) - 0.5) * 0.25 + late * 0.12;
-      const k = ss(0.58, 0.64, wear);           // 1 = paint left, 0 = bare wood
-      const pk = 1 - k, chalk = pfbm(u, v, 32, 3, seed + 41);
-      r = r * pk + (0.9 - chalk * 0.07) * k; g = g * pk + (0.89 - chalk * 0.07) * k; b = b * pk + (0.84 - chalk * 0.08) * k;
-      hgt = hgt * (1 - k * 0.8) + k * 0.35 + (ss(0.56, 0.6, wear) - ss(0.6, 0.64, wear)) * 0.3; rough = rough * pk + (0.55 + chalk * 0.2) * k;
-      // fine paint crackle following the grain
-      const cr = Math.abs(Math.sin((v * 140 + warp * 9) * Math.PI)); if (k > 0.5 && cr < 0.04 && chalk > 0.55) { r *= 0.8; g *= 0.8; b *= 0.8; hgt -= 0.2; }
+      const k = 1 - late * 0.045 - fine * 0.03 + (tone - 0.5) * 0.06 + bt * 0.05;
+      r = 0.99 * k; g = 0.89 * k; b = 0.62 * k; hgt = -late * 0.12 - seam * 0.9; rough = 0.62;
     } else {
-      const prop = ss(0.55, 0.75, pfbm(u, v, 4, 3, seed + 77));   // propolis: glossy brown-amber resin smeared on the wood
-      r = r * (1 - prop) + 0.42 * prop; g = g * (1 - prop) + 0.24 * prop; b = b * (1 - prop) + 0.08 * prop; rough = rough * (1 - prop) + 0.3 * prop; hgt += prop * 0.25;
+      const k = 1 + (tone - 0.5) * 0.14 + bt * 0.1;
+      r = (0.8 - late * 0.1 - fine * 0.05) * k; g = (0.56 - late * 0.1 - fine * 0.04) * k; b = (0.29 - late * 0.07 - fine * 0.02) * k;
+      hgt = -late * 0.2 - fine * 0.1 - seam * 0.8; rough = 0.55 + late * 0.1;
     }
-    o[0] = r; o[1] = g; o[2] = b; o[3] = hgt; o[4] = rough;
-  }, 3.2, { rough: true });
+    const d = 1 - seam * 0.3; o[0] = r * d; o[1] = g * d; o[2] = b * d; o[3] = hgt; o[4] = rough;
+  }, 2.2, { rough: true });
 }
 
 // fine bumpy wax skin (tileable), plus a soft mottling in the color channel
@@ -107,31 +101,20 @@ export function petalTextures(size) {
   }, 2.4, { repeat: false });
 }
 
-// wing membrane with veins; alpha = membrane opacity (veins opaque, cells nearly clear)
+// cartoon wing: milky blue membrane, a soft white rim and a few gentle veins. u = root (0) to tip (1)
 export function wingTexture(size) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d');
-  c.clearRect(0, 0, size, size);
-  // wing outline: base at left middle, tip at right
-  c.fillStyle = 'rgba(235,228,215,0.18)'; c.beginPath(); c.moveTo(size * 0.02, size * 0.5);
-  c.bezierCurveTo(size * 0.3, size * 0.12, size * 0.8, size * 0.1, size * 0.98, size * 0.42);
-  c.bezierCurveTo(size * 1.0, size * 0.6, size * 0.6, size * 0.9, size * 0.02, size * 0.56); c.closePath(); c.fill();
-  c.strokeStyle = 'rgba(70,50,30,0.9)'; c.lineCap = 'round';
-  const L = (pts, wd) => { c.lineWidth = wd; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0] * size, p[1] * size) : c.moveTo(p[0] * size, p[1] * size)); c.stroke(); };
-  L([[0.02, 0.5], [0.35, 0.3], [0.7, 0.22], [0.92, 0.3]], size * 0.012);                 // leading edge vein
-  L([[0.02, 0.52], [0.3, 0.45], [0.55, 0.42], [0.7, 0.36]], size * 0.008);
-  L([[0.04, 0.54], [0.3, 0.6], [0.5, 0.62], [0.62, 0.55]], size * 0.007);
-  L([[0.55, 0.42], [0.6, 0.3]], size * 0.006); L([[0.7, 0.36], [0.72, 0.24]], size * 0.006); L([[0.62, 0.55], [0.7, 0.36]], size * 0.006);
-  L([[0.62, 0.55], [0.72, 0.72]], size * 0.005); L([[0.5, 0.62], [0.52, 0.78]], size * 0.005); L([[0.7, 0.36], [0.82, 0.38], [0.9, 0.5]], size * 0.005);
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d'), S = size;
+  const path = () => { c.beginPath(); for (let k = 0; k <= 64; k++) { const t = k / 64 * Math.PI * 2, u = 0.5 - 0.5 * Math.cos(t), v = Math.sin(t) * 0.5 * Math.pow(u, 0.45) * (1.12 - 0.25 * u);
+    const x = u * S, y = (0.5 - v) * S; if (k) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); };
+  const g = c.createLinearGradient(0, 0, S, 0); g.addColorStop(0, 'rgba(255,238,205,0.62)'); g.addColorStop(0.45, 'rgba(218,238,255,0.42)'); g.addColorStop(1, 'rgba(235,225,255,0.5)');
+  path(); c.fillStyle = g; c.fill();
+  c.save(); path(); c.clip();
+  c.strokeStyle = 'rgba(120,92,70,0.5)'; c.lineCap = 'round';
+  const L = (y0, x1, y1, x2, y2, w) => { c.lineWidth = w * S; c.beginPath(); c.moveTo(0.02 * S, y0 * S); c.quadraticCurveTo(x1 * S, y1 * S, x2 * S, y2 * S); c.stroke(); };
+  L(0.5, 0.35, 0.22, 0.92, 0.3, 0.018); L(0.5, 0.45, 0.45, 0.94, 0.5, 0.012); L(0.5, 0.35, 0.68, 0.8, 0.72, 0.011);
+  c.lineWidth = 0.007 * S; c.beginPath(); c.moveTo(0.5 * S, 0.37 * S); c.lineTo(0.58 * S, 0.66 * S); c.moveTo(0.7 * S, 0.33 * S); c.lineTo(0.74 * S, 0.7 * S); c.stroke();
+  c.restore(); path(); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 0.035 * S; c.stroke();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-
-// dense hair strands for shell fur (alpha only matters)
-export function hairTexture(size, seed) {
-  const R = rng(seed), d = new Uint8Array(size * size * 4);
-  for (let i = 0; i < size * size; i++) { d[i * 4] = 255; d[i * 4 + 1] = 255; d[i * 4 + 2] = 255; d[i * 4 + 3] = 0; }
-  for (let k = 0; k < size * size * 0.09; k++) { const x = (R() * size) | 0, y = (R() * size) | 0, a = 140 + R() * 115, s = 0.6 + R() * 0.5;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = (((y + dy + size) % size) * size + ((x + dx + size) % size)) * 4, f = dx || dy ? 0.45 : 1; d[i] = d[i + 1] = d[i + 2] = 190 + 65 * s; d[i + 3] = Math.max(d[i + 3], a * f); } }
-  return dataTex(d, size, size, true);
 }
 
 // soft round glow

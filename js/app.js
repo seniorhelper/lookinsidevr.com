@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 // ?v= cache key: bump it in ALL places together (play/index.html: app.js, play.css and the modulepreload links; here: the
 // imports below and the world import; js/fx/pod.js: its decor.js import). A module loaded under two URLs runs twice.
-import { WORLDS, WORLD_LIST } from './worlds.js?v=7.3';
-import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=7.3';
-import { createGame } from './game/game.js?v=7.3';
-import { buildPod } from './fx/pod.js?v=7.3';
-import { createSfx } from './fx/sfx.js?v=7.3';
+import { WORLDS, WORLD_LIST } from './worlds.js?v=7.4';
+import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=7.4';
+import { createGame } from './game/game.js?v=7.4';
+import { buildPod } from './fx/pod.js?v=7.4';
+import { createSfx } from './fx/sfx.js?v=7.4';
 
 const params = new URLSearchParams(location.search);
 // v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
@@ -15,13 +15,17 @@ const W_RAW = (params.get('w') || 'body').toLowerCase(), W_META = WORLD_LIST.fin
 const WORLD_ID = W_META ? W_META.id : '';
 let WORLD = (W_META && WORLDS[WORLD_ID]) || null, hasV2 = false, loadFail = '';
 // Two looks of one ride (WORLD_LIST entries with `look`): the start card shows a switch, menus list the ride once, and the choice is remembered.
-const LOOK_KEY = 'liv-ocean-look', LOOKS = WORLD_LIST.filter(w => w.look);
-let lookPick = LOOKS[0].id; try { const v = localStorage.getItem(LOOK_KEY); if (LOOKS.some(w => w.id === v)) lookPick = v; } catch (e) {}
+// Pairs belong together by their page. The key of the first pair (the ocean) keeps its old name so nobody loses a saved choice.
+const lookKey = page => page === '/inside-the-ocean/' ? 'liv-ocean-look' : 'liv-look-' + page.replace(/[^a-z]/g, '');
+const looksOf = page => WORLD_LIST.filter(w => w.look && w.page === page);
+const lookPick = page => { const L = looksOf(page); let v = null; try { v = localStorage.getItem(lookKey(page)); } catch (e) {} return L.some(w => w.id === v) ? v : L[0].id; };
+const LOOKS = W_META && W_META.look ? looksOf(W_META.page) : [];
 const lookURL = id => '/play/?w=' + id + (params.get('mode') === 'mission' ? '&mode=mission' : '');
-const rememberLook = id => { try { localStorage.setItem(LOOK_KEY, id); } catch (e) {} };
-document.querySelectorAll('a[data-look]').forEach(a => { a.href = '/play/?w=' + lookPick; });
+const rememberLook = id => { try { localStorage.setItem(lookKey(WORLD_LIST.find(w => w.id === id).page), id); } catch (e) {} };
+document.querySelectorAll('a[data-look]').forEach(a => { const w = WORLD_LIST.find(x => x.id === a.dataset.look) || WORLD_LIST.find(x => x.id === 'reef'); a.href = '/play/?w=' + lookPick(w.page); });
 if (W_META && W_META.look) {
   document.getElementById('look').hidden = false;
+  document.querySelectorAll('#look [data-w]').forEach((b, i) => { if (LOOKS[i]) b.dataset.w = LOOKS[i].id; });   // the two buttons always read Realistic, Cartoon
   document.querySelectorAll('#look [data-w]').forEach(b => { const on = b.dataset.w === WORLD_ID; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
     b.addEventListener('click', () => { rememberLook(b.dataset.w); if (!on) location.href = lookURL(b.dataset.w); }); });
 }
@@ -40,7 +44,7 @@ if (PRELOAD[WORLD_ID] && !params.has('classic')) for (const as of ['fetch', 'ima
   const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.crossOrigin = 'anonymous'; l.href = `/assets/${WORLD_ID}/${f}`; document.head.appendChild(l); });
 if (!W_META) await haltCard('World not found', 'There is no world with that name. Please pick one of the worlds below.');
 if (!params.has('classic') || !WORLD) {
-  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=7.3`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
+  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=7.4`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
   catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message);
     // a missing file reads "failed to fetch / import"; anything else (a syntax error in the module) is a real load failure
     if (!/fetch|import|module script/i.test(String(e && e.message))) loadFail = String(e && e.name || 'Error'); }
@@ -54,8 +58,8 @@ WORLD.gradient = WORLD.gradient || [[0, '#888888'], [1, '#888888']];
 WORLD.membrane = WORLD.membrane ?? 0x222222;
 WORLD.audio = { whoosh: 500, drone: 55, ...(WORLD.audio || {}) };
 let quality = 1;   // declared before WORLD.build so ctx.quality is readable during build
-const MENU = WORLD_LIST.filter(w => !w.look || w.id === lookPick);   // the ocean once, in the look the rider last chose
-const NEXT_RIDE = MENU[(MENU.findIndex(w => w === W_META || (w.look && W_META.look)) + 1) % MENU.length];
+const MENU = WORLD_LIST.filter(w => !w.look || w.id === lookPick(w.page));   // a ride with two looks once, in the look the rider last chose
+const NEXT_RIDE = MENU[(MENU.findIndex(w => w === W_META || (w.look && w.page === W_META.page)) + 1) % MENU.length];
 { const nr = document.getElementById('next-ride'); if (nr && NEXT_RIDE) { const a = document.createElement('a'); a.href = '/play/?w=' + NEXT_RIDE.id; a.textContent = NEXT_RIDE.short;
   nr.textContent = 'Next ride: '; nr.appendChild(a); nr.hidden = false; } }
 document.title = WORLD.name + ' — LookInsideVR';
@@ -534,7 +538,7 @@ const info = canvasPanel(1.7, 0.98, 1360, 784);
 info.mesh.position.set(0, 0.12, -2.05);
 const infoButtons = new THREE.Group();
 // The fact card sits in a small dock. In the realistic worlds it opens beside the animal or room, never on top of it: to the left in a headset or on a wide screen, above on a phone held upright.
-const REAL_LOOK = ['garden', 'reef', 'cave', 'guineapig', 'dino', 'pyramid', 'west', 'whale'].includes(WORLD_ID);
+const REAL_LOOK = ['garden', 'reef', 'cave', 'guineapig', 'dino', 'pyramid', 'west', 'whale', 'hive'].includes(WORLD_ID);
 const infoDock = new THREE.Group(), infoSlab = new THREE.Group(); infoDock.add(infoSlab); infoSlab.add(info.mesh, infoButtons); uiAnchor.add(infoDock);
 function dockInfo(side) {
   const tall = side && !renderer.xr.isPresenting && innerWidth / innerHeight < 0.85;

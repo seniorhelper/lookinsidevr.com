@@ -12,7 +12,7 @@ import { buildActors } from './actors.js';
 import { motes, shafts, glows, drips, entranceGlow, maskSun } from './fx.js';
 import { makeAvatar } from './avatar.js';
 import { rng } from './tex.js';
-import { poseMatrix } from './bee.js';
+import { poseMatrix, CAP } from './bee.js';
 
 let SHARED = null;
 
@@ -89,9 +89,7 @@ async function build(ctx) {
   { const prev = comb.mat.onBeforeCompile; comb.mat.onBeforeCompile = sh => { prev(sh); maskSun(sh, SUN); }; }
   prog(0.65); await tick();
   const act = buildActors(ctx, envIn, envOut, U, SUN, comb, meadow); scene.add(act.group);
-  // wax builders beside the honey stop, heads into fresh cells
-  for (let k = 0; k < 6; k++) act.crowd.B1.add({ p: new THREE.Vector3(HIVE.CT / 2 + 5.2, HONEY.y + 9 + (k % 3) * 6, HONEY.z + 27 - Math.floor(k / 3) * 9), f: new THREE.Vector3(-0.75, -0.6, 0.1).normalize(), u: new THREE.Vector3(0.6, 0.75, 0).normalize() });
-  const waxSpot = new THREE.Vector3(HIVE.CT / 2 + 5, HONEY.y + 13, HONEY.z + 23);
+  const waxSpot = new THREE.Vector3(HIVE.CT / 2 + 4, 64, -136);
   prog(0.8); await tick();
 
   /* ---------- effects ---------- */
@@ -126,13 +124,14 @@ async function build(ctx) {
   const corrOf = p => (p.x < 0 ? 'A' : 'B');
   const C = [];
   C.push({ obj: sky, test: u => at(u).z > -125 });   // inside, the sky fades to the fog color before it is hidden (uSkyMix)
-  C.push({ obj: meadow.group, test: u => at(u).z > -75 });   // past z = -75 the meadow is behind 75 m of hive fog and the bright slot panel
+  C.push({ obj: meadow.group, test: u => at(u).z > (at(u).x > 0 ? -135 : -75) });   // past z = -75 the meadow is behind 75 m of hive fog and the bright slot panel
   C.push({ obj: sh, test: u => at(u).z > -60 }, { obj: bokehOut, test: u => at(u).z > -60 });
   C.push({ obj: hive.meshes.painted, test: u => at(u).z > -130 });
   // raw inside wood and far comb stay drawn (two cheap calls): from the meadow they show through the entrance slot
   C.push({ obj: bokehIn, test: u => at(u).z < 40 }, { obj: dr.obj, test: u => at(u).z < 40 });
   for (const ch of comb.chunks) C.push({ obj: ch.mesh, test: u => { const p = at(u); const zMid = (ch.z0 + ch.z1) / 2, dz = Math.abs(p.z - zMid) - CHUNK / 2;
-    if (dz > 95 || p.z > 110) return false; if (p.z > -62 || p.z < -318) return true; return corrOf(p) === ch.corr; } });
+    if (dz > 118 || p.z > 110) return false; if (p.z > -62 || p.z < -318) return true; return corrOf(p) === ch.corr; } });
+  C.push({ obj: act.forager, test: u => at(u).z > -75 }, { obj: act.fanOut.group, test: u => at(u).z > -75 });
   const cr = act.crowd, SEC = [[-35, -135], [-135, -235], [-235, -335]];
   for (const corr of ['A', 'B']) SEC.forEach(([z0, z1], h) => C.push({ obj: cr[corr + h].group, test: u => { const p = at(u);
     return p.z < 25 && p.z > z1 - 95 && p.z < z0 + 95 && (corrOf(p) === corr || p.z < -305 || p.z > -55); } }));
@@ -142,7 +141,6 @@ async function build(ctx) {
   C.push({ obj: slotBeams, test: u => at(u).z < 140 && at(u).z > -150 });
   // bees that live outside are hidden deep inside the box, and the inside buzzers while the rider is out in the meadow
   for (const sw of [act.buzz, act.still, act.guards]) C.push({ obj: sw.group, test: u => at(u).z > -75 });
-  C.push({ obj: act.buzzIn.group, test: u => at(u).z < 80 });
 
   /* ---------- things to find ---------- */
   const anchor = (p) => { const o = new THREE.Object3D(); o.position.copy(p); scene.add(o); o.updateMatrixWorld(); return o; };
@@ -184,35 +182,60 @@ async function build(ctx) {
   if (ctx.onQuality) ctx.onQuality(setQ); setQ(ctx.quality ?? 1); qualS = qual;
 
   /* ---------- the look along the ride ---------- */
-  const fogOut = new THREE.Color('#efdcb4'), fogIn = new THREE.Color('#2a1606'), fogBrood = new THREE.Color('#3c1a05'), fogC = new THREE.Color();
+  const fogOut = new THREE.Color('#efdcb4'), fogIn = new THREE.Color('#8a4c12'), fogBrood = new THREE.Color('#9c5414'), fogC = new THREE.Color();
   const hemiSkyO = new THREE.Color(0xcfe3ff), hemiGrO = new THREE.Color(0x7a8a4a), hemiSkyI = new THREE.Color(0xffc070), hemiGrI = new THREE.Color(0x4a2208);
   if (!(scene.background && scene.background.isColor)) scene.background = new THREE.Color();
-  const mats = { inside: [hive.mats.raw, hive.mats.combFar, comb.mat, act.matIn, act.wingIn] };
-  void mats;
-  SHARED = { heroGeo: act.heroGeo, blur: act.blur, blurMat: act.blurMat, U, envOut, SUN, pitch: 0 };
+  SHARED = { wingTex: act.wingTex, U, envOut, SUN, pitch: 0 };
 
-  // Clover flies ahead of the rider, then turns to face them at each stop
+  // Clover flies a little ahead and to the right, looking back over her shoulder. At each stop she settles to one side of
+  // the subject (never in front of it, never where the fact card stands) and shows you her face in three-quarter view.
   const guide = act.guide; guide.matrixAutoUpdate = false;
-  const gPos = new THREE.Vector3(), gFw = new THREE.Vector3(0, 0, -1), gUp = new THREE.Vector3(0, 1, 0), tPos = new THREE.Vector3(), tFw = new THREE.Vector3(), side = new THREE.Vector3(), WUP = new THREE.Vector3(0, 1, 0), gM = new THREE.Matrix4(), gX = new THREE.Vector3();
-  let stopK = 0, first = true, gSide = 1;
-  // which side Clover hovers on at each stop: away from the thing the stop is about (stop 3: the dancer is on the right)
-  const GSIDE = STOPS.map(st => st.gside ?? 1), SU = stops.map(st => st.u);
+  const gPos = new THREE.Vector3(), gFw = new THREE.Vector3(0, 0, 1), tPos = new THREE.Vector3(), tFw = new THREE.Vector3(), side = new THREE.Vector3(), WUP = new THREE.Vector3(0, 1, 0), gM = new THREE.Matrix4(), gX = new THREE.Vector3(), gY = new THREE.Vector3();
+  const SU = stops.map(st => st.u);
+  // at each stop she gets a patch of open air of her own: every place to the right of the subject (never where the fact
+  // card stands) is tried against every bee, and the one with the most clear space round her in view wins
+  const bees = []; { const m = new THREE.Matrix4(); act.group.updateMatrixWorld(true); act.group.traverse(o => { if (!o.userData.cap) return;
+    if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); bees.push({ p: new THREE.Vector3().setFromMatrixPosition(m), r: o.userData.cap === CAP ? 5.6 : 7.5 }); }
+    else bees.push({ p: new THREE.Vector3().setFromMatrixPosition(o.matrixWorld), r: o.name === 'queen' ? 12 : 6 }); }); }
+  const SIZE = [0.56, 0.56, 0.44, 0.52, 0.44, 0.5, 0.42, 0.56], RAD = Math.PI / 180;
+  const stopPose = SU.map((u, i) => {
+    const f = mkF(); frameAt(u, f); const st = STOPS[i], p = f.pos.clone();
+    const yaw = st.look ? Math.atan2(p.x - st.look[0], p.z - st.look[2]) + 0.17 : Math.atan2(-f.T.x, -f.T.z);
+    const subject = new THREE.Vector3(...st.look).sub(p).normalize();
+    let best = null; const pos = new THREE.Vector3(), dir = new THREE.Vector3(), to = new THREE.Vector3();
+    for (let pass = 0; pass < 2 && !best; pass++) for (let deg = -8; deg <= (pass ? 34 : 26); deg += 2) for (let el = -4; el <= 14; el += 2) for (let d = 16; d <= 26; d += 2) {
+      if (!pass && deg < 10 && el < 14) continue;
+      const y = yaw - deg * RAD; dir.set(-Math.sin(y) * Math.cos(el * RAD), Math.sin(el * RAD), -Math.cos(y) * Math.cos(el * RAD)); pos.copy(p).addScaledVector(dir, d);
+      if (pos.z < -30 && pos.z > -340 && Math.abs(pos.x - (pos.x < 0 ? CORR_A : CORR_B)) > 5 + pass * 2) continue;
+      if (pos.y < 5 || (pos.z > -24 && pos.z < 9 && pos.y > 13)) continue;              // clear of the board, the front wall and its lintel
+      const me = Math.atan(5 * SIZE[i] / d); let clear = dir.angleTo(subject) - me - 0.2;
+      for (const b of bees) { to.subVectors(b.p, p); const bd = to.length(); if (bd > 90) continue;
+        if (b.p.distanceTo(pos) < b.r + 2) { clear = -9; break; }
+        clear = Math.min(clear, dir.angleTo(to) - me - Math.atan(b.r / bd)); }
+      const score = Math.min(clear, 0.05) - Math.abs(deg - 20) * 0.0004 - Math.abs(el - 9) * 0.0004 - Math.abs(d - 17) * 0.0006;
+      if (!best || score > best.score) best = { score, clear, deg, el, d, pos: pos.clone() };
+    }
+    if (!best) best = { pos: p.clone().add(new THREE.Vector3(-Math.sin(yaw - 0.3) * 16, 5, -Math.cos(yaw - 0.3) * 16)), clear: -9 };
+    const at = best.pos, toEye = p.clone().sub(at).setY(0).normalize(), left = new THREE.Vector3(-Math.sin(yaw + Math.PI / 2), 0, -Math.cos(yaw + Math.PI / 2));
+    return { pos: at, fw: toEye.addScaledVector(left, 0.65).normalize(), size: SIZE[i], clear: best.clear, deg: best.deg, el: best.el, d: best.d };
+  });
+  guide.userData.spots = stopPose;
+  let stopK = 0, first = true, gi = 0, gSize = 0.56;
   function placeGuide(dt, t, u, state) {
     frameAt(u, F); side.crossVectors(F.T, WUP).normalize();
     stopK += ((state === 'stop' ? 1 : 0) - stopK) * Math.min(1, dt * 0.9);
-    if (state === 'stop') { let bi = 0, bd = 9; for (let i = 0; i < SU.length; i++) { let d = Math.abs(u - SU[i]); d = Math.min(d, 1 - d); if (d < bd) { bd = d; bi = i; } } gSide += (GSIDE[bi] - gSide) * Math.min(1, dt * 0.9); }
-    // riding: 20 m ahead on the path, a little to the right and above
-    frameAt(u + 20 / L, FG); tPos.copy(FG.pos).addScaledVector(side, 3.5).addScaledVector(WUP, 2.2 + Math.sin(t * 0.9) * 0.6); tFw.copy(FG.T);
-    // stopped: hover 14 m in front, turned to face the rider
-    gX.copy(F.pos).addScaledVector(F.T, 14).addScaledVector(side, 4 * gSide).addScaledVector(WUP, 1.5 + Math.sin(t * 0.7) * 0.4);
-    tPos.lerp(gX, stopK); gX.copy(F.T).multiplyScalar(-1).addScaledVector(side, -0.35 * gSide); tFw.lerp(gX.normalize(), stopK).normalize();
-    if (first) { gPos.copy(tPos); gFw.copy(tFw); first = false; }
-    const k = Math.min(1, dt * 1.6); gPos.lerp(tPos, k); gFw.lerp(tFw, k).normalize();
+    let bd = 9; for (let i = 0; i < SU.length; i++) { let d = Math.abs(u - SU[i]); d = Math.min(d, 1 - d); if (d < bd) { bd = d; gi = i; } }
+    frameAt(u + 24 / L, FG); tPos.copy(FG.pos).addScaledVector(side, 2.6).addScaledVector(WUP, 3.5 + Math.sin(t * 0.9) * 0.5);
+    tFw.copy(F.T).multiplyScalar(-0.75).addScaledVector(side, -0.66).setY(0).normalize();
+    const sp = stopPose[gi]; gX.copy(sp.pos).addScaledVector(WUP, Math.sin(t * 0.7) * 0.2);
+    tPos.lerp(gX, stopK); tFw.lerp(sp.fw, stopK).normalize();
     // keep the guide out of the comb walls inside the hive
-    if (gPos.z < -30 && gPos.z > -340 && Math.abs(gPos.x) < 70) { const cx = gPos.x < 0 ? CORR_A : CORR_B; gPos.x = cx + Math.max(-6, Math.min(6, gPos.x - cx)); }
-    gUp.set(0, 1, 0); gX.crossVectors(gFw, gUp); if (gX.lengthSq() < 1e-4) gUp.set(0, 0, 1);
-    gM.lookAt(gPos, gX.copy(gPos).sub(gFw), gUp); gM.setPosition(gPos); gM.scale(gX.set(0.85, 0.85, 0.85));
-    guide.matrix.copy(gM); guide.matrixWorldNeedsUpdate = true;
+    if (tPos.z < -30 && tPos.z > -340 && Math.abs(tPos.x) < 70) { const cx = tPos.x < 0 ? CORR_A : CORR_B; tPos.x = cx + Math.max(-2.6, Math.min(2.6, tPos.x - cx)); }
+    if (tPos.x > 0) tPos.y += (1 - stopK) * 9 * Math.exp(-(((tPos.z + 283) / 24) ** 2));   // she hops up over the queen
+    if (first || gPos.distanceTo(tPos) > 60) { gPos.copy(tPos); gFw.copy(tFw); first = false; }
+    const k = Math.min(1, dt * 1.6); gPos.lerp(tPos, k); gFw.lerp(tFw, k).normalize();
+    gY.set(0, 1, 0).addScaledVector(side, Math.sin(t * 0.6) * 0.03).normalize();
+    gSize += (0.56 + (sp.size - 0.56) * stopK - gSize) * k; poseMatrix(gM, gPos, gFw, gY, gSize); guide.matrix.copy(gM); guide.matrixWorldNeedsUpdate = true;
   }
 
   const rp = new THREE.Vector3();
@@ -222,12 +245,12 @@ async function build(ctx) {
     const inside = insideAt(rp), brood = sstep(-200, -262, rp.z) * inside;
     // fog, sky and light
     fogC.copy(fogOut).lerp(fogIn, inside).lerp(fogBrood, brood * 0.6);
-    if (scene.fog) { scene.fog.color.copy(fogC); scene.fog.density = 0.004 + inside * 0.021 + brood * 0.003; }
+    if (scene.fog) { scene.fog.color.copy(fogC); scene.fog.density = 0.004 + inside * 0.0148 + brood * 0.001; }
     if (scene.background && scene.background.isColor) scene.background.copy(fogC);
     if (ENV.uFog) ENV.uFog.value.copy(fogC);
-    hemi.color.copy(hemiSkyO).lerp(hemiSkyI, inside); hemi.groundColor.copy(hemiGrO).lerp(hemiGrI, inside); hemi.intensity = 1.0 - inside * 0.62;
-    glowLight.intensity = inside * 800; glowLight.position.copy(gPos).addScaledVector(WUP, 5);
-    renderer.toneMappingExposure = 0.95 + inside * 0.35;
+    hemi.color.copy(hemiSkyO).lerp(hemiSkyI, inside); hemi.groundColor.copy(hemiGrO).lerp(hemiGrI, inside); hemi.intensity = 1.0 - inside * 0.3;
+    glowLight.intensity = inside * 600; glowLight.position.copy(rp).addScaledVector(F.T, 16).addScaledVector(WUP, 7);
+    renderer.toneMappingExposure = 0.95 + inside * 0.2;
     U.uGlow.value = 1 + brood * 0.35; U.uSkyFade.value = 1 - inside * 0.6;
     U.uSkyFog.value.copy(fogC); U.uSkyMix.value = 1 - sstep(-120, -70, rp.z);   // deep inside, the sky seen through the slot is just fog
     ent.mat.uniforms.uK.value = sstep(0.15, 0.6, inside);
@@ -237,7 +260,6 @@ async function build(ctx) {
     meadowMotes.mat.uniforms.uAmt.value = (1 - inside) * qualS; hiveMotes.mat.uniforms.uAmt.value = inside * qualS; warmAir.mat.uniforms.uAmt.value = brood * qualS * 0.9;
     try { const ps = ctx.pointScale; if (ps) U.uPointScale.value = ps; } catch (e) { /* not provided */ }
     // the colony
-    act.blurMat.uniforms.uK.value = 0.3 * (1 - 0.4 * inside);   // wing blur is softer against the dark inside of the hive
     flyEscorts(Math.min(dt, 0.1), t, u, state);
     for (const s of act.swarms) if (s.group.visible !== false) s.update(dt, t);
     for (const f of act.updaters) f(dt, t);

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { rng, petalTextures, pollenTextures, waxTextures } from '../tex.js';
 
 export const SUN_DIR = new THREE.Vector3(-0.5, 0.48, 0.72).normalize();
-export const HERO = { x: -13, y: 17, z: 198, r: 22 };   // under stop 1, ahead and below; the ride glides about 17 m over its petals
+export const HERO = { x: -13, y: 25, z: 198, r: 22 };   // under stop 1, ahead and below; the ride glides about 17 m over its petals
 
 // ---- sky: gradient dome, sun disk and glow, green haze below the horizon (no ground: it is 40 cm below)
 export function skyMesh(U) {
@@ -18,6 +18,23 @@ void main(){ vec3 d = normalize(vD); float h = d.y;
   vec3 zen = vec3(0.32, 0.55, 0.86), hor = vec3(0.98, 0.86, 0.66), low = vec3(0.74, 0.74, 0.5);
   vec3 c = mix(hor, zen, smoothstep(0.0, 0.55, h));
   c = mix(c, mix(hor, low, (1.0 - smoothstep(-0.35, 0.0, h))), step(h, 0.0));
+  float az = atan(d.x, d.z);
+  // puffy clouds: a few clusters of round puffs
+  float cl = 0.0;
+  for (int i = 0; i < 6; i++) { float fi = float(i), ca = fi * 1.13 - 3.0, ch = 0.2 + 0.09 * fract(fi * 0.618);
+    float da = atan(sin(az - ca), cos(az - ca));
+    for (int j = 0; j < 4; j++) { float fj = float(j) - 1.5;
+      vec2 q = vec2(da - fj * 0.065, (h - ch - 0.022 * (1.0 - abs(fj) / 1.5)) * 1.35);
+      cl = max(cl, 1.0 - smoothstep(0.035, 0.075, length(q) + abs(fj) * 0.008)); } }
+  c = mix(c, vec3(1.0, 0.97, 0.93), cl * 0.85);
+  // rolling meadow hills, far then near, sprinkled with flowers
+  float h1 = 0.035 + 0.035 * sin(az * 3.0 + 1.0) + 0.018 * sin(az * 7.0 + 2.0), h2 = -0.045 + 0.038 * sin(az * 4.0 + 4.0) + 0.016 * sin(az * 9.0);
+  float k1 = 1.0 - smoothstep(h1 - 0.004, h1 + 0.004, h), k2 = 1.0 - smoothstep(h2 - 0.004, h2 + 0.004, h);
+  c = mix(c, mix(vec3(0.62, 0.72, 0.55), vec3(0.5, 0.66, 0.38), smoothstep(0.0, 0.12, h1 - h)), k1);
+  c = mix(c, mix(vec3(0.5, 0.68, 0.24), vec3(0.3, 0.46, 0.12), smoothstep(0.0, 0.4, h2 - h)), k2);
+  vec2 g = vec2(az * 38.2, h * 46.0), gi = floor(g), gf = fract(g) - 0.5;
+  float rn = fract(sin(dot(gi, vec2(12.9898, 78.233))) * 43758.5453), dot1 = (1.0 - smoothstep(0.12, 0.3, length(gf))) * step(0.82, rn) * k2;
+  c = mix(c, rn > 0.94 ? vec3(1.0, 0.95, 0.9) : (rn > 0.88 ? vec3(1.0, 0.8, 0.25) : vec3(0.6, 0.55, 0.95)), dot1 * 0.8 * (1.0 - smoothstep(-0.5, -0.2, -h - 0.6)));
   float s = max(dot(d, normalize(uSun)), 0.0);
   c += vec3(1.0, 0.82, 0.55) * (pow(s, 8.0) * 0.35 + pow(s, 64.0) * 0.6) + vec3(1.0, 0.95, 0.85) * smoothstep(0.9993, 0.9997, s) * 6.0;
   gl_FragColor = vec4(c * uFade, 1.0);
@@ -58,11 +75,10 @@ function plantMat(opts, U) {
 
 // ---- geometry helpers
 function petalGeo() {   // radial along +x (0..1), width along z, cupped upward; uv.y = base->tip
-  const S = 8, A = 6, pos = [], uv = [], idx = [];
+  const S = 14, A = 8, pos = [], uv = [], idx = [];
   for (let i = 0; i <= S; i++) for (let j = 0; j <= A; j++) {
-    const v = i / S, u = j / A, w = (0.16 + 0.84 * Math.pow(Math.sin(Math.PI * Math.min(1, v * 0.82 + 0.1)), 0.7)) * (1 - 0.15 * v * v), x = (u - 0.5) * w;
-    const notch = v > 0.92 ? (0.06 * (1 - Math.abs(u - 0.5) * 2)) : 0;
-    pos.push(v - notch, x * x * 0.9 + v * v * 0.22 + Math.sin(v * 9 + u * 3) * 0.006, x); uv.push(u, v);
+    const v = i / S, u = j / A, w = (0.18 + 0.82 * Math.pow(Math.sin(Math.min(1, v / 0.68) * Math.PI / 2), 0.9)) * (v > 0.68 ? Math.sqrt(Math.max(0.0016, 1 - ((v - 0.68) / 0.32) ** 2)) : 1), x = (u - 0.5) * w;
+    pos.push(v, x * x * 0.9 + v * v * 0.22 + Math.sin(v * 9 + u * 3) * 0.006, x); uv.push(u, v);
   }
   for (let i = 0; i < S; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
@@ -103,7 +119,7 @@ export function buildMeadow(ctx, env, U, pathPts) {
   const R = rng(2024);
   const pt = petalTextures(256), pol = pollenTextures(128), wx = waxTextures(64);
   const petalMat = plantMat({ map: pt.map, normal: pt.normal, env, trans: 1.1, rough: 0.5, sway: 0.004 }, U);
-  const greenMat = plantMat({ env, trans: 0.8, rough: 0.6, sway: 0.06, vc: false }, U);
+  const greenMat = plantMat({ env, trans: 0.35, rough: 0.6, sway: 0.06, vc: false }, U);
   const centerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, map: pol.map, normalMap: pol.normal, envMap: env, envMapIntensity: 0.5 });
   const antherMat = new THREE.MeshStandardMaterial({ roughness: 0.85, map: pol.map, normalMap: pol.normal, normalScale: new THREE.Vector2(2, 2), envMap: env, envMapIntensity: 0.5, emissive: 0x3a2400, emissiveIntensity: 0.4 });
   const filMat = plantMat({ env, trans: 1.3, rough: 0.4 }, U);
@@ -113,8 +129,8 @@ export function buildMeadow(ctx, env, U, pathPts) {
 
   const petals = im(petalGeo(), petalMat, 520, 'petals'), centers = im(domeGeo(true), centerMat, 60, 'centers'), fil = im(tubeGeo(5, 3, 0.7), filMat, 600, 'filaments'),
     anth = im(new THREE.SphereGeometry(1, 6, 4), antherMat, 600, 'anthers'), stems = im(tubeGeo(8, 6, 0.75).translate(0, -1, 0), greenMat, 120, 'stems'),
-    leaves = im(bladeGeo(8, 0.25, v => Math.sin(Math.PI * Math.min(1, v * 1.05)) * 0.42), greenMat, 140, 'leaves'),
-    grass = im(bladeGeo(10, 0.12, v => 0.07 * (1 - v * 0.92)), greenMat, 420, 'grass'),
+    leaves = im(bladeGeo(10, 0.25, v => Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, v * 0.96 + 0.02))), 0.7) * 0.5), greenMat, 280, 'leaves'),
+    grass = im(bladeGeo(12, 0.2, v => 0.2 * Math.pow(Math.max(0, 1 - v), 0.55) * (0.75 + 0.25 * Math.min(1, v * 3))), greenMat, 420, 'grass'),
     nectar = im(new THREE.SphereGeometry(1, 14, 10), nectarMat, 40, 'nectar'), clover = im(cloverGeo(1), cloverMat, 12, 'clover');
   [petals, centers, fil, anth, stems, leaves, grass, nectar, clover].forEach(m => group.add(m));
 
@@ -161,16 +177,20 @@ export function buildMeadow(ctx, env, U, pathPts) {
   }
   function stem(c, r, h) { // from the flower head down into the haze, with a gentle lean and a couple of leaves
     const len = c.y + 420, lean = (R() - 0.5) * 0.06;
-    put(stems, [c.x, c.y, c.z], [0, 0, lean], [r * 0.09, len, r * 0.09], _c.setRGB(0.35, 0.55, 0.2));
-    for (let k = 0; k < 2; k++) { const y = c.y - 60 - R() * 200; put(leaves, [c.x + lean * (c.y - y), y, c.z], [0, R() * 6.283, 0.5 + R() * 0.5], [r * 1.4, r * 3.2, r * 1.4], null); }
+    put(stems, [c.x, c.y, c.z], [0, 0, lean], [r * 0.14, len, r * 0.14], _c.setRGB(0.35, 0.55, 0.2));
+    for (let k = 0; k < 6; k++) { const y = c.y - 26 - k * 30 - R() * 26, ry = k * 2.4 + R(), up = 0.55 + R() * 0.45, s = r * (1.5 + R() * 0.8), L = s * 2.4;
+      // a leaf only goes where it cannot reach the ride path
+      if (near(c.x, y + L * 0.4, c.z) < L + 8) continue; put(leaves, [c.x + lean * (c.y - y), y, c.z], [0, ry, up], [s, L, s], null); }
     void h;
   }
   // hero flower at stop 1: blue, facing up and a little toward the approaching rider
   const hero = new THREE.Vector3(HERO.x, HERO.y, HERO.z);
   five(hero, HERO.r, [0.06, -0.04], 0x5f72e8, true); stem(hero, HERO.r);
+  // two cheerful daisies to fly out to (the last stop looks at the first)
+  for (const [x, y, z, r, hex] of [[9, 9, 104, 14, 0xf5cc18], [68, 6, 112, 11, 0xf4f0ea], [-22, 0, 126, 12, 0x9a6ae8]]) { const c = new THREE.Vector3(x, y, z); daisy(c, r, [-0.5, 0], hex); stem(c, r); }
   // the rest of the meadow
   let tries = 0;
-  while (flowers.length < 34 && tries++ < 3000) {
+  while (flowers.length < 37 && tries++ < 3000) {
     const x = -300 + R() * 600, z = 70 + R() * 520, y = -90 + R() * 190, r = 9 + R() * 20;
     if (z < 100 && Math.abs(x) < 240) continue;                                   // keep clear of the hive front
     if (near(x, y, z) < r + 16) continue;
@@ -189,9 +209,9 @@ export function buildMeadow(ctx, env, U, pathPts) {
     put(clover, [x, y, z], [(R() - 0.5) * 0.4, R() * 6.283, 0], [r, r, r], null); flowers.push({ c: new THREE.Vector3(x, y, z), r }); put(stems, [x, y - r * 0.8, z], [0, 0, 0], [r * 0.15, 430, r * 0.15], null); k++; }
   // grass blades: huge ribbons rising out of the haze
   // a blade is a tall ribbon (up to about 7 m wide with its bend): keep the whole height of it clear of the ride
-  for (let k = 0; k < 400; k++) { const x = -420 + R() * 840, z = 40 + R() * 640, top = -120 + R() * 230, h = top + 420 + R() * 40;
+  for (let k = 0; k < 400; k++) { const x = -420 + R() * 840, z = 40 + R() * 640, top = -130 + R() * 215, h = top + 420 + R() * 40;
     const ex = (R() - 0.5) * 0.08, ey = R() * 6.283, sx = 60 + R() * 50, base = top - h;
-    if (z < 90 && Math.abs(x) < 230) continue;
+    if (z < 130 && Math.abs(x) < 230) continue;
     // where the leaning, bending blade really is at height yq (it drifts up to about 25 m from its base by the top)
     const at = (yq, o) => { const v = (yq - base) / h, off = (yq - base) * Math.sin(ex) + 7.2 * v * v * Math.cos(ex); o[0] = x + off * Math.sin(ey); o[1] = z + off * Math.cos(ey); return o; };
     let bad = false; const q = [0, 0];
@@ -201,7 +221,8 @@ export function buildMeadow(ctx, env, U, pathPts) {
     if (bad) continue;
     put(grass, [x, base, z], [ex, ey, 0], [sx, h, 60], null); }
   // colors for the plant instances that were not given one
-  for (const I of [stems, leaves, grass]) { for (let i = 0; i < I.count; i++) { _c.setHSL(0.24 + R() * 0.07, 0.45 + R() * 0.2, 0.22 + R() * 0.12); I.setColorAt(i, _c); } }
+  for (const I of [stems, leaves, grass]) { for (let i = 0; i < I.count; i++) { _c.setHSL(0.27 + R() * 0.06, 0.55 + R() * 0.2, 0.2 + R() * 0.1); I.setColorAt(i, _c); } }
+  for (let i = 0; i < grass.count; i++) grass.setColorAt(i, _c.setHSL(0.26 + R() * 0.07, 0.72, 0.22 + R() * 0.13));
   for (let i = 0; i < clover.count; i++) clover.setColorAt(i, _c.setRGB(1, 1, 1));
   for (const I of [petals, centers, fil, anth, stems, leaves, grass, nectar, clover]) { I.instanceMatrix.needsUpdate = true; if (I.instanceColor) I.instanceColor.needsUpdate = true; I.computeBoundingSphere(); }
   // anchors for find targets

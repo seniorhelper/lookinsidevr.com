@@ -1,200 +1,254 @@
-// Everyone in the colony: crowds walking on the comb, the queen and her court, a waggle dancer and her followers,
-// nurses, fanners, guards, foragers in the meadow and at the entrance, and Clover, the guide.
+// Everyone in the colony. Every bee has its own patch: before a bee is put anywhere, the space it can ever take
+// (a capsule, see bee.js) is reserved, so no two bees can touch. Bees on comb or board stand with their feet on it.
 import * as THREE from 'three';
-import { HIVE, HONEY, CORR_A, CORR_B } from './path.js';
-import { beeGeometry, shellGeometry, blurWingGeometry, foldedWingGeometry, beeMaterial, hairMaterial, foldedWingMaterial, blurWingMaterial, Swarm, wallWalker, flyer, poseMatrix } from './bee.js';
+import { HIVE, HONEY, CORR_A } from './path.js';
+import { beeGeometry, wingGeometry, beeMaterial, wingMaterial, Swarm, flyer, poseMatrix, CAP, QCAP, FOOT } from './bee.js';
 import { wingTexture, rng } from './tex.js';
 import { ADD_FOG } from './fx.js';
 
 const H = HIVE;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const LIP = 0.02;                                  // the cell rims: the soles of standing bees are here
+
+// ---- reserved space on a surface, in the surface's own two axes (a, b)
+function segDist(p, q) {   // p, q: [ax, ay, bx, by]
+  const pt = (x, y, s) => { const dx = s[2] - s[0], dy = s[3] - s[1], l = dx * dx + dy * dy; const t = l ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / l)) : 0; return Math.hypot(x - s[0] - dx * t, y - s[1] - dy * t); };
+  const cross = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  if (cross(p[0], p[1], p[2], p[3], q[0], q[1]) * cross(p[0], p[1], p[2], p[3], q[2], q[3]) < 0 && cross(q[0], q[1], q[2], q[3], p[0], p[1]) * cross(q[0], q[1], q[2], q[3], p[2], p[3]) < 0) return 0;
+  return Math.min(pt(p[0], p[1], q), pt(p[2], p[3], q), pt(q[0], q[1], p), pt(q[2], q[3], p));
+}
+class Patch {
+  constructor() { this.L = []; }
+  // center (a, b), heading (ha, hb), capsule; grow = how far the bee may shuffle. Returns false if taken.
+  take(a, b, ha, hb, cap = CAP, grow = 0, force = false) {
+    const s = [a + ha * (cap.ahead + grow), b + hb * (cap.ahead + grow), a - ha * (cap.back + grow), b - hb * (cap.back + grow)], r = cap.r + grow * 0.5;
+    if (!force && this.L.some(o => segDist(s, o.s) < r + o.r + 0.3)) return false;
+    this.L.push({ s, r }); return true;
+  }
+}
 
 export function buildActors(ctx, envIn, envOut, U, SUN, comb, meadow) {
   const R = rng(99);
-  const crowdGeo = beeGeometry({}), pollenGeo = beeGeometry({ pollen: true }), heroGeo = beeGeometry({ hero: true, pollen: true }), queenGeo = beeGeometry({ hero: true, queen: true });
-  const folded = foldedWingGeometry(false), blur = blurWingGeometry(9.6, 14), wTex = wingTexture(256);
-  const matIn = beeMaterial({ uTime: U.uTime, envMap: envIn, sun: SUN, fuzz: 0.4 }), matOut = beeMaterial({ uTime: U.uTime, envMap: envOut, sun: SUN, fuzz: 0.45 });
-  const wingIn = foldedWingMaterial(wTex, envIn), wingOut = foldedWingMaterial(wTex, envOut), blurMat = blurWingMaterial(U.uTime, 1);
+  const crowdGeo = beeGeometry({}), heroGeo = beeGeometry({ hero: true }), flyGeo = beeGeometry({ fly: true, pollen: true }), guideGeo = beeGeometry({ hero: true, soft: true, pollen: true, fly: true }),
+    standPollen = beeGeometry({ pollen: true }), queenGeo = beeGeometry({ hero: true, queen: true });
+  const wTex = wingTexture(256), folded = wingGeometry(), raised = wingGeometry({ fly: true }), queenWings = wingGeometry({ queen: true });
+  const matIn = beeMaterial({ uTime: U.uTime, envMap: envIn, sun: SUN, fuzz: 0.45 }), matOut = beeMaterial({ uTime: U.uTime, envMap: envOut, sun: SUN, fuzz: 0.5 });
+  const wm = (env, flap) => wingMaterial({ uTime: U.uTime, envMap: env, sun: SUN, map: wTex, flap });
+  const wingIn = wm(envIn, 0), wingOut = wm(envOut, 0), flapIn = wm(envIn, 0.16), flapOut = wm(envOut, 0.2);
   const group = new THREE.Group(); group.name = 'bees';
   const anchors = {}; const updaters = []; const swarms = [];
-  // soft contact shade under each bee that stands on a comb face, so the crowds sit on the wax instead of floating
   const shadeGeo = contactShadeGeometry(), shadeMat = contactShadeMaterial();
+  const newSwarm = (parts, max, name, parent) => { const s = new Swarm(parts, max, name); s.meshes[0].userData.cap = name === 'flying' ? { ahead: 4.6, back: 3.4, r: 7 } : name.startsWith('fan') ? { ahead: 4.6, back: 3.4, r: 7.4 } : CAP; (parent || group).add(s.group); swarms.push(s); return s; };
 
-  // ---- crowds walking on the hero comb faces, one swarm per corridor half
-  const faces = comb.faces;                                // [{corr, x, s}]
+  // ---- comb dwellers
+  const faces = comb.faces;                                // [{corr, x, s}]  0: A left, 1: A right, 2: B (x+), 3: B (x-)
+  const patch = faces.map(() => new Patch());
   const halves = [[-35, -135], [-135, -235], [-235, -335]];
-  const STOP_CLEAR = [['A', 27, -88], ['A', 45, -166], ['A', 61, -272], ['B', 66, -301], ['B', HONEY.y, HONEY.z]];   // rider eye at the in-hive stops
   const crowd = {};
   for (const corr of ['A', 'B']) for (let h = 0; h < 3; h++) {
-    const sw = new Swarm([{ geo: crowdGeo, mat: matIn }, { geo: folded, mat: wingIn }, { geo: shadeGeo, mat: shadeMat }], 140); sw.group.name = 'crowd' + corr + h; group.add(sw.group); swarms.push(sw);
-    sw.meshes[2].renderOrder = -1;   // the shade goes down before the see-through wings
-    crowd[corr + h] = sw;
-    const [z0, z1] = halves[h];
-    for (const f of faces.filter(q => q.corr === corr)) {
-      for (let k = 0; k < 56; k++) {
-        const y = H.CY0 + 8 + R() * (H.CY1 - H.CY0 - 16), z = z0 - 4 - R() * (z0 - z1 - 8), walker = R() < 0.35, mg = walker ? 1.45 : 1;
-        // keep the dance floor and the queen's spot open (their own bees are placed below); walkers wander, so they keep further off
-        if (corr === 'A' && f.s < 0 && Math.hypot(y - 46, z + 186) < 22 * mg) continue;
-        if (corr === 'B' && f.s < 0 && Math.hypot((y - 62) / 17, (z + 285) / 24) < mg) continue;
-        // and leave the comb right beside each stop clear, so the set piece reads and no crowd bee sits at the rider's elbow
-        if (STOP_CLEAR.some(c => c[0] === corr && Math.hypot((y - c[1]) / 13, (z - c[2]) / 20) < mg)) continue;
-        // the fanner line (far comb) and the wax builders (near comb) at the honey stop get their own patch of comb
-        if (corr === 'B' && f.s < 0 && Math.abs(y - HONEY.y) < 10 * mg && z > HONEY.z + 16 && z < HONEY.z + 64) continue;
-        if (corr === 'B' && f.s > 0 && Math.hypot((y - HONEY.y - 15) / 12, (z - HONEY.z - 22) / 14) < mg) continue;
-        if (walker) sw.add(wallWalker(f.x, f.s, y, z, [y - 14, y + 14, z - 20, z + 20], 0.7 + R() * 0.7, R));
-        else { const th = R() * 6.283; sw.add({ p: V(f.x + f.s * 3.0, y, z), f: V(0, Math.sin(th), Math.cos(th)), u: V(f.s, 0, 0), s: 0.92 + R() * 0.12, walk: R() < 0.3 ? 0.25 : 0 }); }
-      }
+    const g = new THREE.Group(); g.name = 'crowd' + corr + h; group.add(g);
+    const sw = newSwarm([{ geo: crowdGeo, mat: matIn }, { geo: folded, mat: wingIn }, { geo: shadeGeo, mat: shadeMat }], 48, 'crowd' + corr + h, g);
+    const star = newSwarm([{ geo: heroGeo, mat: matIn }, { geo: folded, mat: wingIn }, { geo: shadeGeo, mat: shadeMat }], 8, 'stars' + corr + h, g);
+    const fan = newSwarm([{ geo: crowdGeo, mat: matIn }, { geo: raised, mat: flapIn }, { geo: shadeGeo, mat: shadeMat }], 6, 'fan' + corr + h, g);
+    sw.meshes[2].renderOrder = star.meshes[2].renderOrder = fan.meshes[2].renderOrder = -1;
+    crowd[corr + h] = { group: g, sw, star, fan };
+  }
+  const half = z => (z > -135 ? 0 : z > -235 ? 1 : 2);
+  // a bee standing on face i at height y, distance z, heading th (0 = toward +z, PI/2 = straight up)
+  function onWall(i, y, z, th, o = {}) {
+    const f = faces[i], s = o.s || 0.96, ha = Math.sin(th), hb = Math.cos(th), shuffle = o.shuffle ? 1.0 : 0;
+    if (!patch[i].take(y, z, ha, hb, o.cap || CAP, shuffle, o.force)) return null;
+    const c = crowd[f.corr + half(z)], sw = o.fan ? c.fan : o.star ? c.star : c.sw;
+    const it = { p: V(f.x + f.s * (LIP - FOOT * s), y, z), f: V(0, ha, hb), u: V(f.s, 0, 0), s, walk: shuffle ? 0.7 : (o.walk || 0), y0: y, z0: z, th, ph: R() * 100 };
+    if (shuffle) it.fn = (b, t, dt, m) => { const a = b.th + Math.sin(t * 0.4 + b.ph) * 0.09, d = Math.sin(t * 0.55 + b.ph) * 0.9;
+      b.f.set(0, Math.sin(a), Math.cos(a)); b.p.y = b.y0 + Math.sin(b.th) * d; b.p.z = b.z0 + Math.cos(b.th) * d; poseMatrix(m, b.p, b.f, b.u, b.s); };
+    return sw.add(it);
+  }
+  const UPW = Math.PI / 2, DOWN = -Math.PI / 2, FWD = 0, BACK = Math.PI;
+
+  // the queen and her court (face 3): she is bigger, wears a little crown, and stays put but for a slow drift that her
+  // court shares. The court stands round her facing in, leaving the side toward the rider open so she is in plain view.
+  const QS = 1.25, qth = Math.atan2(0.8, -0.6), qf3 = faces[3];
+  const qfa = V(0, Math.sin(qth), Math.cos(qth));
+  // (MY, MZ) is the middle of her long body; her origin is a little way toward the head from there
+  const MY = 62, MZ = -272, QY = MY + qfa.y * 3.6, QZ = MZ + qfa.z * 3.6;
+  patch[3].take(QY, QZ, qfa.y, qfa.z, { ahead: QCAP.ahead * QS, back: QCAP.back * QS, r: QCAP.r * QS + 1.2 }, 0, true);
+  const court = [], qsa = V(0, qfa.z, -qfa.y);
+  // facing her from her far side, her head and her tail: the side toward the rider is left open, so all of her shows
+  for (const [al, ax, sd] of [[9, 0, -1], [-2, 0, -1], [-13, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+    const ay = MY + qfa.y * al, az = MZ + qfa.z * al, dy = qsa.y * sd + qfa.y * ax, dz = qsa.z * sd + qfa.z * ax, th = Math.atan2(-dy, -dz);
+    for (let rr = sd ? 14.5 : 20; rr < 34; rr += 0.4) {
+      const y = ay + dy * rr, z = az + dz * rr, it = onWall(3, y, z, th, { s: 0.9, walk: 0.3 });
+      if (it) { court.push({ it, sw: crowd.B2.sw, y, z }); break; }
     }
   }
-  // nurses at the brood stop: heads down into cells, abdomens sticking out
-  // (kept above and below the rider's line, bodies angled down into the cells)
-  for (let k = 0; k < 10; k++) { const f = faces[k % 2], y = (k % 4 < 2 ? 36 : 84) + R() * 6, z = -258 - R() * 30, a = 0.75;
-    const fw = V(-f.s * Math.cos(a), -Math.sin(a) * 0.6, (R() - 0.5) * 0.3).normalize();
-    crowd.A2.add({ p: V(f.x + f.s * 5.2, y, z), f: fw, u: V(f.s * Math.sin(a), Math.cos(a), 0).normalize(), s: 0.95 }); }
-  // trophallaxis near the entrance: pairs face to face sharing nectar
-  for (let k = 0; k < 3; k++) { const f = faces[1], y = 30 + k * 9, z = -60 - k * 14; crowd.A0.add({ p: V(f.x + f.s * 3, y, z), f: V(0, 0, -1), u: V(f.s, 0, 0) }); crowd.A0.add({ p: V(f.x + f.s * 3, y, z - 13.2), f: V(0, 0, 1), u: V(f.s, 0, 0) }); }
-  anchors.nurse = V(faces[0].x + 8, 62, -272);
-  // guards on the landing board near the slot, facing out
-  const guards = new Swarm([{ geo: crowdGeo, mat: matOut }, { geo: folded, mat: wingOut }], 12); guards.group.name = 'guards'; group.add(guards.group); swarms.push(guards);
-  for (let k = 0; k < 9; k++) { const x = -70 + k * 17.5 + (R() - 0.5) * 6, z = 8 + R() * 14; if (Math.abs(x - CORR_A) < 11 || Math.abs(x - CORR_B) < 11) continue;
-    guards.add({ p: V(x, 3.0, z), f: V((R() - 0.5) * 0.4, 0, 1).normalize(), u: V(0, 1, 0), walk: 0.15 }); }
-  anchors.guard = V(-51, 4, 15);
-
-  // ---- the queen and her retinue (comb 1, corridor B)
-  const QX = 49 - H.CT / 2, qp = V(QX - 3.4, 62, -285);
-  const queen = new THREE.Mesh(queenGeo, beeMaterial({ uTime: U.uTime, envMap: envIn, sun: SUN, hero: true, fuzz: 0.45 })); queen.name = 'queen'; group.add(queen);
-  const qWing = new THREE.Mesh(foldedWingGeometry(true), wingIn); queen.add(qWing);
-  const qState = { th: Math.PI * 0.55, y: qp.y, z: qp.z };
-  const qm = new THREE.Matrix4(), qf = V(0, 0, 1), qu = V(-1, 0, 0), qpos = V();
-  const retinue = [];
-  for (let k = 0; k < 10; k++) retinue.push(crowd.B2.add({ p: V(QX - 3, 0, 0), f: V(0, 0, 1), u: V(-1, 0, 0), walk: 0.3, ring: k / 10 * 6.283 + (R() - 0.5) * 0.3, rr: 14 + R() * 1.5, m: new THREE.Matrix4() }));
-  updaters.push((dt, t) => {
-    // she wanders very slowly, checking cells; her court stays in a ring, heads toward her
-    qState.th += Math.sin(t * 0.13) * 0.05 * dt; const sp = 0.35 * (0.5 + 0.5 * Math.sin(t * 0.21));
-    qState.y = qp.y + Math.sin(t * 0.05) * 4; qState.z = qp.z + Math.sin(t * 0.037) * 5;
-    qf.set(0, Math.sin(qState.th + Math.sin(t * 0.3) * 0.15), Math.cos(qState.th + Math.sin(t * 0.3) * 0.15)); qpos.set(qp.x, qState.y, qState.z);
-    poseMatrix(qm, qpos, qf, qu, 1.0); queen.matrix.copy(qm); queen.matrixWorldNeedsUpdate = true; void sp;
-    for (const r of retinue) { if (!r) continue; const a = r.ring + Math.sin(t * 0.09 + r.ring) * 0.15; r.p.set(QX - 3, qState.y + Math.sin(a) * r.rr * 0.66, qState.z + Math.cos(a) * r.rr);
-      r.f.set(0, qState.y - r.p.y, qState.z - r.p.z).normalize(); poseMatrix(r.m, r.p, r.f, r.u, 1); crowd.B2.im.setMatrixAt(r.i, r.m); }
-    crowd.B2.im.instanceMatrix.needsUpdate = true;
-  });
+  // nobody else stands between the rider and the queen
+  for (const [y, z, r] of [[46, -291, 11], [38, -272, 10], [66, -293, 9], [56, -296, 9]]) patch[3].take(y, z, 1, 0, { ahead: 0, back: 0, r }, 0, true);
+  const queen = new THREE.Mesh(queenGeo, beeMaterial({ uTime: U.uTime, envMap: envIn, sun: SUN, fuzz: 0.5 })); queen.name = 'queen'; queen.userData.cap = QCAP; group.add(queen);
+  queen.add(new THREE.Mesh(queenWings, wingIn)); queen.children[0].name = 'queen-wings';
+  const qpos = V(qf3.x + qf3.s * (LIP - FOOT * QS), QY, QZ), qu = V(qf3.s, 0, 0), qm = new THREE.Matrix4();
   queen.matrixAutoUpdate = false;
+  updaters.push((dt, t) => {
+    const dy = Math.sin(t * 0.17) * 0.7, dz = Math.sin(t * 0.11) * 0.7;
+    qpos.y = QY + dy; qpos.z = QZ + dz; poseMatrix(qm, qpos, qfa, qu, QS); queen.matrix.copy(qm); queen.matrixWorldNeedsUpdate = true;
+    for (const c of court) { c.it.p.y = c.y + dy; c.it.p.z = c.z + dz; poseMatrix(qm, c.it.p, c.it.f, c.it.u, c.it.s); c.sw.im.setMatrixAt(c.it.i, qm); c.sw.im.instanceMatrix.needsUpdate = true; }
+  });
   anchors.queen = queen;
 
-  // ---- buzzing bees (body + soft wing-beat discs). Outside: meadow foragers, entrance traffic, entrance fanners and two
-  // foragers that fly along with the rider. Inside (its own swarm, so each side is hidden while the rider is on the other):
-  // the fanners at the honey stop and the waggle dancer.
-  const buzz = new Swarm([{ geo: pollenGeo, mat: matOut }, { geo: blur, mat: blurMat }], 80); buzz.group.name = 'buzz'; group.add(buzz.group); swarms.push(buzz);
-  const buzzIn = new Swarm([{ geo: crowdGeo, mat: matIn }, { geo: blur, mat: blurMat }], 12); buzzIn.group.name = 'buzzIn'; group.add(buzzIn.group); swarms.push(buzzIn);
-  // meadow loops around flowers (kept away from the ride path)
-  const fl = meadow.flowers;
-  for (let k = 0; k < 18; k++) { const F = fl[(k * 7 + 3) % fl.length]; buzz.add(flyer(V(F.c.x, F.c.y + F.r * 0.5 + 8, F.c.z), V(F.r * 0.9 + 12, 4, F.r * 0.9 + 12), (R() < 0.5 ? -1 : 1) * (0.09 + R() * 0.07), R() * 6.283, 0.95)); }
-  // entrance traffic: slow wide loops in front of the hive, left and right of the landing path
-  for (let k = 0; k < 12; k++) { const sx = k % 2 ? -1 : 1; buzz.add(flyer(V(sx * (110 + R() * 60), 40 + R() * 60, 70 + R() * 90), V(30 + R() * 30, 10, 25 + R() * 25), (R() < 0.5 ? -1 : 1) * (0.1 + R() * 0.06), R() * 6.283, 0.95)); }
-  // fanners: at the entrance, facing in, and on the comb beside the honey stop
-  for (let k = 0; k < 6; k++) { const x = 95 + k * 14, z = 4 + (k % 2) * 6; buzz.add({ p: V(x, 3.0, z), f: V(0, 0, -1), u: V(0, 1, 0), walk: 0 }); }
-  for (let k = 0; k < 6; k++) { const x = -95 - k * 14, z = 4 + (k % 2) * 6; buzz.add({ p: V(x, 3.0, z), f: V(0, 0, -1), u: V(0, 1, 0), walk: 0 }); }
-  // honey stop: one tidy line of fanners on the far comb, ahead and to the left, all facing the same way (seen
-  // edge-on, their wing blur stays a soft haze instead of a wall of discs beside the rider)
-  for (let k = 0; k < 5; k++) { const f = faces[3], y = HONEY.y + (k % 2 ? 4 : -3), z = HONEY.z + 24 + k * 7.5;
-    buzzIn.add({ p: V(f.x + f.s * 3.0, y, z), f: V(0, -0.2, -1).normalize(), u: V(f.s, 0, 0), walk: 0 }); }
-  anchors.fanner = V(faces[3].x - 3, HONEY.y, HONEY.z + 31.5);
-  anchors.fanOut = V(110, 4, 6);
-  // the waggle dancer on comb 0's left face (corridor A), with followers
-  const DX = -H.CT / 2, dc = V(DX - 3.0, 46, -186), ang = 40 * Math.PI / 180;      // run points 40 degrees right of straight up
-  const dUp = V(0, Math.cos(ang), -Math.sin(ang));   // on this face (normal -x), "right" of up for a viewer in the corridor is -z
+  // the waggle dancer on face 1, with followers facing her
+  const DF = faces[1], dS = 1.0, dc = V(DF.x + DF.s * (LIP - FOOT * dS), 46, -181), ang = 40 * Math.PI / 180;
+  const dUp = V(0, Math.cos(ang), -Math.sin(ang));   // on this face "right" of up, seen from the corridor, is -z
   const dSide = V(0, Math.sin(ang), Math.cos(ang));
-  const dpos = V(), dfw = V();
-  function dancePos(t, out, fw) {
-    const T = 11, c = ((t % T) + T) % T, L = 10, half = L / 2;
-    if (c < 2.5 || (c >= 5.5 && c < 8)) { const k = (c < 2.5 ? c : c - 5.5) / 2.5, w = Math.sin(k * 2.5 * 2 * Math.PI * 2.0) * 0.55;
-      out.copy(dc).addScaledVector(dUp, -half + k * L).addScaledVector(dSide, w); fw.copy(dUp).addScaledVector(dSide, Math.cos(k * 31.4) * 0.22).normalize(); return 1; }
-    const right = c < 5.5, k = (right ? c - 2.5 : c - 8) / 3, a = k * Math.PI, rr = 3.6, sd = right ? 1 : -1;
-    const cy = half - k * 0 ; void cy;
-    // semicircle from the top of the run back down to the bottom, on one side then the other
-    out.copy(dc).addScaledVector(dUp, Math.cos(a) * half).addScaledVector(dSide, Math.sin(a) * rr * sd);
-    fw.copy(dUp).multiplyScalar(-Math.sin(a) * half).addScaledVector(dSide, Math.cos(a) * rr * sd).normalize(); return 0;
+  const dpos = V(0, 0, 0), dfw = V(0, 0, 0);
+  function dancePos(t, out, fw) {   // a waggle run up the middle, a turn back down one side, another run, the other side
+    const T = 12, c = ((t % T) + T) % T, half = 2.8, rr = 2.2, n = Math.floor(c / 3), k = (c % 3) / 3, right = n < 2 ? 1 : -1;
+    if (n % 2 === 0) { const w = Math.sin(k * Math.PI * 2 * 5) * 0.4 * Math.sin(k * Math.PI);
+      out.copy(dc).addScaledVector(dUp, -half + k * 2 * half).addScaledVector(dSide, w); if (fw) fw.copy(dUp).addScaledVector(dSide, Math.cos(k * Math.PI * 10) * 0.16 * Math.sin(k * Math.PI)).normalize(); return; }
+    const a = k * Math.PI; out.copy(dc).addScaledVector(dUp, Math.cos(a) * half).addScaledVector(dSide, Math.sin(a) * rr * right);
+    if (fw) { fw.copy(dUp).multiplyScalar(-Math.sin(a) * half).addScaledVector(dSide, Math.cos(a) * rr * right).normalize();
+      // she swings round at both ends instead of snapping
+      const e = Math.min(1, k / 0.18, (1 - k) / 0.18); fw.multiplyScalar(e).addScaledVector(dUp, (1 - e) * (k < 0.5 ? 0.9 : 0.9)).addScaledVector(dSide, (1 - e) * right * (k < 0.5 ? 0.45 : -0.45)).normalize(); }
   }
-  const followers = [];
-  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + 0.4; followers.push(crowd.A1.add({ p: dc.clone(), f: V(0, 1, 0), u: V(-1, 0, 0), walk: 0.4, a, rr: 11 + (k % 2) * 2 })); }
-  const tmpM = new THREE.Matrix4();
-  buzzIn.add({ p: dc.clone(), f: dUp.clone(), u: V(-1, 0, 0), s: 1, walk: 0.8, fn: (o, t, dt, m) => { dancePos(t, dpos, dfw); o.p.copy(dpos); o.f.copy(dfw); poseMatrix(m, o.p, o.f, o.u, o.s); } });
-  updaters.push((dt, t) => { dancePos(t - 0.8, dpos, dfw);
-    for (const fo of followers) { if (!fo) continue; const a = fo.a + Math.sin(t * 0.2 + fo.a) * 0.2; fo.p.copy(dc).addScaledVector(dUp, Math.cos(a) * fo.rr).addScaledVector(dSide, Math.sin(a) * fo.rr * 0.8);
-      fo.f.subVectors(dpos, fo.p); fo.f.x = 0; fo.f.normalize(); poseMatrix(tmpM, fo.p, fo.f, fo.u, 1); crowd.A1.im.setMatrixAt(fo.i, tmpM); }
-    crowd.A1.im.instanceMatrix.needsUpdate = true; });
+  patch[1].take(dc.y, dc.z, 1, 0, { ahead: 0, back: 0, r: 11.8 }, 0, true);
+  const dancer = crowd.A1.star.add({ p: dc.clone(), f: dUp.clone(), u: V(DF.s, 0, 0), s: dS, walk: 0.8, fn: (o, t, dt, m) => { dancePos(t, o.p, o.f); poseMatrix(m, o.p, o.f, o.u, o.s); } });
+  void dancer;
+  for (const a of [-96, -46, 6, 58]) { const q = a * Math.PI / 180, y = dc.y + (dUp.y * Math.cos(q) + dSide.y * Math.sin(q)) * 21.4, z = dc.z + (dUp.z * Math.cos(q) + dSide.z * Math.sin(q)) * 21.4;
+    onWall(1, y, z, Math.atan2(dc.y - y, dc.z - z), { walk: 0.35, force: true }); }
   anchors.dancer = new THREE.Object3D(); group.add(anchors.dancer);
-  updaters.push(() => { anchors.dancer.position.copy(dpos); anchors.dancer.updateMatrixWorld(); });
-  // faint glowing trace of the figure eight on the comb
-  { const pts = [], P = V(), F = V(); for (let i = 0; i <= 160; i++) { dancePos(i / 160 * 11, P, F); pts.push(P.clone().setX(DX - 0.9)); }
-    const pos = [], al = []; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const tn = V().subVectors(b, a).normalize(); const nn = V(-1, 0, 0).cross(tn).normalize();
-      pos.push(...pts[i].clone().addScaledVector(nn, 0.3).toArray(), ...pts[i].clone().addScaledVector(nn, -0.3).toArray()); al.push(i / 160, i / 160); }
+  updaters.push((dt, t) => { dancePos(t, dpos); anchors.dancer.position.copy(dpos); anchors.dancer.updateMatrixWorld(); });
+  // her path, a dotted figure of eight (drawn large so it shows around her), brightening where she just passed
+  { const pts = [], P = V(0, 0, 0); for (let i = 0; i <= 240; i++) { dancePos(i / 240 * 12, P); P.sub(dc).multiplyScalar(3.8).add(dc); pts.push(P.clone().setX(DF.x + DF.s * (LIP + 0.14))); }
+    const pos = [], al = []; let len = 0; for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; const tn = V(0, 0, 0).subVectors(b, a).normalize(); const nn = V(-1, 0, 0).cross(tn).normalize();
+      len += pts[i].distanceTo(a); pos.push(...pts[i].clone().addScaledVector(nn, 0.6).toArray(), ...pts[i].clone().addScaledVector(nn, -0.6).toArray()); al.push(i / 240, len, i / 240, len); }
     const idx = []; for (let i = 0; i < pts.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(al, 1)); g.setIndex(idx);
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true, side: THREE.DoubleSide, fog: true,
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(al, 2)); g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
       uniforms: { ...THREE.UniformsLib.fog, uTime: U.uTime },
-      vertexShader: `attribute float aT; varying float vT;
+      vertexShader: `attribute vec2 aT; varying vec2 vT;
 #include <common>
 #include <fog_pars_vertex>
 void main(){ vT = aT; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-      fragmentShader: `uniform float uTime; varying float vT;
+      fragmentShader: `uniform float uTime; varying vec2 vT;
 #include <common>
 #include <fog_pars_fragment>
-void main(){ float head = fract(uTime / 11.0); float d = fract(head - vT); float a = 0.04 + 0.2 * exp(-d * 9.0); gl_FragColor = vec4(vec3(1.0, 0.8, 0.4) * a, a);   // a soft glow that follows the dancer once per 11 s circuit
+void main(){ float head = fract(uTime / 12.0); float d = fract(head - vT.x); float dash = smoothstep(0.1, 0.3, abs(fract(vT.y / 2.6) - 0.5));
+  float a = (0.7 + 0.3 * exp(-d * 6.0)) * dash; gl_FragColor = vec4(mix(vec3(0.5, 0.08, 0.0), vec3(0.95, 0.3, 0.01), exp(-d * 6.0)), a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
-${ADD_FOG}
+#include <fog_fragment>
 }` });
-    const tr = new THREE.Mesh(g, m); tr.name = 'dance-trace'; tr.renderOrder = 2; group.add(tr); anchors.trace = tr; }
+    const tr = new THREE.Mesh(g, m); tr.name = 'dance-trace'; tr.renderOrder = -1; group.add(tr); anchors.trace = tr; }
 
-  // ---- still bees outside: foragers resting on flowers, walking in on the landing board with pollen
-  const still = new Swarm([{ geo: pollenGeo, mat: matOut }, { geo: folded, mat: wingOut }], 40); still.group.name = 'still'; group.add(still.group); swarms.push(still);
-  for (let k = 0; k < 10; k++) { const F = fl[(k * 5 + 1) % fl.length]; const a = R() * 6.283; still.add({ p: V(F.c.x + Math.cos(a) * F.r * 0.45, F.c.y + F.r * 0.12 + 3, F.c.z + Math.sin(a) * F.r * 0.45), f: V(-Math.cos(a), 0, -Math.sin(a)), u: V(0, 1, 0), walk: 0.3 }); }
-  // the forager sharing the hero flower with us (close look at compound eyes and pollen baskets)
-  const hf = fl[0]; const forager = still.add({ p: V(hf.c.x - 6, hf.c.y + 5.6, hf.c.z - 11), f: V(0.6, -0.1, 0.8).normalize(), u: V(0, 1, 0), walk: 0.35, s: 1 });
-  anchors.forager = forager.p.clone().add(V(0, 1, 0));
-  for (let k = 0; k < 9; k++) { const x = (k % 2 ? CORR_A : CORR_B) + (R() - 0.5) * 14 + (k % 2 ? -16 : 16), z = 22 + k * 5;
-    const w = wallWalker(0, 1, 0, 0, [0, 0, 0, 0], 0, R); w.p.set(x, 3.0, z); w.x0 = x; w.z0 = z; w.ph = R() * 100;
-    w.fn = (o, t, dt, m) => { const c = ((t * 0.05 + o.ph) % 1); o.p.set(o.x0 + Math.sin(t * 0.3 + o.ph) * 2, 3.0, o.z0 - c * 40); o.f.set(Math.cos(t * 0.3 + o.ph) * 0.1, 0, -1).normalize(); o.u.set(0, 1, 0);
-      const fade = Math.min(1, c * 6, (1 - c) * 6); poseMatrix(m, o.p, o.f, o.u, 0.05 + 0.95 * fade); };
-    w.walk = 1; still.add(w); }
-  anchors.pollenLand = V(-44, 4, 40);
+  // set pieces at the stops (reserved before the crowd), and clear comb where the subject of a stop is
+  const clear = (i, y, z, r) => patch[i].take(y, z, 1, 0, { ahead: 0, back: 0, r }, 0, true);
+  // stop 3, bee bread: two workers looking at it
+  onWall(0, 47, -101, DOWN, { star: true, shuffle: true }); onWall(0, 31, -118, FWD, { star: true }); clear(0, 31, -100, 7);
+  // stop 4, the nursery: nurses round a patch of larvae
+  onWall(0, 74, -287, DOWN, { star: true, shuffle: true }); onWall(0, 46, -285, UPW, { star: true, shuffle: true }); onWall(0, 60, -304, FWD, { star: true }); clear(0, 60, -286, 8);
+  // two pairs sharing nectar mouth to mouth near the entrance
+  onWall(1, 46, -52, BACK, {}); onWall(1, 46, -71.5, FWD, {});
+  // stop 7: a row of fanners ahead on the left, and wax builders up on the right
+  for (const [y, z] of [[49, -139], [67, -134], [33, -133], [58, -111], [40, -111]]) onWall(3, y, z, BACK, { fan: true, cap: { ahead: 4.6, back: 3.4, r: 7.4 }, force: true });
+  anchors.fanner = V(faces[3].x - 3, 49, -139);
+  for (const [y, z, star] of [[60, -141, 1], [63, -130, 0], [58, -119, 1], [81, -135, 0], [83, -123, 0]]) onWall(2, y, z, UPW, { star: !!star, shuffle: true });
+  clear(3, 40, -150, 6);
 
-  // ---- Clover, the guide (hero detail, fur shells, soft wing blur)
+  // the crowd: a few calm bees on each stretch of comb, never near the rider's elbow at a stop
+  const STOP_CLEAR = [['A', 27, -88], ['A', 45, -166], ['A', 61, -272], ['B', 66, -301], ['B', HONEY.y, HONEY.z]];
+  const want = 9;
+  for (let i = 0; i < 4; i++) { const f = faces[i];
+    for (let h = 0; h < 3; h++) { const [z0, z1] = halves[h]; let put = 0;
+      for (let k = 0; k < 400 && put < want; k++) {
+        const y = H.CY0 + 10 + Math.pow(R(), 1.35) * (H.CY1 - H.CY0 - 24), z = z0 - 2 - R() * (z0 - z1 - 4);
+        if (z < H.CZ1 + 11 || z > H.CZ0 - 11) continue;
+        if (STOP_CLEAR.some(c => c[0] === f.corr && Math.hypot((y - c[1]) / (c[0] === 'B' ? 24 : 17), (z - c[2]) / 26) < 1)) continue;
+        // heads mostly up or down the comb, with some variety
+        const th = (R() < 0.5 ? UPW : R() < 0.5 ? DOWN : R() < 0.5 ? FWD : BACK) + (R() - 0.5) * 1.1;
+        if (onWall(i, y, z, th, { s: 0.9 + R() * 0.1, shuffle: R() < 0.35 })) put++;
+      }
+    }
+  }
+  anchors.nurse = V(faces[0].x + 4, 62, -287);
+
+  // ---- on the landing board (feet at y = 0)
+  const board = new Patch(), BY = -FOOT;
+  const onBoard = (sw, x, z, th, o = {}) => { const ha = Math.sin(th), hb = Math.cos(th); if (!board.take(x, z, ha, hb, o.cap || CAP, o.shuffle ? 1 : 0, o.force)) return null;
+    const it = { p: V(x, BY, z), f: V(ha, 0, hb), u: V(0, 1, 0), walk: o.shuffle ? 0.7 : (o.walk || 0), x0: x, z0: z, th, ph: R() * 100 };
+    if (o.shuffle) it.fn = (b, t, dt, m) => { const a = b.th + Math.sin(t * 0.4 + b.ph) * 0.1, d = Math.sin(t * 0.5 + b.ph) * 0.9; b.f.set(Math.sin(a), 0, Math.cos(a)); b.p.x = b.x0 + Math.sin(b.th) * d; b.p.z = b.z0 + Math.cos(b.th) * d; poseMatrix(m, b.p, b.f, b.u, 1); };
+    return sw.add(it); };
+  const guards = newSwarm([{ geo: heroGeo, mat: matOut }, { geo: folded, mat: wingOut }, { geo: shadeGeo, mat: shadeMat }], 8, 'guards');
+  const still = newSwarm([{ geo: standPollen, mat: matOut }, { geo: folded, mat: wingOut }, { geo: shadeGeo, mat: shadeMat }], 16, 'landing');
+  const fanOut = newSwarm([{ geo: crowdGeo, mat: matOut }, { geo: raised, mat: flapOut }, { geo: shadeGeo, mat: shadeMat }], 12, 'fanout');
+  for (const [x, z, th] of [[-38, 13, 0.25], [-7, 12, -0.3], [7, 24, 0.2], [-62, 18, 0.1], [46, 15, -0.2], [64, 25, 0.1]]) onBoard(guards, x, z, th, { walk: 0.12 });
+  anchors.guard = V(-38, 4, 15);
+  for (let k = 0; k < 5; k++) for (const sx of [-1, 1]) onBoard(fanOut, sx * (95 + k * 18), 17, BACK, { cap: { ahead: 4.6, back: 3.4, r: 7.4 } });
+  anchors.fanOut = V(113, 4, 17);
+  for (const [x, z] of [[-44, 42], [-60, 56], [-4, 46], [5, 62], [60, 55], [74, 34], [-80, 33], [86, 58], [-42, 62]]) onBoard(still, x, z, BACK + (R() - 0.5) * 0.7, { shuffle: true });
+  anchors.pollenLand = V(-44, 4, 42);
+
+  // ---- bees in the air: meadow foragers, entrance traffic and (added by world.js) two that keep the rider company
+  const buzz = newSwarm([{ geo: flyGeo, mat: matOut }, { geo: raised, mat: flapOut }], 60, 'flying');
+  const fl = meadow.flowers;
+  for (let k = 1; k <= 20; k++) { const F = fl[(k * 7 + 3) % fl.length]; if (F === fl[0]) continue;
+    buzz.add(flyer(V(F.c.x, F.c.y + F.r * 0.5 + 9, F.c.z), V(F.r * 0.5 + 6, 3, F.r * 0.5 + 6), (R() < 0.5 ? -1 : 1) * (0.14 + R() * 0.08), R() * 6.283, 0.95)); }
+  // entrance traffic: each on its own height, so the loops can never meet
+  for (let k = 0; k < 10; k++) { const sx = k % 2 ? -1 : 1, i = k >> 1; buzz.add(flyer(V(sx * (118 + i * 9), 30 + i * 19, 86 + (i % 3) * 30), V(34, 3, 30), sx * (0.1 + i * 0.012), i * 1.3, 0.95)); }
+
+  // ---- the forager sharing the hero flower: her own feet are placed exactly on the petals
+  meadow.group.updateMatrixWorld(true);
+  const hf = fl[0], ray = new THREE.Raycaster(), DN = V(0, -1, 0), solid = meadow.group.children.filter(o => o.name === 'petals' || o.name === 'centers');
+  const down = (x, z) => { ray.set(V(x, hf.c.y + 60, z), DN); const hit = ray.intersectObjects(solid, false)[0]; return hit ? hit.point.y : null; };
+  const feet = [[3.15, -4.3], [3.85, -1.0], [3.55, 2.7], [-3.15, -4.3], [-3.85, -1.0], [-3.55, 2.7]];
+  const ff = V(0.93, 0, 0.36).normalize(), fm = new THREE.Matrix4(), w = V(0, 0, 0);
+  // try places round the near side of the flower and keep the flattest one
+  let best = null;
+  for (let a = -75; a <= 25; a += 10) for (let d = 7; d <= 15; d += 2) {
+    const q = a * Math.PI / 180, c = V(hf.c.x + Math.cos(q) * d, 0, hf.c.z + Math.sin(q) * d); poseMatrix(fm, c, ff, V(0, 1, 0), 1);
+    const h = feet.map(([x, z]) => { w.set(x, 0, z).applyMatrix4(fm); return down(w.x, w.z); });
+    if (h.some(v => v === null)) continue;
+    let top = Math.max(...h); for (const z of [-5, -2, 1, 4, 6.5]) { w.set(0, 0, z).applyMatrix4(fm); const v = down(w.x, w.z); if (v !== null) top = Math.max(top, v - 0.3); }
+    const spread = top - Math.min(...h); if (!best || spread < best.spread) best = { spread, c, top };
+  }
+  const fp = best ? best.c : V(hf.c.x + 9, 0, hf.c.z - 6); fp.y = (best ? best.top : hf.c.y + 4) - FOOT; poseMatrix(fm, fp, ff, V(0, 1, 0), 1);
+  const surf = (x, z) => { w.set(x, 0, z).applyMatrix4(fm); const v = down(w.x, w.z); return v === null ? fp.y + FOOT : v; };
+  const forGeo = beeGeometry({ hero: true, pollen: true, footY: (x, z) => surf(x, z) - fp.y + 0.05 });
+  const forager = new THREE.Mesh(forGeo, matOut); forager.name = 'forager'; forager.userData.cap = CAP; forager.add(new THREE.Mesh(folded, wingOut)); forager.children[0].name = 'forager-wings';
+  forager.matrixAutoUpdate = false; forager.matrix.copy(fm); forager.matrixWorldNeedsUpdate = true; group.add(forager);
+  anchors.forager = fp.clone().add(V(0, 1, 0));
+
+  // ---- Clover, the guide
   const guide = new THREE.Group(); guide.name = 'guide-clover';
-  const gBody = new THREE.Mesh(heroGeo, beeMaterial({ uTime: U.uTime, envMap: envOut, sun: SUN, hero: true, fuzz: 0.5 }));
-  const shells = new THREE.Mesh(shellGeometry(heroGeo, 5, 0.13), hairMaterial({ envMap: envOut, sun: SUN }));
-  const gWing = new THREE.Mesh(blur, blurMat);
-  guide.add(gBody, shells, gWing); group.add(guide);
-  return { group, swarms, updaters, anchors, guide, queen, guards, matIn, matOut, wingIn, wingOut, heroGeo, blur, blurMat, crowd, buzz, buzzIn, still };
+  const gBody = new THREE.Mesh(guideGeo, beeMaterial({ uTime: U.uTime, envMap: envOut, sun: SUN, fuzz: 0.55 })); gBody.name = 'clover-body';
+  const gWing = new THREE.Mesh(raised, wm(envOut, 0.05)); gWing.name = 'clover-wings';
+  guide.add(gBody, gWing); group.add(guide);
+  // each stretch of comb is culled on its own, so bees behind you cost nothing
+  for (const s of swarms) if (s.group.name !== 'flying') for (const m of s.meshes) { if (!m.count) { m.visible = false; continue; } m.computeBoundingSphere(); m.boundingSphere.radius += 14; m.frustumCulled = true; }
+  return { group, swarms, updaters, anchors, guide, queen, guards, forager, matIn, matOut, wingIn, wingOut, wingTex: wTex, crowd, buzz, still, fanOut };
 }
 
-// ---- contact shade: a soft dark oval on the comb under a standing bee. It floats about 0.2 m clear of the raised cell rims (no
-// z-fighting), only shows when the bee's back faces straight out of a comb face (bees tilted head-first into cells get
-// none), and fades with the fog instead of turning fog colored.
+// ---- contact shade: a soft oval under the feet of a standing bee, so it sits on the wax instead of floating
 function contactShadeGeometry() {
-  const g = new THREE.PlaneGeometry(8.5, 15, 1, 1); g.rotateX(-Math.PI / 2); g.translate(0, -2.55, 0.6); return g;
+  const g = new THREE.PlaneGeometry(8.5, 14, 1, 1); g.rotateX(-Math.PI / 2); g.translate(0, FOOT + 0.04, -0.6); return g;
 }
 function contactShadeMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsLib.fog }, fog: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-    vertexShader: `varying vec2 vUv; varying float vK;
+    vertexShader: `varying vec2 vUv;
 #include <common>
 #include <fog_pars_vertex>
-void main(){ vUv = uv; vec4 p = vec4(position, 1.0); vec3 n = vec3(1.0, 0.0, 0.0);
+void main(){ vUv = uv; vec4 p = vec4(position, 1.0);
 #ifdef USE_INSTANCING
-  p = instanceMatrix * p; n = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * vec3(0.0, 1.0, 0.0));
+  p = instanceMatrix * p;
 #endif
-  vK = smoothstep(0.9, 0.98, abs(n.x));
   vec4 mvPosition = modelViewMatrix * p; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-    fragmentShader: `varying vec2 vUv; varying float vK;
+    fragmentShader: `varying vec2 vUv;
 #include <common>
 #include <fog_pars_fragment>
-void main(){ vec2 q = (vUv - 0.5) * 2.0; float r = length(q); float a = 1.0 - smoothstep(0.15, 1.0, r); a = a * a * 0.4 * vK;
+void main(){ vec2 q = (vUv - 0.5) * 2.0; float a = 1.0 - smoothstep(0.2, 1.0, length(q)); a *= 0.34;
 #ifdef USE_FOG
 #ifdef FOG_EXP2
   a *= exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
@@ -202,8 +256,7 @@ void main(){ vec2 q = (vUv - 0.5) * 2.0; float r = length(q); float a = 1.0 - sm
   a *= 1.0 - smoothstep( fogNear, fogFar, vFogDepth );
 #endif
 #endif
-  if (a < 0.004) discard;
-  gl_FragColor = vec4(0.03, 0.012, 0.0, a);
+  gl_FragColor = vec4(0.12, 0.045, 0.0, a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
