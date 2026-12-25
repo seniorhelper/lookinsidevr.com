@@ -46,14 +46,15 @@ function phoneMap(ctx, w, h) {
 
 // Every world id the play page accepts, in menu order (?w= is checked against this list before it is used in an import path).
 // Module-only worlds (no classic entry below) show a "still being built" card until js/worlds/<id>/world.js exists.
-// `look` marks two looks of the same ride (id reef = Realistic, id ocean = Cartoon): menus list it once, the start card shows a switch.
+// `look` marks two looks of the same ride (same page, for example id reef = Realistic, id ocean = Cartoon): menus list it once, the start card shows a switch.
 export const WORLD_LIST = [
   { id: 'body', short: 'Human Body', page: '/human-body/' },
   { id: 'tree', short: 'Tree', page: '/inside-a-tree/' },
   { id: 'volcano', short: 'Volcano', page: '/inside-a-volcano/' },
   { id: 'phone', short: 'Smartphone', page: '/inside-a-smartphone/' },
   { id: 'ant', short: 'Ant Colony', page: '/inside-an-ant-colony/' },
-  { id: 'bee', short: 'Beehive', page: '/inside-a-beehive/' },
+  { id: 'hive', short: 'Beehive', page: '/inside-a-beehive/', look: 'Realistic' },
+  { id: 'bee', short: 'Beehive (Cartoon)', page: '/inside-a-beehive/', look: 'Cartoon' },
   { id: 'engine', short: 'Car Engine', page: '/inside-a-car-engine/' },
   { id: 'atom', short: 'Atom', page: '/inside-an-atom/' },
   { id: 'hurricane', short: 'Hurricane', page: '/inside-a-hurricane/' },

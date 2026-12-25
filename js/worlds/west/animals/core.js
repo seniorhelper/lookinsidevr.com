@@ -21,11 +21,11 @@ export class Kit {
     this.uSun = { value: V(...L.sunDir).normalize() }; this.uSunCol = { value: vec(L.sunColor).multiplyScalar(L.sunIntensity) }; this.uTime = env.uniforms.uTime; this.uZero = { value: new THREE.Color(0, 0, 0) }; this.uGrain = { value: grain() }; this.uDust = { value: vec(env.dustColor || 0xb39a74) }; this.uWind = { value: .5 };
     this.base = env.base || '/assets/west/animals/'; this.loader = new THREE.TextureLoader(); this.failed = []; this.cacheT = {}; this.mats = {};
   }
-  tex(file, srgb) { return this.cacheT[file] ||= new Promise((ok, no) => this.loader.load(this.base + file + '?v=7.4', t => { t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; ok(t); }, undefined, no)); }
+  tex(file, srgb) { return this.cacheT[file] ||= new Promise((ok, no) => this.loader.load(this.base + file + '?v=7.5', t => { t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; ok(t); }, undefined, no)); }
   // parts: [name, material kind, normal map?]
   async load(name) {
     try {
-      const v = '?v=7.4', [meta, bin] = await Promise.all([fetch(this.base + name + '.json' + v).then(r => r.json()), fetch(this.base + name + '.bin' + v).then(r => r.arrayBuffer())]);
+      const v = '?v=7.5', [meta, bin] = await Promise.all([fetch(this.base + name + '.json' + v).then(r => r.json()), fetch(this.base + name + '.bin' + v).then(r => r.arrayBuffer())]);
       return new Species(this, name, meta, bin);
     } catch (e) { this.failed.push(name); console.warn('[west-animals] could not load', name, e && e.message); return null; }
   }
