@@ -80,6 +80,27 @@ function rideClearance(curve, L, R = 1.4) {
   };
 }
 
+// open a surface where the ride passes through it: drop every triangle that comes within R metres of the ride line between arc
+// lengths s0 and s1 (a tunnel mouth in a hillside, the doorway from one set into the next). Vertices stay, only the index changes.
+// Returns the number of triangles removed.
+const RIDE = new WeakMap();
+export function cutNearRide(geo, curve, L, R, s0 = 0, s1 = L) {
+  let pts = RIDE.get(curve);
+  if (!pts) { const n = Math.ceil(L / 0.4), p = new THREE.Vector3(); pts = new Float32Array(n * 3); for (let i = 0; i < n; i++) { curve.getPointAt(i / n, p); pts[i * 3] = p.x; pts[i * 3 + 1] = p.y; pts[i * 3 + 2] = p.z; } RIDE.set(curve, pts); }
+  const n = pts.length / 3, C = Math.max(2, R), grid = new Map(), K = (i, j, k) => i + ',' + j + ',' + k;
+  for (let q = Math.floor(s0 / L * n); q <= Math.ceil(s1 / L * n); q++) { const i = ((q % n) + n) % n, k = K(Math.floor(pts[i * 3] / C), Math.floor(pts[i * 3 + 1] / C), Math.floor(pts[i * 3 + 2] / C)); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(i); }
+  const pa = geo.attributes.position, ix = geo.index.array, keep = [], tri = new THREE.Triangle(), p = new THREE.Vector3(), cp = new THREE.Vector3(), R2 = R * R;
+  for (let t = 0; t < ix.length; t += 3) {
+    tri.a.fromBufferAttribute(pa, ix[t]); tri.b.fromBufferAttribute(pa, ix[t + 1]); tri.c.fromBufferAttribute(pa, ix[t + 2]); const { a, b, c } = tri; let hit = false;
+    const i0 = Math.floor((Math.min(a.x, b.x, c.x) - R) / C), i1 = Math.floor((Math.max(a.x, b.x, c.x) + R) / C), j0 = Math.floor((Math.min(a.y, b.y, c.y) - R) / C), j1 = Math.floor((Math.max(a.y, b.y, c.y) + R) / C), k0 = Math.floor((Math.min(a.z, b.z, c.z) - R) / C), k1 = Math.floor((Math.max(a.z, b.z, c.z) + R) / C);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) * (k1 - k0 + 1) > grid.size * 4) { grid.forEach(l => { if (!hit) for (const e of l) { p.set(pts[e * 3], pts[e * 3 + 1], pts[e * 3 + 2]); if (tri.closestPointToPoint(p, cp).distanceToSquared(p) < R2) { hit = true; break; } } }); }
+    else for (let i = i0; i <= i1 && !hit; i++) for (let j = j0; j <= j1 && !hit; j++) for (let k = k0; k <= k1 && !hit; k++) { const l = grid.get(K(i, j, k)); if (!l) continue;
+      for (const e of l) { p.set(pts[e * 3], pts[e * 3 + 1], pts[e * 3 + 2]); if (tri.closestPointToPoint(p, cp).distanceToSquared(p) < R2) { hit = true; break; } } }
+    if (!hit) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+  }
+  const cut = (ix.length - keep.length) / 3; if (cut) geo.setIndex(keep); return cut;
+}
+
 /* ---------- cave swept along the ride path with a varying cross-section ---------- */
 // prof(s) -> { rx, ry, cx, cy, floor, amp, fx:[crust,wet,glow], clampT }
 // returns geometry + "anchors" (sample wall points for props: ceiling / floor / wall)
@@ -123,6 +144,8 @@ export function sweepCave(curve, L, s0, s1, prof, seg = 48, ds = 1.25) {
   const geo = gridGeometry(pos, uv, fx, nR, cols, true);
   const mi = Math.floor(nR / 2); curve.getPointAt((((s0 + s1) / 2 / L) % 1 + 1) % 1, P);
   faceToward(geo, mi * cols + Math.floor(seg / 4), P.x, P.y, P.z);
+  // the points are all clear of the ride, but a face between two of them can still span it (a ceiling folded flat at a tunnel mouth): drop those faces
+  cutNearRide(geo, curve, L, 1.3);
   return { geo, anchors };
 }
 
