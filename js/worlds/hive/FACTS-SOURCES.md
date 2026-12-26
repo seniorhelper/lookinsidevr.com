@@ -96,3 +96,16 @@ The ride widens the gaps between combs so the rider fits. The stop says so in pl
 - The waggle dance is slowed down (real waggling is far faster) so it is calm to watch.
 - Dance floor, brood, queen and honey sit closer together than in a real hive, and the dance floor is deeper inside than a real one. The stop text says "in a real hive" for that reason.
 - Asters, daisies, poppies, cosmos and cornflowers in the meadow are scenery; no fact is stated about a kind of flower.
+- Every bee is a little different (size, how dark the bands are, how worn the fur and wings are, pollen colour). The mix is ours; no share or number is stated.
+- Touching a capped brood cell turns its lid glassy for about six seconds and shows a pupa. Real caps are not see-through. The pupa shown is at the pink-eyed stage.
+- Touched bees hop up and settle again, and buzz a little louder. Nobody is stung.
+- A soft line of light can mark the dancer's straight run. It is a teaching aid, not something in a hive.
+- The brown stain around the front door stands for propolis and foot traffic.
+
+## Words shown when a bee is pointed at (`interact.js`, checked 2026-12-25)
+| Words | Source |
+|---|---|
+| Queen, court, drone, dancer, follower, guard, fanner, nurse, forager, pollen baskets | the stop tables above |
+| Workers pass nectar from mouth to mouth | Pubmed 16133104, https://pubmed.ncbi.nlm.nih.gov/16133104/ and PubMed 17021915, https://pubmed.ncbi.nlm.nih.gov/17021915/ |
+| Bees hang in chains (festooning) near fresh comb. We do not say what the chain is for: sources call it uncertain | UC ANR, https://ucanr.edu/blog/bug-squad/article/festooning ; https://honeybeesuite.com/festooning-bees-lacework-between-the-frames/ |
+| Pupae go through a white-eyed and then a pink-eyed stage under the cap | PLOS One table, https://pmc.ncbi.nlm.nih.gov/articles/PMC3405112/table/pone-0040111-t001 |

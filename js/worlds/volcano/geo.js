@@ -61,14 +61,35 @@ function gridGeometry(pos, uv, fx, rows, cols, wrapSeam) {
   return g;
 }
 
+// push a point out to at least R metres from the whole ride line (path samples every 0.4 m in a 2 m hash, built once)
+const CLEAR = new WeakMap();
+function rideClearance(curve, L, R = 1.4) {
+  let grid = CLEAR.get(curve);
+  if (!grid) { grid = new Map(); const n = Math.ceil(L / 0.4), p = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { curve.getPointAt(i / n, p); const k = Math.floor(p.x / 2) + ',' + Math.floor(p.y / 2) + ',' + Math.floor(p.z / 2); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(p.x, p.y, p.z); }
+    CLEAR.set(curve, grid); }
+  return (x, y, z, out) => {
+    for (let pass = 0; pass < 2; pass++) {
+      const cx = Math.floor(x / 2), cy = Math.floor(y / 2), cz = Math.floor(z / 2); let best = R * R, bx = 0, by = 0, bz = 0, hit = false;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const l = grid.get((cx + i) + ',' + (cy + j) + ',' + (cz + k)); if (!l) continue;
+        for (let e = 0; e < l.length; e += 3) { const d = (x - l[e]) ** 2 + (y - l[e + 1]) ** 2 + (z - l[e + 2]) ** 2; if (d < best) { best = d; bx = l[e]; by = l[e + 1]; bz = l[e + 2]; hit = true; } } }
+      if (!hit) break;
+      const d = Math.sqrt(best), f = R / Math.max(d, 0.05); x = bx + (x - bx) * f; y = by + (y - by) * f; z = bz + (z - bz) * f;
+    }
+    out[0] = x; out[1] = y; out[2] = z;
+  };
+}
+
 /* ---------- cave swept along the ride path with a varying cross-section ---------- */
 // prof(s) -> { rx, ry, cx, cy, floor, amp, fx:[crust,wet,glow], clampT }
 // returns geometry + "anchors" (sample wall points for props: ceiling / floor / wall)
 export function sweepCave(curve, L, s0, s1, prof, seg = 48, ds = 1.25) {
+  seg = Math.round(seg * 1.75); ds *= 0.62;   // fine enough to carry real relief: broken blocks and ledges, not a smooth pipe
   const nR = Math.max(2, Math.round((s1 - s0) / ds) + 1), cols = seg + 1;
   const pos = new Float32Array(nR * cols * 3), uv = new Float32Array(nR * cols * 2), fx = new Float32Array(nR * cols * 3);
   const P = new THREE.Vector3(), T = new THREE.Vector3(), S = new THREE.Vector3(), Up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const anchors = { ceil: [], floor: [], wall: [] };
+  const clear = rideClearance(curve, L), fix = [0, 0, 0];
   for (let i = 0; i < nR; i++) {
     const s = s0 + (s1 - s0) * i / (nR - 1), u = ((s / L) % 1 + 1) % 1;
     curve.getPointAt(u, P); curve.getTangentAt(u, T);
@@ -82,15 +103,18 @@ export function sweepCave(curve, L, s0, s1, prof, seg = 48, ds = 1.25) {
       const x0 = P.x + S.x * (lx + pr.cx) + Up.x * (ly + pr.cy), y0 = P.y + S.y * (lx + pr.cx) + Up.y * (ly + pr.cy), z0 = P.z + S.z * (lx + pr.cx) + Up.z * (ly + pr.cy);
       const nl = Math.hypot(nlx, nly) || 1, nx = (S.x * nlx + Up.x * nly) / nl, ny = (S.y * nlx + Up.y * nly) / nl, nz = (S.z * nlx + Up.z * nly) / nl;
       const isFloor = ly <= -pr.floor + 0.01;
-      let dsp = fbm3(x0 / 7.5, y0 / 7.5, z0 / 7.5, 3) * pr.amp + fbm3(x0 / 2.4, y0 / 2.4, z0 / 2.4, 2) * pr.amp * 0.28;
+      let dsp = fbm3(x0 / 7.5, y0 / 7.5, z0 / 7.5, 3) * pr.amp + fbm3(x0 / 2.4, y0 / 2.4, z0 / 2.4, 2) * pr.amp * 0.34
+        + (0.16 - Math.abs(fbm3(x0 / 2.9 + 11, y0 / 2.1, z0 / 2.9, 2))) * pr.amp * 0.75 + fbm3(x0 / 1.05, y0 / 1.05 + 5, z0 / 1.05, 2) * 0.26;   // angular breaks + knobs
       if (pr.bench && !isFloor) { const h1 = -0.3 * pr.ry + 0.3 * fbm3(x0 / 9, 0, z0 / 9, 2), h2 = 0.25 * pr.ry; dsp -= pr.bench * (Math.exp(-(((ly - h1) / 0.35) ** 2)) + 0.6 * Math.exp(-(((ly - h2) / 0.3) ** 2))); dsp += pr.bench * 0.5 * sstep(h1, h1 - 0.6, ly) * 0; }
-      let x = x0 + nx * dsp * (isFloor ? 0.3 : 1), y = y0 + ny * dsp * (isFloor ? 0.3 : 1), z = z0 + nz * dsp * (isFloor ? 0.3 : 1);
+      const fk = isFloor ? 0.14 : 1; let x = x0 + nx * dsp * fk, y = y0 + ny * dsp * fk, z = z0 + nz * dsp * fk;
       if (pr.clampT) { const th2 = terrainH(x, z) - 0.6; if (y > th2) y = th2; }
       const k = (i * cols + j);
+      // nothing from any wall (bumps, a ceiling folded down at a tunnel mouth, one tunnel crossing another) may come near the rider's eyes
+      clear(x, y, z, fix); x = fix[0]; y = fix[1]; z = fix[2];
       pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z;
       uv[k * 2] = s / 3.2; uv[k * 2 + 1] = (j / seg) * rep;
       fx[k * 3] = pr.fx[0]; fx[k * 3 + 1] = pr.fx[1] * (isFloor ? 0.5 : 1); fx[k * 3 + 2] = pr.fx[2];
-      if ((i % 3) === 0 && (j % 4) === 0) {
+      if ((i % 5) === 0 && (j % 7) === 0) {
         const a = sn > 0.75 ? anchors.ceil : isFloor ? anchors.floor : anchors.wall;
         a.push({ x, y, z, nx: -nx, ny: -ny, nz: -nz, s });
       }
@@ -107,7 +131,7 @@ export function chamberPoint(th, ph, out) {
   const dx = Math.cos(ph) * Math.cos(th), dy = Math.sin(ph), dz = Math.cos(ph) * Math.sin(th);
   const k = 1 + 0.15 * fbm3(dx * 2.1 + 5, dy * 2.1, dz * 2.1, 3) + 0.05 * fbm3(dx * 7, dy * 7, dz * 7, 2);
   let x = dx * CH.rx * k, y = dy * (dy > 0 ? CH.top : CH.bot) * k, z = dz * CH.rx * k;
-  const strata = 1 + 0.035 * Math.sin(y * 0.55 + 2 * fbm3(dx * 3, dy * 3, dz * 3, 2));     // old lava layers
+  const strata = 1 + 0.012 * Math.sin(y * 0.55 + 5 * fbm3(dx * 3, dy * 3, dz * 3, 2)) + 0.05 * fbm3(dx * 11, dy * 8, dz * 11, 3);     // broken, uneven old flows
   x *= strata; z *= strata;
   out[0] = CH.x + x; out[1] = CH.y + y; out[2] = CH.z + z; return out;
 }
@@ -147,7 +171,7 @@ export function buildShaft(exitAng, exitY, y0 = SHAFT.y0, y1 = SHAFT.y1, seg = 8
     const y = y0 + (y1 - y0) * i / (rows - 1);
     for (let j = 0; j < cols; j++) {
       const th = Math.PI * 2 * j / seg, c = Math.cos(th), s = Math.sin(th);
-      let r = SHAFT.r * (1 + 0.13 * fbm3(c * 1.6 + 3, y / 9, s * 1.6, 3) + 0.04 * fbm3(c * 5, y / 2.5, s * 5, 2)) * (1 + 0.04 * Math.sin(y * 0.8 + th * 2));
+      let r = SHAFT.r * (1 + 0.13 * fbm3(c * 1.6 + 3, y / 9, s * 1.6, 3) + 0.04 * fbm3(c * 5, y / 2.5, s * 5, 2)) * (1 + 0.075 * fbm3(c * 9 + 7, y / 1.7, s * 9, 3));
       let da = Math.atan2(Math.sin(th - exitAng), Math.cos(th - exitAng));
       const hy = (y - exitY) / 6.5, ha = da / 0.42;
       if (Math.abs(hy) < 1 && Math.abs(ha) < 1) r += 13 * (1 - hy * hy) ** 2 * (1 - ha * ha) ** 2;

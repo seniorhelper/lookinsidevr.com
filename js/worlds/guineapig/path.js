@@ -34,9 +34,11 @@ export function posAt(u, o) { return curve().getPointAt(((u % 1) + 1) % 1, o); }
 export function tanAt(u, o) { return curve().getTangentAt(((u % 1) + 1) % 1, o); }
 export const stopU = () => STOP_AT.map(i => +ptU(i).toFixed(5));
 // where Fluffles stands for the rider at each stop: metres ahead along the route, metres to the right of it, which way he faces
-// (0 = away from the rider; positive = turned to the rider's right) and what he does there
+// (0 = away from the rider; positive = turned to the rider's right) and what he does there. At stop 2 he peeks out of his carrier.
+// a pose given as a place in the world and a heading, turned into the same terms (stop = route point of the rider)
+function stand(stop, x, z, yaw) { const s0 = ptU(stop) * LEN, q = new THREE.Vector3(), t = new THREE.Vector3(); let b = 1e9, o = null; for (let a = 0; a < 14; a += 0.05) { posAt(s0 / LEN + a / LEN, q); tanAt(s0 / LEN + a / LEN, t); const l = Math.hypot(t.x, t.z), tx = t.x / l, tz = t.z / l, dx = x - q.x, dz = z - q.z, al = Math.abs(dx * tx + dz * tz); if (al < b) { b = al; let y = Math.atan2(tx, tz) - yaw; y = Math.atan2(Math.sin(y), Math.cos(y)); o = { a, r: -dx * tz + dz * tx, y: y < 0 ? y : y }; } } return o; }
 export const POSES = [
-  { a: 6.0, r: -0.9, y: -2.32, act: 'greet' }, { a: 6.4, r: -2.8, y: 2.32, act: 'rest' }, { a: 6.4, r: 2.3, y: -2.32, act: 'munch' }, { a: 6.4, r: 2.1, y: -2.32, act: 'munch' }, { a: 6.0, r: -1.3, y: 2.32, act: 'sniff' },
+  { a: 6.0, r: -0.9, y: -2.32, act: 'greet' }, { ...stand(3, 67.5, 12.4, Math.PI), act: 'rest' }, { a: 6.4, r: 2.3, y: -2.32, act: 'munch' }, { a: 6.4, r: 2.1, y: -2.32, act: 'munch' }, { a: 6.0, r: -1.3, y: 2.32, act: 'sniff' },
   { a: 6.2, r: 2.2, y: -2.32, act: 'sniff' }, { a: 6.4, r: 2.2, y: -2.32, act: 'sniff' }, { a: 6.4, r: 2.2, y: -2.32, act: 'freeze' }, { a: 6.4, r: -1.4, y: 2.32, act: 'munch' }, { a: 6.4, r: 2.2, y: -2.32, act: 'hop' }
 ];
 // between stops he waits for the rider at places about 16 m apart, turned back to look, then trots on to the next one.

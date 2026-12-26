@@ -8,7 +8,7 @@ import { STOPS, MISSIONS, BADGE, FINDS, CREATURE_FINDS } from './stops.js';
 import { drawMap, MAP_STOPS, MAP_ROUTE } from './map.js';
 import { waterUniforms, patchWater } from './water-glsl.js';
 import { waterDome, seaSurface, lightShafts, marineSnow, bubbles } from './water.js';
-import { loadMeshes, buildReef, single, REACH, REACH_K } from './reef.js';
+import { loadMeshes, buildReef, single } from './reef.js';
 
 export default {
   id: 'reef', name: 'Inside the Ocean: Coral Reef Dive', short: 'Ocean Reef', page: '/inside-the-ocean/',
@@ -48,9 +48,9 @@ async function build(ctx) {
   // four coral skins in one texture array (stacked in the file)
   const skinArray = async () => { let d = new Uint8Array(4 * 4), n = 1; for (let i = 0; i < 4; i++) d.set([128, 128, 160, 255], i * 4); try { const im = await new THREE.ImageLoader().loadAsync('/assets/reef/coral-skins.webp'), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); d = new Uint8Array(g.getImageData(0, 0, c.width, c.height).data.buffer); n = im.width; } catch (e) { missing.push('coral-skins.webp'); }
     const t = new THREE.DataArrayTexture(d, n, n, 4); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = n > 1 ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = n > 1; t.anisotropy = 4; t.needsUpdate = true; return t; };
-  const FL = [128, 128, 255]; let n = 0; const st = p => p.then(v => { prog(0.02 + 0.28 * ++n / 8); return v; });
-  const [cau, surfN, skins, sand, sandN, rock, rockN, M] = await Promise.all([st(img('caustics.png', false, [64, 64, 64], 2)), st(img('surface-n.png', false, FL)), st(skinArray()), st(img('sand.webp', true, [200, 185, 160])), st(img('sand-n.webp', false, FL)), st(img('reefrock.webp', true, [150, 140, 118])), st(img('reefrock-n.webp', false, FL)), st(loadMeshes('/assets/reef/reef-meshes').catch(() => { missing.push('meshes'); return {}; }))]);
-  const tex = { skins, sand, sandN, rock, rockN }; await tick();
+  const FL = [128, 128, 255]; let n = 0; const st = p => p.then(v => { prog(0.02 + 0.28 * ++n / 10); return v; });
+  const [cau, surfN, skins, sand, sandN, rock, rockN, crust, crustN, M] = await Promise.all([st(img('caustics.png', false, [64, 64, 64], 2)), st(img('waves-n.webp', false, FL)), st(skinArray()), st(img('sand.webp', true, [200, 185, 160])), st(img('sand-n.webp', false, FL)), st(img('coralrock.webp', true, [150, 140, 118])), st(img('coralrock-n.webp', false, FL)), st(img('crust.webp', true, [110, 92, 66])), st(img('crust-n.webp', false, FL)), st(loadMeshes('/assets/reef/reef-meshes').catch(() => { missing.push('meshes'); return {}; }))]);
+  const tex = { skins, sand, sandN, rock, rockN, crust, crustN }; await tick();
   const W = waterUniforms(uTime, cau); W.uSun.value.fromArray(WATER.sunDir).normalize();
 
   /* ---------- light: one sun, a soft fill from above, an environment made from this water. All in plain white-ish
@@ -59,8 +59,8 @@ async function build(ctx) {
     for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50; if (y > 0) k.copy(H).lerp(U, Math.pow(y, 0.8)); else k.copy(H).lerp(D, Math.pow(-y, 0.5)); c.push(k.r, k.g, k.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
     scene.environment = ctx.pmrem.fromScene(s, 0.04).texture; g.dispose(); }
-  const key = new THREE.DirectionalLight(new THREE.Color(1.0, 0.94, 0.83), 4.2); key.position.copy(W.uSun.value).multiplyScalar(60); scene.add(key, key.target);
-  const hemi = new THREE.HemisphereLight(new THREE.Color(0.75, 0.95, 1.0), new THREE.Color(0.30, 0.30, 0.25), 0.55); scene.add(hemi);
+  const key = new THREE.DirectionalLight(new THREE.Color(1.0, 0.94, 0.83), 4.9); key.position.copy(W.uSun.value).multiplyScalar(60); scene.add(key, key.target);
+  const hemi = new THREE.HemisphereLight(new THREE.Color(0.75, 0.95, 1.0), new THREE.Color(0.34, 0.36, 0.32), 1.0); scene.add(hemi);
 
   /* ---------- water ---------- */
   const dome = waterDome(W), surf = seaSurface(W, surfN), shafts = lightShafts(W); scene.add(dome, surf, shafts);
@@ -88,13 +88,12 @@ async function build(ctx) {
 
   /* ---------- culling by distance (the haze has swallowed everything by then) ---------- */
   const C = [], CF = mkF(); let cfU = -1; const riderAt = u => { if (u !== cfU) { cfU = u; frameAt(u, CF); } return CF.pos; };
-  // rock and coral: the detailed version of a stretch is drawn while any of its pieces can still be in reach, the light one until the blue has it.
-  // Nothing changes at either switch: the pieces themselves ease in and out by distance (see makeMaterials in reef.js).
-  const ST = reef.chunks.map(() => ({ near: [], far: [], bs: new THREE.Sphere() }));
-  reef.chunks.forEach((c, i) => { for (const m of c.obj.children) { if (c.outer) { const b = m.geometry.boundingSphere; C.push({ obj: m, test: u => riderAt(u).distanceTo(b.center) - b.radius < 45 }); continue; }
-    (m.userData.far ? ST[i].far : ST[i].near).push(m); ST[i].bs.radius ? ST[i].bs.union(m.geometry.boundingSphere) : ST[i].bs.copy(m.geometry.boundingSphere); } });
-  function stretches(u) { const p = riderAt(u); reef.uEye.value.copy(p); for (const c of ST) { if (!c.near.length && !c.far.length) continue; const d = p.distanceTo(c.bs.center) - c.bs.radius; for (const m of c.near) m.visible = d < REACH * REACH_K.value; for (const m of c.far) m.visible = d < 45; } }
-  C.push({ obj: moor.obj, test: u => riderAt(u).distanceTo(mp) < 60 }); if (clam) C.push({ obj: clam, test: u => riderAt(u).distanceTo(clam.position) < 30 });
+  // rock and coral: every stretch has one version at full size. It is switched on beyond uMelt.y, where the water has replaced
+  // all of its colour, so nothing can be seen arriving. (+1.5 m: the rider's head moves; checked every frame)
+  const ST = [], far = () => W.uMelt.value.y + 1.5;
+  for (const c of reef.chunks) for (const m of c.obj.children) { const b = m.geometry.boundingSphere; ST.push({ m, c: b.center, r: b.radius }); }
+  function stretches(u) { const p = riderAt(u), d = far(); for (let i = 0; i < ST.length; i++) { const s = ST[i]; s.m.visible = p.distanceTo(s.c) - s.r < d; } }
+  C.push({ obj: moor.obj, test: u => riderAt(u).distanceTo(mp) < 45 }); if (clam) C.push({ obj: clam, test: u => riderAt(u).distanceTo(clam.position) < 36 });
 
   /* ---------- the animals (their own module; the ride runs without them if it fails) ---------- */
   let life = null;
@@ -106,12 +105,13 @@ async function build(ctx) {
   prog(0.93); await tick();
 
   /* ---------- upload every texture and program now, so nothing compiles during the ride ---------- */
-  try { for (const k in tex) renderer.initTexture(tex[k]); renderer.initTexture(cau); renderer.initTexture(surfN); await tick();
+  try { for (const k in tex) renderer.initTexture(tex[k]); renderer.initTexture(reef.mats.ground); renderer.initTexture(cau); renderer.initTexture(surfN); await tick();
     if (renderer.compileAsync) await renderer.compileAsync(scene, camera); else renderer.compile(scene, camera); await tick();
     const rt = new THREE.WebGLRenderTarget(16, 16), old = renderer.getRenderTarget(), wild = []; scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; wild.push(o); } }); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(old); for (const o of wild) o.frustumCulled = true; rt.dispose(); } catch (e) { /* warm-up only */ }
   C.forEach(c => { c.obj.visible = c.test(0); }); stretches(0);
 
-  const setQ = q => { q = Math.max(0.3, Math.min(1, q)); REACH_K.value = q > 0.7 ? 1 : 0.55 + 0.5 * q; for (const s of snows) s.geometry.setDrawRange(0, Math.round(s.userData.max * (0.4 + 0.6 * q))); shafts.geometry.instanceCount = q > 0.7 ? 18 : q > 0.5 ? 9 : 0; };
+  let relief = 0;                                                            // 0..1: when the headset struggles the water closes in (24 m instead of 29) and less reef is drawn
+  const setQ = q => { q = Math.max(0.3, Math.min(1, q)); relief = q > 0.7 ? 0 : q > 0.5 ? 0.5 : 1; for (const s of snows) s.geometry.setDrawRange(0, Math.round(s.userData.max * (0.4 + 0.6 * q))); shafts.geometry.instanceCount = q > 0.7 ? 5 : q > 0.5 ? 3 : 0; };
   setQ(quality); if (ctx.onQuality) ctx.onQuality(setQ);
 
   /* ---------- comfort: the breathing bob is off when the rider asked for a comfort frame or less motion ---------- */
@@ -119,12 +119,13 @@ async function build(ctx) {
   let bobOK = readComfort(), bobCheck = 3;
 
   /* ---------- per frame (nothing is allocated here) ---------- */
-  const F = mkF(), cam = new THREE.Vector3(), camQ = new THREE.Quaternion(), fwd = new THREE.Vector3(), mouth = new THREE.Vector3(), mv = new THREE.Vector3(), eye = new THREE.Vector3(), drift = new THREE.Vector3(), H0 = W.uScatH.value.clone(), KV = W.uKv.value.clone();
+  const F = mkF(), cam = new THREE.Vector3(), camQ = new THREE.Quaternion(), fwd = new THREE.Vector3(), mouth = new THREE.Vector3(), mv = new THREE.Vector3(), eye = new THREE.Vector3(), drift = new THREE.Vector3(), H0 = W.uScatH.value.clone(), KV = W.uKv.value.clone(), M0 = W.uMelt.value.clone(); let rel = relief;
   const BREATH = 6.2; let lastPh = 0, side = 1; const fogC = scene.fog && scene.fog.color;
   function update(dt, t, u, riderVel, state) {
-    dt = Math.min(dt, 0.1); camera.getWorldPosition(cam); camera.getWorldQuaternion(camQ); fwd.set(0, 0, -1).applyQuaternion(camQ); frameAt(u, F); eye.copy(F.pos); stretches(u);
+    dt = Math.min(dt, 0.1); camera.getWorldPosition(cam); camera.getWorldQuaternion(camQ); fwd.set(0, 0, -1).applyQuaternion(camQ); frameAt(u, F); eye.copy(F.pos);
     const depth = Math.max(0, -cam.y), open = ss(97, 106, cam.x);
-    W.uScatH.value.set(H0.x * (1 - 0.35 * open), H0.y * (1 - 0.14 * open), H0.z * (1 + 0.06 * open)); W.uKv.value.copy(KV).multiplyScalar(1 - 0.22 * open);     // clearer, bluer water off the wall
+    W.uScatH.value.set(H0.x * (1 - 0.35 * open), H0.y * (1 - 0.14 * open), H0.z * (1 + 0.06 * open)); rel += (relief - rel) * Math.min(1, dt * 0.3); W.uKv.value.copy(KV).multiplyScalar((1 - 0.20 * open) * (1 + 0.22 * rel)); W.uMelt.value.copy(M0).multiplyScalar((1 + 0.14 * open) * (1 - 0.18 * rel));     // clearer, bluer water off the wall
+    stretches(u);                                                             // after uMelt: what is drawn always reaches past the end of sight
     if (fogC) fogC.setRGB(0.016, 0.16, 0.30);
     // the shared current: swims with the route's direction, with a slow back-and-forth on top (W.uSurge)
     const a = Math.hypot(F.T.x, F.T.z) || 1, s4 = W.uSurge.value, q = Math.min(1, dt * 0.25); s4.x += (F.T.x / a - s4.x) * q; s4.y += (F.T.z / a - s4.y) * q; const l = Math.hypot(s4.x, s4.y) || 1; s4.x /= l; s4.y /= l;

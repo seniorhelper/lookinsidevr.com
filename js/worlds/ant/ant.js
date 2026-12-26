@@ -2,11 +2,15 @@
 // (lofted anatomy -> sculpted high-poly -> baked normal / albedo*AO / gloss -> LODs -> combed hair strands).
 // Legs, antennae, head and gaster are animated in the vertex shader, so a whole crowd is one instanced draw per LOD.
 // Local space: +z forward (head), +y up, feet on y = 0. Worker length about 1.4 m (about 200x life size).
+// Bodies are closed, opaque meshes wound outward (front faces out). The first export was inside-out, which culled the near wall
+// of every body part and let the rider look through the ants; the .bin files are corrected. ant_nrm.png was baked against the old
+// inward normals, hence normalScale (-1, -1). See NEEDS-FROM-ENGINE.md before rebuilding the assets.
 import * as THREE from 'three';
+const V = '?v=8.1';   // raise together with the site's key whenever a mesh or map changes
 
 // ---- tiny loader for the binary mesh format written by ant_build.py: 'LIVM' u32 jsonLen json f32-attrs... indices
 export async function loadMesh(url) {
-  const b = await (await fetch(url)).arrayBuffer(), dv = new DataView(b), jl = dv.getUint32(4, true);
+  const b = await (await fetch(url + V)).arrayBuffer(), dv = new DataView(b), jl = dv.getUint32(4, true);
   if (dv.getUint32(0, true) !== 0x4d56494c) throw new Error('not a LIVM mesh: ' + url);
   const h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, jl))), g = new THREE.BufferGeometry(); let o = 8 + jl;
   for (const [name, size] of h.attrs) { g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(b, o, h.v * size), size)); o += h.v * size * 4; }
@@ -14,7 +18,7 @@ export async function loadMesh(url) {
   g.computeBoundingSphere(); g.boundingSphere.radius += 0.6; return g;
 }
 export function loadTex(url, srgb, renderer, repeat) {
-  return new THREE.TextureLoader().loadAsync(url).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return new THREE.TextureLoader().loadAsync(url + V).then(t => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
 }
 export async function loadAntAssets(base, renderer) {
@@ -55,7 +59,7 @@ void rig(inout vec3 p, inout vec3 n) {
       float side = sign(aPivot.x); float t = uTime * aAnim.z + seed * 1.7 + side;
       float sweep = 0.22 * sin(t * 1.3) + 0.08 * sin(t * 3.7 + 1.0), nod = -0.04 + 0.13 * sin(t * 0.9 + 0.5), flex = 0.22 * sin(t * 2.3 + side);
       // antennation (two ants greeting): antennae reach forward and tap about once a second; blended in and out smoothly
-      sweep = mix(sweep, 0.28 + 0.12 * sin(uTime * 5.0 + side * 1.7), meet); nod = mix(nod, 0.42 + 0.1 * sin(uTime * 6.3 + side), meet); flex = mix(flex, 0.35, meet);
+      sweep = mix(sweep, 0.28 + 0.12 * sin(uTime * (4.2 + seed * 0.25) + side * 1.7 + seed), meet); nod = mix(nod, 0.42 + 0.1 * sin(uTime * (5.4 + seed * 0.3) + side + seed * 2.0), meet); flex = mix(flex, 0.35, meet);
       if (uFold > 0.5) { sweep = -0.9; nod = 1.0; flex = 0.6; }
       mat3 Re = rotX(flex * step(0.5, w)); p = aPivot2 + Re * (p - aPivot2); n = Re * n;
       mat3 Rs = rotY(sweep * side) * rotX(nod); p = aPivot + Rs * (p - aPivot); n = Rs * n;
@@ -69,7 +73,7 @@ void rig(inout vec3 p, inout vec3 n) {
 }`;
 
 function commonUniforms(o) {
-  return { uTime: o.uTime || { value: 0 }, uFold: { value: o.fold || 0 }, uRim: { value: 0.4 }, uFuzz: { value: o.fuzz || 0 }, uRimCol: { value: new THREE.Color(o.rimCol || 0xffd7a0) },
+  return { uTime: o.uTime || { value: 0 }, uFold: { value: o.fold || 0 }, uRim: { value: 0.4 }, uFuzz: { value: o.fuzz || 0 }, uFill: { value: o.fill || 0.14 }, uRimCol: { value: new THREE.Color(o.rimCol || 0xffd7a0) },
     uSunDir: o.sunDir || { value: new THREE.Vector3(0.8, 0.34, -0.5).normalize() }, uSunI: o.sunI || { value: 1 }, uPale: { value: o.pale || 0 } };
 }
 
@@ -77,7 +81,7 @@ function commonUniforms(o) {
 // o.hero: physical material with a clearcoat lobe (guide, avatar, queen, close-up ants). Crowd ants use the standard model:
 // one specular lobe, far cheaper per pixel, and they are never close enough for the coat to read.
 export function antMaterial(o = {}) {
-  const base = { map: o.col, normalMap: o.nrm || null, normalScale: new THREE.Vector2(1, 1), roughness: 0.5, metalness: 0, envMap: o.envMap || null, envMapIntensity: 0.5, vertexColors: !!o.vertexColors };
+  const base = { map: o.col, normalMap: o.nrm || null, normalScale: new THREE.Vector2(-1, -1), roughness: 0.5, metalness: 0, envMap: o.envMap || null, envMapIntensity: 0.5, vertexColors: !!o.vertexColors };
   const m = o.hero ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 1, clearcoatRoughness: 0.2 }) : new THREE.MeshStandardMaterial(base);
   const U = commonUniforms(o); m.userData.U = U;
   m.onBeforeCompile = sh => {
@@ -86,7 +90,7 @@ export function antMaterial(o = {}) {
       .replace('#include <begin_vertex>', 'vec3 transformed = rp;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 rp = position; rig(rp, objectNormal);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uRim; uniform float uFuzz; uniform vec3 uRimCol; uniform vec3 uSunDir; uniform float uSunI; uniform float uPale; varying float vThin; float gGloss;`)
+uniform float uRim; uniform float uFuzz; uniform vec3 uRimCol; uniform vec3 uSunDir; uniform float uSunI; uniform float uPale; uniform float uFill; varying float vThin; float gGloss;`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 gGloss = diffuseColor.a; diffuseColor.a = 1.0; diffuseColor.rgb *= 0.95;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.85, 0.76) * (0.8 + 0.4 * diffuseColor.r), uPale);`)
@@ -97,7 +101,7 @@ material.clearcoat = 0.3 * smoothstep(0.55, 0.8, gGloss) * (1.0 - 0.6 * uPale); 
 { vec3 vv = normalize(vViewPosition); float fr = pow(1.0 - clamp(dot(vv, normal), 0.0, 1.0), 3.0);
   vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
   float back = pow(max(dot(-vv, L), 0.0), 6.0) * vThin;            // light shining through thin legs and antennae
-  totalEmissiveRadiance += uRimCol * fr * uRim * 0.25 + vec3(0.7, 0.46, 0.2) * pow(fr, 1.6) * uFuzz * (0.15 + 0.35 * uSunI) + diffuseColor.rgb * vec3(1.0, 0.45, 0.2) * back * 1.6 * uSunI; }`);
+  totalEmissiveRadiance += uRimCol * fr * uRim * 0.25 + vec3(0.7, 0.46, 0.2) * pow(fr, 1.6) * uFuzz * (0.04 + 0.46 * uSunI) + diffuseColor.rgb * vec3(1.0, 0.45, 0.2) * back * 1.6 * uSunI + diffuseColor.rgb * uFill * (1.0 - uSunI); }   // underground: a soft fill on the whole body, little edge glow, so ants read as solid`);
   };
   m.customProgramCacheKey = () => 'liv-ant3' + (o.hero ? 'h' : 's');
   return m;

@@ -7,7 +7,7 @@
 //       patchWater(material, W);                                  // any MeshStandard/Physical/Lambert/Basic material
 //       patchWater(material, W, { key:'fish', uniforms:{...}, vertexHead:'...', vertex:'/* edit `transformed`, vec3 */',
 //                                 normal:'/* edit objectNormal */', fragmentHead:'...', color:'/* edit diffuseColor */',
-//                                 light:'/* edit col (linear light leaving the surface) before the water */', back:0.35, caustics:1 });
+//                                 light:'/* edit col (linear light leaving the surface) before the water */', back:0.35, caustics:1, gloss:0.25 });
 //   W = the uniforms object made by waterUniforms(uTime, causticsTexture); buildLife receives the same object as env.W.
 //   Lights (one sun, one hemisphere, scene.environment) are in the scene already: do not add lights or fog.
 // ShaderMaterials: put GLSL_WATER in the fragment shader, merge W into the uniforms and call
@@ -21,10 +21,11 @@ export function waterUniforms(uTime, cauTex) {
     uTime, uCauTex: { value: cauTex },
     uSun: { value: new THREE.Vector3(0.34, 0.9, -0.27).normalize() },
     uKd: { value: new THREE.Vector3(0.040, 0.0120, 0.0090) },     // light lost per metre of depth (as a white-balanced dive camera sees it)
-    uKv: { value: new THREE.Vector3(0.095, 0.046, 0.038) },       // light lost per metre of viewing distance
-    uScatH: { value: new THREE.Vector3(0.020, 0.200, 0.345) },    // scattered light looking level, just under the surface
-    uScatU: { value: new THREE.Vector3(0.120, 0.560, 0.720) },    // looking up
-    uScatD: { value: new THREE.Vector3(0.003, 0.050, 0.130) },    // looking down
+    uKv: { value: new THREE.Vector3(0.190, 0.098, 0.082) },       // light lost per metre of viewing distance: red goes first, then green (about 22 m visibility)
+    uMelt: { value: new THREE.Vector2(16, 29) },                  // metres: past x the last contrast fades, at y a thing IS the water colour. Nothing may be switched on, off or resized nearer than y
+    uScatH: { value: new THREE.Vector3(0.014, 0.150, 0.285) },    // scattered light looking level, just under the surface
+    uScatU: { value: new THREE.Vector3(0.100, 0.470, 0.640) },    // looking up
+    uScatD: { value: new THREE.Vector3(0.002, 0.030, 0.085) },    // looking down
     uCauK: { value: 1 },                                          // caustics strength
     uTorch: { value: 0 }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) },
     uSurge: { value: new THREE.Vector4(1, 0, 0.25, 0.22) }        // xy = direction (x,z), z = steady lean, w = back-and-forth size (m)
@@ -60,7 +61,7 @@ export const GLSL_WATER = /* glsl */`
 #ifndef WATER_SURGE
 uniform float uTime;
 #endif
-uniform sampler2D uCauTex; uniform vec3 uSun, uKd, uKv, uScatH, uScatU, uScatD, uTorchDir; uniform float uCauK, uTorch;
+uniform sampler2D uCauTex; uniform vec3 uSun, uKd, uKv, uScatH, uScatU, uScatD, uTorchDir; uniform float uCauK, uTorch; uniform vec2 uMelt;
 // light scattered towards the eye along an endless line of sight; d = view direction, eyeDepth in metres
 vec3 waterScatter(vec3 d, float eyeDepth){
   float y = d.y;
@@ -85,7 +86,7 @@ vec3 applyWater(vec3 col, vec3 wp, vec3 n){
   vec3 lit = exp(-uKd*dep)*waterCaustics(wp, n);
   float cone = smoothstep(0.86, 0.985, dot(v, uTorchDir));
   lit += uTorch*cone*vec3(1.25, 1.1, 0.95)*3.0/(1.0 + dist*dist*0.10);
-  vec3 T = exp(-uKv*dist)*(1.0 - smoothstep(30.0, 45.0, dist));                                             // everything has melted into the blue before it is culled
+  vec3 T = exp(-uKv*dist)*(1.0 - smoothstep(uMelt.x, uMelt.y, dist));      // everything has melted into the blue before it is culled
   return col*lit*T + waterScatter(v, max(-cameraPosition.y, 0.0))*(1.0 - T);
 }
 vec3 applyWater(vec3 col, vec3 wp){ vec3 n = normalize(cross(dFdx(wp), dFdy(wp))); return applyWater(col, wp, n); }
@@ -105,6 +106,7 @@ export function patchWater(mat, W, o = {}) {
     v = v.replace('#include <project_vertex>', '#include <project_vertex>\n vWaterP = cameraPosition + (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;');
     f = f.replace('#include <common>', '#include <common>\nvarying vec3 vWaterP;\n' + GLSL_SURGE + GLSL_WATER + (o.fragmentHead || ''));
     if (o.color) f = f.replace('#include <alphatest_fragment>', o.color + '\n#include <alphatest_fragment>');
+    f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.specularColor *= ' + (o.gloss ?? 0.25).toFixed(3) + ';');      // wet things under water have almost no shine: water and skin bend light nearly alike
     if (o.fade) { sh.uniforms.uFd = o.fade; f = f.replace('#include <common>', '#include <common>\nuniform vec2 uFd;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (uFd.y*(fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - uFd.x) > 0.0) discard;'); }   // soft dither while a stretch changes detail
     const lit = /void main[\s\S]*#include <normal_fragment_begin>/.test(f);
     f = f.replace('#include <opaque_fragment>', `#include <opaque_fragment>
@@ -114,7 +116,7 @@ export function patchWater(mat, W, o = {}) {
       gl_FragColor.rgb = applyWater(col, vWaterP, ${o.caustics === 0 ? 'vec3(0.0, -1.0, 0.0)' : (back ? 'normalize(mix(wN, vec3(0.0, 1.0, 0.0), 0.5))' : 'wN')}); }`);
     sh.vertexShader = v; sh.fragmentShader = f; if (o.onCompile) o.onCompile(sh);
   };
-  const key = 'reefwater|' + (o.key || 'plain') + '|' + back + '|' + (o.caustics === 0 ? 0 : 1) + (o.fade ? '|fade' : '');
+  const key = 'reefwater|' + (o.key || 'plain') + '|' + back + '|' + (o.caustics === 0 ? 0 : 1) + '|' + (o.gloss ?? 0.25) + (o.fade ? '|fade' : '');
   mat.customProgramCacheKey = () => key;
   return mat;
 }

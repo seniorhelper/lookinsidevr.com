@@ -25,3 +25,9 @@ Resolved by the v2-realism engine (merged): `particles: []` is safe, async `buil
    drawn thinner than about 1.5 px (they fade instead), so without MSAA they are harder edged but do not shimmer.
 8. **Lights:** the world keeps 2 dynamic lights (sun + rider lantern) + hemisphere and only changes their intensity, so no
    shader recompiles happen on the descent.
+9. **Asset rebuild warning (not an engine item):** `tools-ant/ant_build.py` still winds every body part inside-out
+   (`Part.mesh_data` faces), which made the ants see-through. The shipped `assets/ant/*_lod*.bin` and `ant_hair.bin` were corrected
+   after export. Before any rebuild: reverse the face order (and face UVs) in `mesh_data`, then set `normalScale` in
+   `ant.js` back to (1, 1). Check: the signed volume of each mesh must be positive.
+10. **Caching:** the corrected `.bin` files keep their old names. At release, make sure `/assets/ant/` is revalidated or
+    version-stamped, or a returning rider can get the old meshes with the new code.

@@ -10,6 +10,7 @@ import { buildComb } from './comb.js';
 import { buildShell } from './shell.js';
 import { buildMeadow } from './meadow.js';
 import { buildFx } from './fx.js';
+import { buildInteract } from './interact.js';
 
 const ANCH = Object.values(ANCHORS); STOPS.forEach((s, i) => { s.u = stopU[i]; s.look = ANCH[i].pos; });
 const A = new URL('../../../assets/hive/env/', import.meta.url).href, Q = new URL(import.meta.url).search;
@@ -59,6 +60,7 @@ async function build(ctx) {
   const uIn = { value: 0 }, uSunK = { value: 1 }; let bees = null;
   if (!/[?&]nobees=1/.test(location.search)) try { const m = await import('./bees/index.js' + Q); bees = await m.buildBees(ctx, { ANCHORS, COMBS, cellAt, LIGHT, BOARD, flowers: FLOWERS, uniforms: { uTime: ENV.uTime, uIn, uSunK, ...{ uEye: U.uEye } }, quality: ctx.quality ?? 1, envMap: envOut, envIn, light: U, meadow, comb, prog, tick }); } catch (e) { console.warn('[hive] bees unavailable', e && e.message); }
   prog(0.95); await tick();
+  const act = buildInteract({ U, comb, bees, sfx: ctx.sfx, scene });   // touch, point, follow the dancer: NOTES-FOR-ENGINE.md
 
   /* ---------- things to find: bees come from the bee module, stores and brood from the comb ---------- */
   const anchor = p => { const o = new THREE.Object3D(); o.position.set(...p); scene.add(o); o.updateMatrixWorld(true); return o; }, have = new Set();
@@ -97,9 +99,9 @@ async function build(ctx) {
     const k = 1 - 0.88 * inside, h = 1 - 0.55 * inside; sun.intensity = LIGHT.sunIntensity * k; hemi.intensity = LIGHT.hemi * h; meadow.U.uSunG.value = 1 / k; meadow.U.uHemG.value = 1 / h; uSunK.value = k;
     lamp.intensity = 26 * inside; lamp.position.set(rp.x, rp.y + 2.6, rp.z);
     fx.mu.uIn.value = inside; try { if (ctx.pointScale) fx.mu.uScale.value = ctx.pointScale; } catch (e) { /* not given */ }
-    visibility(); sound(t, inside); if (bees) bees.update(dt, t, u, riderVel, state);
+    visibility(); sound(t, inside); if (bees) bees.update(dt, t, u, riderVel, state); act.update(dt);
   }
   camera.getWorldPosition(rp); visibility();
-  window.__hive = { comb, shell, meadow, fx, bees, U, ANCHORS, cellIndex, FLOWER, PAD, CELL, env: { envIn, envOut } }; window.__reef = { buildMs: performance.now() - t0, reef: { uEye: U.uLod } };
-  prog(1); return { update, cullables };
+  window.__hive = { act, comb, shell, meadow, fx, bees, U, ANCHORS, cellIndex, FLOWER, PAD, CELL, env: { envIn, envOut } }; window.__reef = { buildMs: performance.now() - t0, reef: { uEye: U.uLod } };
+  prog(1); return { update, cullables, interact: act };
 }

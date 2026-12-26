@@ -20,7 +20,7 @@ export function larvaGeo() { // C-shaped, segmented grub with a small head at on
   const c = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     const ring = Math.floor(i / 13), t = ring / 40; curve.getPointAt(Math.min(1, t), c);
-    const seg = 1 + 0.08 * Math.cos(t * 40 * 1.6); const r = (0.06 + 0.13 * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.05)) ** 0.7) * seg * (t > 0.92 ? 0.7 : 1);
+    const seg = 1 + 0.08 * Math.cos(t * 40 * 1.6); const r = (0.06 + 0.13 * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.05)) ** 0.7) * seg * (t > 0.92 ? 0.7 : 1) * (ring === 0 || ring === 40 ? 0 : 1);   // ring 0 and 40 pinched shut: no open tube to see into
     p.setXYZ(i, c.x + n.getX(i) * r, c.y + n.getY(i) * r, c.z + n.getZ(i) * r);
   }
   g.computeVertexNormals(); g.deleteAttribute('uv'); return g;

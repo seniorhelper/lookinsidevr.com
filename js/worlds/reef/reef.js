@@ -1,12 +1,14 @@
 // Builds the reef: seabed, scanned rocks, coral colonies, seagrass, the wall. Everything is static and merged per stretch of
 // the route (one draw each for seabed, rock, wall rock and living cover), because the rider can only ever be on the route:
-// every colony's detail level is chosen once, from its closest approach to the rider's eye path. Nothing pops.
+// every colony's detail level is chosen once, from its closest approach to the rider's eye path. There is ONE version of
+// every stretch, always at full size: nothing grows, swaps or fades. A stretch is only switched on or off beyond uMelt.y, where the
+// water has taken all of it (see world.js).
 import * as THREE from 'three';
 import { patchWater } from './water-glsl.js';
 import { floorY, routeAt, eyeDist, noise, fbm, ss, wallX, sandK, ROUTE } from './path.js';
 
 export const NCH = 40, NP = ROUTE.length;
-const RIM = 0.96, NEAR_LIVE = 31000, NEAR_TURF = 5500, FAR_LIVE = 7000, NEAR_ROCK = 8500, FAR_ROCK = 3000, OUT_LIVE = 4600, OUT_ROCK = 1700, OUTER = 8, RS = 22;                                    // nothing solid comes closer than this to the eye path (metres)
+const RIM = 0.96, NEAR_LIVE = 11000, NEAR_TURF = 10200, NEAR_ROCK = 5500, OUT_LIVE = 3600, OUT_ROCK = 1500, OUTER = 8, RS = 22;                                    // nothing solid comes closer than this to the eye path (metres)
 
 /* ---------- mesh library ---------- */
 export async function loadMeshes(url) {
@@ -19,12 +21,12 @@ export async function loadMeshes(url) {
 }
 
 /* ---------- species: size range (m), how far it leans with the slope, detail scale, colours (linear mean albedo; null = as modelled) ---------- */
-const TAN = [0.42, 0.29, 0.15], MUST = [0.39, 0.28, 0.08], LAV = [0.37, 0.29, 0.43], MOSS = [0.25, 0.25, 0.13], PINK = [0.55, 0.24, 0.29], CREAM = [0.60, 0.52, 0.37], BLUE = [0.12, 0.22, 0.60], BRN = [0.26, 0.17, 0.10], OLV = [0.30, 0.28, 0.12], ROSE = [0.44, 0.14, 0.16], TEAL = [0.22, 0.28, 0.21], ORG = [0.62, 0.24, 0.05], PURP = [0.26, 0.13, 0.27], RED = [0.40, 0.05, 0.05];
-const vivid = c => { const l = c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2; return c.map((v, i) => Math.max(0.01, (l + (v - l) * 1.12) * [1.18, 1.04, 0.92][i])); };
+const TAN = [0.42, 0.29, 0.15], MUST = [0.39, 0.28, 0.08], LAV = [0.37, 0.29, 0.43], MOSS = [0.25, 0.25, 0.13], PINK = [0.44, 0.27, 0.26], CREAM = [0.60, 0.52, 0.37], BLUE = [0.12, 0.22, 0.60], BRN = [0.26, 0.17, 0.10], OLV = [0.30, 0.28, 0.12], ROSE = [0.44, 0.14, 0.16], TEAL = [0.22, 0.28, 0.21], ORG = [0.62, 0.24, 0.05], PURP = [0.26, 0.13, 0.27], RED = [0.40, 0.05, 0.05];
+const natural = (c, soft) => { const l = c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2, k = soft ? 0.92 : 0.74; return c.map((v, i) => Math.max(0.01, (l + (v - l) * k) * [1.16, 1.06, 0.96][i])); };      // living coral is mostly brown, olive and mauve; soft corals, fans and sponges keep more colour
 export const SP = {
   acropora: { s: [0.45, 1.05], lean: 0.35, k: [0, 11, 40], pal: [TAN, PINK, MUST, [0.44, 0.24, 0.46], ROSE, CREAM] },
   staghorn: { s: [0.7, 1.6], lean: 0.25, k: [0, 10, 40], pal: [TAN, MUST, [0.50, 0.30, 0.10], ROSE, [0.42, 0.30, 0.44]] },
-  table: { s: [0.7, 1.6], lean: 0.25, k: [2, 6, 63], pal: [TAN, BRN, [0.36, 0.25, 0.20], [0.34, 0.27, 0.12]], sink: 0.12 },
+  table: { s: [0.7, 1.6], lean: 0.25, k: [3, 5, 63], pal: [[0.20, 0.135, 0.075], [0.17, 0.11, 0.065], [0.19, 0.13, 0.11], [0.16, 0.14, 0.07]], sink: 0.02 },
   whip: { s: [0.35, 0.95], lean: 0.5, k: [0, 16, 30], pal: [[0.55, 0.10, 0.09], [0.46, 0.16, 0.40], [0.60, 0.40, 0.06], ORG, [0.56, 0.20, 0.26]], soft: 0.6 },
   cauliflower: { s: [0.3, 0.65], lean: 0.6, k: [0, 13, 45], pal: [PINK, CREAM, ROSE, TAN, LAV] },
   'birds-nest': { s: [0.25, 0.55], lean: 0.5, k: [0, 13, 35], pal: [PINK, CREAM, LAV, MUST] },
@@ -68,63 +70,69 @@ export const SP = {
   'turtle-grass': { s: [0.35, 0.62], lean: 0.2, k: [3, 4, 18], pal: [[0.13, 0.20, 0.05], [0.18, 0.22, 0.07], [0.11, 0.17, 0.06]], soft: 0.75, rich: 1 },
   'ribbon-kelp': { s: [0.2, 0.45], lean: 0.2, k: [3, 4, 18], pal: [[0.22, 0.17, 0.05]], soft: 0.8 }
 };
-for (const k in SP) SP[k].pal = SP[k].pal.map(c => c && vivid(c));
+for (const k in SP) SP[k].pal = SP[k].pal.map(c => c && natural(c, SP[k].soft || /sponge|tube|ear|star$/.test(k)));
 
 /* ---------- materials ---------- */
-// Two versions of every stretch, detailed (near) and light (far), and no switch between them: each piece follows its own distance to the rider.
-// aA = (foot of the piece * 200, reach in tenths of a metre * 100 + swell / 0.0025). reach > 0: only the detailed version has this piece, it grows out of the reef over 5 m.
-// reach < 0: both have it: the detailed one swells through the light one, which then sinks inside it. 0: always there.
-export const REACH = 12.5, REACH_K = { value: 1 };                        // REACH_K shrinks the detailed zone when the headset needs relief
-const morph = far => `if (aA.w != 0.0) { vec3 an = aA.xyz*0.005; float q = abs(aA.w), D = floor(q*0.01)*0.1*uReach, am = 1.0 - mod(q, 100.0)*0.0025, k = 1.0 - smoothstep(D - 5.0, D, distance(an, uEye)); float s = ${far ? '(k > 0.999 ? 0.0 : mix(1.0, am, smoothstep(0.45, 1.0, k)))' : '(aA.w > 0.0 ? k : (k > 0.0 ? mix(am, 1.0, k) : 0.0))'}; transformed = an + (transformed - an)*s; }`;
-export function makeMaterials(W, tex, uEye, far) {
-  const std = o => new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.92, ...o });
-  // everything solid (seabed, scanned rocks, the wall): sand and reef rock, blended by the rock's own cavities; steep faces take the texture from the side
+export const GROUND = { x: -44, z: -52, w: 160, n: 2048 };                 // the ground shade map (made at load): sun shadows and contact shade of every colony and rock, 8 cm per texel
+export function makeMaterials(W, tex) {
+  const std = o => new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.95, ...o });
+  // everything solid (seabed, scanned rocks, the wall): sand, bare coral rock (scan) and living crust (baked from real 3D growth, see tools/bake_crust.py).
+  // aK = (sand, 1 on scanned rock and 0 on the seabed). Vertex colour = tint, alpha = light that reaches the place.
   const RIP = 'p.x*2.5 + p.z*15.0 + 2.2*sin(p.x*0.9 + p.z*0.35) + 1.3*sin(p.x*0.31 - p.z*0.7)';
-  const solid = patchWater(std({ vertexColors: true }), W, { key: 'solid' + (far ? 'F' : 'N'), uniforms: { uEye, uReach: REACH_K, tS: { value: tex.sand }, tSN: { value: tex.sandN }, tR: { value: tex.rock }, tRN: { value: tex.rockN } },
-    vertexHead: 'attribute float aSand; attribute vec4 aA; uniform vec3 uEye; uniform float uReach; varying float vSand, vBare; varying vec3 vNw;', vertex: morph(far) + 'vSand = aSand; vNw = normal; vBare = dot(abs(aA.xyz), vec3(1.0)) < 0.5 ? 1.0 : 0.0;',
-    fragmentHead: 'uniform sampler2D tS, tSN, tR, tRN; varying float vSand, vBare; varying vec3 vNw; vec3 gN;',
-    color: `{ vec3 p = vWaterP, px = dFdx(p), py = dFdy(p), an = abs(normalize(vNw)); float calm = 1.0 - 0.85*smoothstep(5.0, 24.0, length(vViewPosition));      // two best projections of three, from the rock's smooth shape (never per triangle: that shimmers); fine bumps calm down with distance
+  const solid = patchWater(std({ vertexColors: true }), W, { key: 'solid', gloss: 0.1, uniforms: { tS: { value: tex.sand }, tSN: { value: tex.sandN }, tR: { value: tex.rock }, tRN: { value: tex.rockN }, tC: { value: tex.crust }, tCN: { value: tex.crustN }, tG: { value: tex.ground } },
+    vertexHead: 'attribute vec2 aK; varying vec2 vK; varying vec3 vNw;', vertex: 'vK = aK; vNw = normal;',
+    fragmentHead: 'uniform sampler2D tS, tSN, tR, tRN, tC, tCN, tG; varying vec2 vK; varying vec3 vNw; vec3 gN;',
+    color: `{ vec3 p = vWaterP, px = dFdx(p), py = dFdy(p), sn0 = normalize(vNw), gn = normalize(cross(px, py)); float vd = length(vViewPosition), calm = 1.0 - 0.8*smoothstep(4.0, 20.0, vd);      // two best projections of three; far away from the smooth shape only (per triangle shimmers there); fine bumps calm down with distance
+      gn *= dot(gn, sn0) < 0.0 ? -1.0 : 1.0; vec3 an = abs(normalize(mix(gn, sn0, 0.2 + 0.8*smoothstep(10.0, 20.0, vd))));      // near, the true slope of the face picks the projection, or steep faces smear
       ivec3 ma = (an.x > an.y && an.x > an.z) ? ivec3(0, 1, 2) : (an.y > an.z) ? ivec3(1, 2, 0) : ivec3(2, 0, 1);
       ivec3 mi = (an.x < an.y && an.x < an.z) ? ivec3(0, 1, 2) : (an.y < an.z) ? ivec3(1, 2, 0) : ivec3(2, 0, 1); ivec3 me = ivec3(3) - mi - ma;
-      vec2 w2 = clamp((vec2(an[ma.x], an[me.x]) - 0.5773)/(1.0 - 0.5773), 0.0, 1.0); w2 = w2*w2; w2 = (w2 + vec2(1e-3, 0.0))/(w2.x + w2.y + 1e-3); const float F = 0.33;
-      vec2 u1 = vec2(p[ma.y], p[ma.z])*F, d1 = vec2(px[ma.y], px[ma.z])*F, e1 = vec2(py[ma.y], py[ma.z])*F, u2 = vec2(p[me.y], p[me.z])*F, d2 = vec2(px[me.y], px[me.z])*F, e2 = vec2(py[me.y], py[me.z])*F;
-      vec3 rk = textureGrad(tR, u1, d1, e1).rgb*w2.x + textureGrad(tR, u2, d2, e2).rgb*w2.y; vec3 n1 = textureGrad(tRN, u1, d1, e1).rgb, n2 = textureGrad(tRN, u2, d2, e2).rgb;
-      vec3 f1 = textureGrad(tRN, u1*3.7, d1*3.7, e1*3.7).rgb; float cv = n1.b*w2.x + n2.b*w2.y, fine = f1.b;
-      vec3 pt = vec3(0.0); pt[ma.y] += (n1.x - 0.5)*w2.x + (f1.x - 0.5)*0.45; pt[ma.z] += (n1.y - 0.5)*w2.x + (f1.y - 0.5)*0.45; pt[me.y] += (n2.x - 0.5)*w2.y; pt[me.z] += (n2.y - 0.5)*w2.y;
-      vec2 q0 = p.xz*0.42; vec3 sa = texture2D(tS, q0).rgb, sn = texture2D(tSN, q0).rgb; float macro = texture2D(tRN, p.xz*0.037 + p.y*0.029).b;
-      float rp = ${RIP}; float ripA = smoothstep(0.75, 1.0, vSand);                                              // small sand ripples made by the swell
-      float w = smoothstep(0.25, 0.75, clamp((vSand*1.5 - 0.25) + (0.62 - cv)*1.4*step(0.01, vSand), 0.0, 1.0))*smoothstep(0.4, 0.65, normalize(vNw).y);
-      float turf = smoothstep(0.52, 0.74, macro*0.5 + fine*0.32 + cv*0.18); vec3 vc = vColor.rgb; float bare = vBare*(1.0 - smoothstep(0.30, 0.62, normalize(vNw).y));      // bare cliff: living crust in patches, not in stripes
-      if (bare > 0.0) { vec2 cu = vec2(p.z + p.x*0.6, p.y*1.15); vec3 k1 = texture2D(tRN, cu*0.045 + 0.31).rgb, k2 = texture2D(tRN, cu*0.017 + 0.7).rgb; vec3 cc = mix(vec3(0.34, 0.31, 0.19), vec3(0.40, 0.24, 0.27), smoothstep(0.42, 0.62, k1.r)); cc = mix(cc, vec3(0.22, 0.31, 0.20), smoothstep(0.45, 0.60, k1.g)*0.7); cc = mix(cc, vec3(0.30, 0.23, 0.36), smoothstep(0.50, 0.62, k2.r)*0.6); vc = mix(vc, cc*mix(0.7, 1.15, k2.b), bare*0.92); }
-      vec3 rc = rk*vc*1.75*mix(0.62, 1.18, fine); rc = mix(rc, vc*vc*vec3(1.8, 1.45, 1.0)*(0.45 + 0.8*fine), turf*0.6);
-      vec3 sc = sa*mix(0.86, 1.08, macro)*(1.0 - 0.12*ripA*(0.5 - 0.5*sin(rp)))*mix(vec3(1.0), vColor.rgb*2.6, 0.35);
-      diffuseColor.rgb = mix(rc*mix(0.55, 1.12, cv), sc, w)*vColor.a; diffuseColor.a = 1.0;
-      gN = mix(pt*2.3, vec3(sn.x - 0.5, 0.0, sn.y - 0.5), w)*calm; gN.xz += vec2(0.04, 0.24)*cos(rp)*ripA*w*(1.0 - smoothstep(6.0, 16.0, length(vViewPosition))); }`,
-    onCompile: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix*vec4(normalize(vNw) + gN, 0.0)).xyz);').replace('#include <color_fragment>', ''); } });
+      vec2 w2 = clamp((vec2(an[ma.x], an[me.x]) - 0.5773)/(1.0 - 0.5773), 0.0, 1.0); w2 = w2*w2; w2 = (w2 + vec2(1e-3, 0.0))/(w2.x + w2.y + 1e-3); const float F = 0.4167;                                    // one tile = 2.4 m everywhere: the same grain on every rock
+      vec2 u1 = vec2(p[ma.y], p[ma.z])*F, d1 = vec2(px[ma.y], px[ma.z])*F, e1 = vec2(py[ma.y], py[ma.z])*F, u2 = vec2(p[me.y], p[me.z])*F + 0.37, d2 = vec2(px[me.y], px[me.z])*F, e2 = vec2(py[me.y], py[me.z])*F;
+      vec4 mc = texture2D(tRN, p.xz*0.041 + p.y*vec2(0.031, 0.023)); float macro = mc.b, mac2 = texture2D(tC, p.xz*0.019 + p.y*0.017).g;
+      vec3 c1 = textureGrad(tC, u1, d1, e1).rgb, n1 = textureGrad(tCN, u1, d1, e1).rgb, pt = vec3(0.0); vec3 al = c1*2.35; float cv = n1.b; vec2 s1 = n1.xy - 0.5;
+      // bare coral rock where the light is poor (steep and hanging faces) and in broad patches; the higher crust wins at the border
+      float rkK = smoothstep(0.62, 0.80, macro*0.45 + 0.30*(1.0 - smoothstep(-0.2, 0.75, sn0.y)) + (0.62 - cv)*0.28 + (0.5 - mac2)*0.55 + 0.06*vK.y);
+      { vec2 ur = u1.yx*vec2(1.31, -1.31) + 0.21, dr = d1.yx*vec2(1.31, -1.31), er = e1.yx*vec2(1.31, -1.31); vec3 r1 = textureGrad(tR, ur, dr, er).rgb, rn = textureGrad(tRN, ur, dr, er).rgb;
+        al = mix(al, r1*r1*vec3(1.02, 0.90, 0.66)*1.35 + vec3(0.020, 0.017, 0.008), rkK); s1 = mix(s1, vec2(-rn.y + 0.5, rn.x - 0.5), rkK); cv = mix(cv, rn.b*0.8, rkK); }
+      pt[ma.y] += s1.x*w2.x; pt[ma.z] += s1.y*w2.x;
+      if (w2.y > 0.02) { vec3 c2 = textureGrad(tC, u2, d2, e2).rgb, n2 = textureGrad(tCN, u2, d2, e2).rgb; al = mix(al, c2*2.35, w2.y); cv = mix(cv, n2.b, w2.y); pt[me.y] += (n2.x - 0.5)*w2.y; pt[me.z] += (n2.y - 0.5)*w2.y; }
+      if (vd < 7.0) { vec3 f1 = textureGrad(tCN, u1*4.3 + 0.13, d1*4.3, e1*4.3).rgb; float nk = 1.0 - smoothstep(3.0, 7.0, vd); al *= 1.0 + (f1.b*1.55 - 0.95)*0.55*nk; pt[ma.y] += (f1.x - 0.5)*0.35*nk; pt[ma.z] += (f1.y - 0.5)*0.35*nk; }      // grain for the last metres
+      vec3 tint = vColor.rgb*2.9; al *= mix(vec3(1.0), tint, 0.40)*mix(0.80, 1.22, mac2*1.6);
+      float w = smoothstep(0.30, 0.70, clamp((vK.x*1.5 - 0.25) + (0.55 - cv)*1.5*step(0.01, vK.x), 0.0, 1.0))*smoothstep(0.4, 0.65, sn0.y);          // sand fills the hollows first
+      gN = pt*1.45; al *= mix(0.70, 1.15, cv);
+      if (w > 0.004) { vec2 q0 = p.xz*0.42; vec3 sa = texture2D(tS, q0).rgb, sn = texture2D(tSN, q0).rgb; float rp = ${RIP}, ripA = smoothstep(0.75, 1.0, vK.x);          // small sand ripples made by the swell
+        vec3 sc = sa*vec3(0.80, 0.80, 0.78)*mix(0.80, 1.06, macro)*(1.0 - 0.22*ripA*(0.5 - 0.5*sin(rp))); sc *= mix(1.0, 0.72, smoothstep(0.45, 0.75, mac2*1.5 + mc.r*0.3 - 0.1));
+        vec3 sg = vec3(sn.x - 0.5, 0.0, sn.y - 0.5); sg.xz += vec2(0.05, 0.30)*cos(rp)*ripA*(1.0 - smoothstep(6.0, 16.0, vd)); al = mix(al, sc, w); gN = mix(gN, sg, w); }
+      float gs = mix(texture2D(tG, (p.xz - vec2(${GROUND.x.toFixed(1)}, ${GROUND.z.toFixed(1)}))/${GROUND.w.toFixed(1)}).r, 1.0, vK.y);
+      diffuseColor.rgb = al*vColor.a*gs; diffuseColor.a = 1.0; gN *= calm; }`,
+    onCompile: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix*vec4(normalize(vNw) + gN - 0.6*normalize(vNw)*dot(gN, normalize(vNw)), 0.0)).xyz);').replace('#include <color_fragment>', ''); } });
   // living cover: corals, sponges, anemones, grass. colour x occlusion in the vertex colour, alpha = metres of softness;
   // aD = (detail scale, detail strength, sway phase, light that passes through)
-  const live = patchWater(std({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }), W, { key: 'live' + (far ? 'F' : 'N'), uniforms: { uEye, uReach: REACH_K, tP: { value: tex.skins } },
-    vertexHead: 'attribute vec4 aD, aA; uniform vec3 uEye; uniform float uReach; varying vec4 vD; varying vec3 vR, vNr;',
-    vertex: 'vR = transformed;' + morph(far) + 'vD = aD; vNr = normal; if (color.a > 0.004) transformed += waterSurge(transformed*vec3(1.0, 0.35, 1.0), aD.z)*color.a;',
+  const live = patchWater(std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), W, { key: 'live', gloss: 0.3, uniforms: { tP: { value: tex.skins } },
+    vertexHead: 'attribute vec4 aD; varying vec4 vD; varying vec3 vR, vNr;',
+    vertex: 'vR = transformed; vD = aD; vNr = normal; if (color.a > 0.004) transformed += waterSurge(transformed*vec3(1.0, 0.35, 1.0), aD.z)*color.a;',
     fragmentHead: 'uniform highp sampler2DArray tP; varying vec4 vD; varying vec3 vR, vNr; vec3 lN;',
-    color: `{ vec3 w = pow(abs(normalize(vNr)), vec3(3.0)); w /= w.x + w.y + w.z; float s = vD.x*20.0, L = floor(vD.y*255.0/64.0 + 0.01), kd = (vD.y*255.0 - L*64.0)/63.0; vec3 a = texture(tP, vec3(vR.zy*s, L)).rgb, b = texture(tP, vec3(vR.xz*s, L)).rgb, c = texture(tP, vec3(vR.xy*s, L)).rgb;
-      vec3 t = a*w.x + b*w.y + c*w.z; diffuseColor.rgb = vColor.rgb*mix(1.0, t.b*1.6, kd); diffuseColor.a = 1.0;
-      lN = vec3(0.0, a.y - 0.5, a.x - 0.5)*w.x + vec3(b.x - 0.5, 0.0, b.y - 0.5)*w.y + vec3(c.x - 0.5, c.y - 0.5, 0.0)*w.z; lN *= kd*2.2*(1.0 - 0.85*smoothstep(4.0, 18.0, length(vViewPosition))); }`,
-    light: `{ vec3 vv = normalize(vWaterP - cameraPosition); float bk = max(dot(-wN, uSun), 0.0)*0.8 + 0.6*pow(max(dot(vv, uSun), 0.0), 3.0) + 0.18; col += vColor.rgb*vColor.rgb*vD.w*bk*3.2; }`,
+    color: `{ vec3 w = pow(abs(normalize(vNr)), vec3(3.0)); w /= w.x + w.y + w.z; float s = vD.x*20.0, L = floor(vD.y*255.0/64.0 + 0.01), kd = (vD.y*255.0 - L*64.0)/63.0, vd = length(vViewPosition); vec3 a = texture(tP, vec3(vR.zy*s, L)).rgb, b = texture(tP, vec3(vR.xz*s, L)).rgb, c = texture(tP, vec3(vR.xy*s, L)).rgb;
+      vec3 t = a*w.x + b*w.y + c*w.z; float kk = min(1.0, kd*1.35), hi = t.b*1.6;                                      // hollows between the polyps are darker and browner, ridges paler
+      vec3 g = texture(tP, vec3(vR.xz*0.9 + vR.y*0.7, 3.0)).rgb; float blot = clamp((g.b + g.r - 0.95)*1.6 + 0.5, 0.0, 1.0);                     // blotches: algae film, older and younger tissue
+      vec3 base = vColor.rgb*mix(vec3(1.0), mix(vec3(0.42, 0.36, 0.30), vec3(1.30, 1.26, 1.20), clamp(hi*0.85 - 0.15, 0.0, 1.0)), kk); base *= mix(vec3(0.74, 0.78, 0.66), vec3(1.12, 1.08, 1.08), blot);
+      diffuseColor.rgb = base; diffuseColor.a = 1.0;
+      lN = vec3(0.0, a.y - 0.5, a.x - 0.5)*w.x + vec3(b.x - 0.5, 0.0, b.y - 0.5)*w.y + vec3(c.x - 0.5, c.y - 0.5, 0.0)*w.z; lN *= kk*2.4*(1.0 - 0.85*smoothstep(4.0, 16.0, vd)); }`,
+    light: `{ vec3 vv = normalize(vWaterP - cameraPosition); float bk = max(dot(-wN, uSun), 0.0)*0.8 + 0.6*pow(max(dot(vv, uSun), 0.0), 3.0) + 0.12; col += vColor.rgb*vColor.rgb*vD.w*bk*2.6; }`,
     onCompile: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '').replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix*vec4(lN, 0.0)).xyz);'); } });
-  return { solid, live };
+  return { solid, live, ground: tex.ground };
 }
 
 const rng = s => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // the colours of living crust on rock (turf, coralline algae, sponge film)
-const CR = [[0.44, 0.31, 0.17], [0.37, 0.30, 0.13], [0.55, 0.25, 0.26], [0.44, 0.23, 0.36], [0.31, 0.30, 0.15], [0.50, 0.36, 0.20], [0.50, 0.26, 0.13], [0.45, 0.36, 0.22]];
+const CR = [[0.38, 0.33, 0.24], [0.34, 0.33, 0.22], [0.40, 0.31, 0.29], [0.36, 0.30, 0.33], [0.31, 0.33, 0.24], [0.42, 0.36, 0.27], [0.40, 0.31, 0.22], [0.36, 0.35, 0.31]];
 const HEROES = { anemone: 0.9, cleaning: 1.7, parrotfish: 1.0, octopus: 1.0 };     // no scattered rocks or corals inside these radii
 
 /* ---------- layout + build ---------- */
 export async function buildReef({ M, W, tex, A, tick, prog }) {
   const group = new THREE.Group(), R = rng(4242), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-  const uEye = { value: V(1e4, 0, 0) }, mats = makeMaterials(W, tex, uEye, 0), matsF = makeMaterials(W, tex, uEye, 1);
-  const reachOf = r => 100 * Math.round(10 * (r.sp ? Math.min(REACH, 8 + 5 * r.s) : REACH)) + Math.round(400 * Math.min(0.16, 0.2 / Math.max(r.s, r.sy)));   // reach, and how far the two versions swell past each other (about 10 cm on a big rock)
+  const gd = new Float32Array(GROUND.n * GROUND.n).fill(1), gdTex = new THREE.DataTexture(new Uint8Array(GROUND.n * GROUND.n), GROUND.n, GROUND.n, THREE.RedFormat); gdTex.generateMipmaps = true; gdTex.minFilter = THREE.LinearMipmapLinearFilter; gdTex.magFilter = THREE.LinearFilter; gdTex.anisotropy = 4;
+  const mats = makeMaterials(W, { ...tex, ground: gdTex });
   const X0 = -44, Z0 = -52, CELL = 0.5, NX = 316, NZ = 320;            // height cache (x -44..114, z -52..108)
   const H = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) H[j * NX + i] = floorY(X0 + i * CELL, Z0 + j * CELL);
   const TOP = new Float32Array(NX * NZ).fill(-999);                      // top of rocks and corals over each cell
@@ -153,6 +161,7 @@ export async function buildReef({ M, W, tex, A, tick, prog }) {
     T1.copy(n).lerp(UP, 1 - (o.lean ?? sp.lean)).normalize(); Q.setFromUnitVectors(UP, T1); QY.setFromAxisAngle(UP, o.yaw ?? (sp.fan ? (x > 95 || z > 16 ? 0 : 1.57) + (R() - 0.5) * 0.9 : R() * 6.283)); Q.multiply(QY);
     const pal = o.pal !== undefined ? o.pal : sp.pal[(R() * sp.pal.length) | 0], sink = (sp.sink ?? 0.06) * h, into = sp.lobe ? h * 0.22 + size * 0.22 * (1 - Math.max(0, n.y)) : size * 0.05;
     live.push({ mini: o.mini, name, m, sp, l: o.lod ?? lodOf(Math.max(0, d), size > 1.2), q: Q.clone(), s: size, sy: syy, x: x - T1.x * sink - n.x * into, y: y - T1.y * sink - n.y * into, z: z - T1.z * sink - n.z * into, d: Math.max(0.6, d + rad * 0.6), min: o.lod, pal, br: 0.8 + R() * 0.4, ph: R(), c: d > OUTER && o.lod === undefined ? regOf(x, z) : chunkOf(x, z), ao: o.ao ?? 1, sk: sp.k });
+    if (o.on) (o.on.kids ||= []).push(live[live.length - 1]);
     const k = cellAt(x, z); if (k >= 0) TOP[k] = Math.max(TOP[k], y + h);
     if (!o.noShade) shade(x, z, size * 0.6 + 0.25, 0.28);
     if (sp.lobe && !o.kid && !o.hero && size > 0.4) for (let i = 0, m2 = 1 + (R() * 3.4 | 0); i < m2; i++) { const a = R() * 6.283, e2 = size * (0.42 + R() * 0.2), s2 = size * (0.32 + R() * 0.4); let ax = Math.cos(a) * e2, az = Math.sin(a) * e2; const ay = -(n.x * ax + n.z * az) / Math.max(0.35, n.y); const l2 = e2 / Math.hypot(ax, ay, az); put(name, x + ax * l2, y + ay * l2, z + az * l2, n, s2, { ...o, kid: 1, pal, noShade: true }); }   // colonies grow in families
@@ -181,7 +190,7 @@ export async function buildReef({ M, W, tex, A, tick, prog }) {
   const COVER = [['encrusting-montipora', 4], ['honeycomb', 4], ['star', 4], ['maze', 4], ['grooved', 3], ['finger-montipora', 7], ['millepora', 8], ['cats-paw', 6], ['cauliflower', 6], ['acropora', 5], ['whip', 5]];
   const SMALL = [['cauliflower', 13], ['birds-nest', 8], ['cats-paw', 10], ['encrusting-montipora', 3], ['acropora', 9], ['millepora', 10], ['finger-montipora', 8], ['honeycomb', 4], ['star', 4], ['maze', 3], ['yellow-tube', 4], ['blue-tube-sponge', 3], ['red-sea-fan', 7], ['whip', 8], ['table', 2], ['maxima-clam', 1]];
   const WALL = [['encrusting-montipora', 4], ['red-sea-fan', 14], ['whip', 10], ['yellow-tube', 6], ['blue-tube-sponge', 5], ['giant-barrel-sponge', 2.5], ['sun', 6], ['maze', 3], ['finger-montipora', 4], ['cats-paw', 5], ['star', 4], ['honeycomb', 4], ['cauliflower', 6], ['millepora', 5]];
-  const dress = (rec, n, list, k = 1, minY = 0.1, o = {}) => rec && onRock(rec, minY, (p, nn) => { const s = pick(list); put(s, p.x, p.y, p.z, nn, Math.min(size(s, k), rec.s * 0.6), { noShade: true, ...o }); }, n);
+  const dress = (rec, n, list, k = 1, minY = 0.1, o = {}) => rec && onRock(rec, minY, (p, nn) => { const s = pick(list); put(s, p.x, p.y, p.z, nn, Math.min(size(s, k), rec.s * 0.6), { noShade: true, on: rec, ...o }); }, n);
 
   /* ---- 1. the hero pieces (staged for the animals) ---- */
   const e = n => V(...A[n].pos), fw = n => V(A[n].fwd[0], 0, A[n].fwd[2]).normalize(), rt = n => { const f = fw(n); return V(-f.z, 0, f.x); };
@@ -192,8 +201,8 @@ export async function buildReef({ M, W, tex, A, tick, prog }) {
     an('magnificent-anemone', 0, 0, 0.56, [0.40, 0.31, 0.15]); an('bubble-tip-anemone', 0.42, 0.28, 0.40, [0.45, 0.25, 0.20]); an('long-tentacle-anemone', -0.05, 0.48, 0.44, [0.36, 0.28, 0.40]); an('magnificent-anemone', 0.38, -0.18, 0.30, [0.40, 0.28, 0.34]); an('long-tentacle-anemone', 0.55, 0.72, 0.42, [0.42, 0.35, 0.22]); an('bubble-tip-anemone', -0.42, 0.36, 0.34, [0.38, 0.33, 0.16]);
     around('anemone', 46, 0.75, 1.9, SMALL, 0.7); } }
   { const p = e('cleaning'), r = rock('coast_rocks_05', p.x + 0.3, 0, p.z + 0.4, 3.0, { yaw: 2.1, sy: 1.1, rim: 0.8, topAt: p.y - 1.75 }); put('grooved', p.x, p.y - 1.86, p.z, UP, 1.9, { rim: 0.8, lod: 0, pal: OLV, sy: 2.25, yaw: 0.4, lean: 0, hero: 1 }); void r; around('cleaning', 60, 1.0, 2.6, HARD, 0.75); }
-  { const p = e('parrotfish'), r = rock('boulder_01', p.x, 0, p.z, 1.9, { yaw: 3.4, sy: 1.0, rim: 0.75, topAt: p.y - 0.42 }); void r; put('star', p.x, p.y - 0.50, p.z, UP, 1.05, { rim: 0.68, lod: 0, pal: MUST, sy: 1.12, lean: 0, hero: 1 }); around('parrotfish', 50, 0.6, 2.2, HARD, 0.7); }
-  { const p = e('octopus'), f = fw('octopus'), s = rt('octopus'); rock('moon_rock_07', p.x, 0, p.z, 1.25, { yaw: 0.6, sy: 1.3, rim: 0.72, topAt: p.y }); let q = p.clone().addScaledVector(s, 1.0).addScaledVector(f, 0.55); rock('stone_01', q.x, p.y - 0.35, q.z, 2.0, { yaw: Math.atan2(f.x, f.z) + 0.3, sy: 1.0, rim: 0.8 }); q = p.clone().addScaledVector(s, 1.1).addScaledVector(f, -1.0); rock('boulder_01', q.x, p.y - 0.75, q.z, 1.7, { rim: 0.8 }); around('octopus', 40, 0.62, 2.0, SMALL, 0.6); }
+  { const p = e('parrotfish'), r = rock('boulder_01', p.x, 0, p.z, 1.9, { yaw: 3.4, sy: 1.0, rim: 0.75, topAt: p.y - 0.42 }); void r; put('star', p.x, p.y - 0.50, p.z, UP, 1.05, { rim: 0.68, lod: 0, pal: [0.33, 0.26, 0.13], sy: 1.12, lean: 0, hero: 1 }); around('parrotfish', 50, 0.6, 2.2, HARD, 0.7); }
+  { const p = e('octopus'), f = fw('octopus'), s = rt('octopus'); rock('moon_rock_07', p.x, 0, p.z, 1.25, { yaw: 0.6, sy: 1.3, rim: 0.72, topAt: p.y }); let q = p.clone().addScaledVector(s, 1.0).addScaledVector(f, 0.55); rock('stone_01', q.x, p.y - 1.25, q.z, 2.0, { yaw: Math.atan2(f.x, f.z) + 0.3, sy: 1.75, rim: 0.8 }); q = p.clone().addScaledVector(s, 1.1).addScaledVector(f, -1.0); rock('boulder_01', q.x, p.y - 0.75, q.z, 1.7, { rim: 0.8 }); around('octopus', 40, 0.62, 2.0, SMALL, 0.6); }
   // crest: a flowerpot coral with its polyps out (right) and a flat rock for the giant clam (left)
   const at = (n, f, s) => V(...A[n].eye).addScaledVector(fw(n), f).addScaledVector(rt(n), s), polyp = at('crest', 2.35, 1.6), clam = at('crest', 2.5, -1.35);
   { rock('boulder_01', polyp.x, 0, polyp.z, 1.5, { yaw: 0.8, rim: 0.8, topAt: A.crest.eye[1] - 1.12 }); polyp.y = A.crest.eye[1] - 1.17; put('flowerpot', polyp.x, polyp.y, polyp.z, UP, 0.85, { hero: 1, lod: 0, rim: 0.62, pal: PINK, sy: 0.9, lean: 0 }); polyp.y += 0.25; SPOTS.push([polyp.x, polyp.z, 0.6], [clam.x, clam.z, 0.5]);
@@ -216,9 +225,9 @@ export async function buildReef({ M, W, tex, A, tick, prog }) {
   for (let i = 0; i < 900; i++) { const [x, z] = along(24.4 + R() * 4.7, (1 + R() * 20) * (R() < 0.5 ? -1 : 1)), cov = ss(0.42, 0.58, fbm(x * 0.17 + 9, z * 0.17)); if (R() > cov) continue; const y = hAt(x, z); if (y > -2.6) continue; nAt(x, z, n0); const s = R() < 0.05 ? 'coral-rubble' : pick(HARD); put(s, x, y, z, n0, size(s, 1.3)); }
   prog(0.54); await tick();
 
-  const MINI = [['cauliflower', 6], ['birds-nest', 4], ['millepora', 5], ['cats-paw', 5], ['finger-montipora', 4], ['yellow-tube', 1.5], ['encrusting-montipora', 3], ['maze', 2]];
-  for (let i = 0; i < 7000; i++) { const [x, z] = along(0.4 + R() * 12.8, (1.5 + R() * 5.2) * (R() < 0.58 ? -1 : 1)); if (x > wallX(z) || sandK(x, z) > 0.3) continue; const r = routeAt(x, z); if (r.d < 1.9) continue; const y = hAt(x, z); nAt(x, z, n0); if (y > -1.7) continue; put(pick(MINI), x, y, z, n0, 0.16 + R() * 0.2, { noShade: true, mini: 1, kid: 1, lean: 0.7 }); }
-  for (const r of rocks.slice()) if (r.d < 6) onRock(r, -0.15, (p, nn) => put(pick(MINI), p.x, p.y, p.z, nn, 0.14 + R() * 0.18, { noShade: true, mini: 1, kid: 1, lean: 0.8 }), Math.round(9 * r.s));
+  const MINI = [['cauliflower', 6], ['birds-nest', 4], ['millepora', 5], ['cats-paw', 5], ['finger-montipora', 4], ['yellow-tube', 1.5], ['encrusting-montipora', 6], ['maze', 3], ['star', 4], ['honeycomb', 3], ['coral-rubble', 5]];
+  for (let i = 0; i < 9000; i++) { const [x, z] = along(0.4 + R() * 12.8, (1.5 + R() * 5.2) * (R() < 0.58 ? -1 : 1)); if (x > wallX(z) || sandK(x, z) > 0.3) continue; const r = routeAt(x, z); if (r.d < 1.9) continue; const y = hAt(x, z); nAt(x, z, n0); if (y > -1.7) continue; put(pick(MINI), x, y, z, n0, 0.18 + R() * R() * 0.40, { noShade: true, mini: 1, kid: 1, lean: 0.7 }); }
+  for (const r of rocks.slice()) if (r.d < 6) onRock(r, -0.15, (p, nn) => put(pick(MINI), p.x, p.y, p.z, nn, 0.16 + R() * R() * 0.36, { noShade: true, mini: 1, kid: 1, lean: 0.8, on: r }), Math.round(16 * r.s));
 
   /* ---- 4. the wall: scanned cliff faces hung down the drop-off, corals and fans on them ---- */
   const faceX = (z, y) => { let x = wallX(z) - 1.4; while (hAt(x, z) > y && x < 112) x += 0.2; return x; };
@@ -240,32 +249,33 @@ export async function buildReef({ M, W, tex, A, tick, prog }) {
 
   /* ---- merge ---- */
   const chunks = []; for (let c = 0; c < NG; c++) { const g = new THREE.Group(); g.name = 'reef' + c; chunks.push({ obj: g, tris: {}, outer: c >= NCH }); group.add(g); }
-  const fin = (c, at, I, mat, kind, far = 0) => { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(at[k][0], at[k][1], at[k][2])); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
-    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.renderOrder = kind === 'live' ? 0 : 0.5; m.userData.far = far; m.userData.kind = kind; chunks[c].obj.add(m); chunks[c].tris[kind + (chunks[c].outer ? 'Out' : far ? 'Far' : '')] = I.length / 3; };
-  const v = V(), nn = V(), K = 1.6 / 32767;
+  const fin = (c, at, I, mat, kind) => { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(at[k][0], at[k][1], at[k][2])); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+    const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.renderOrder = kind === 'live' ? 0 : 0.5; m.userData.kind = kind; chunks[c].obj.add(m); chunks[c].tris[kind + (chunks[c].outer ? 'Out' : '')] = I.length / 3; };
+  const v = V(), nn = V(), K = 1.6 / 32767, ALG = [0.17, 0.135, 0.075];      // the foot of a colony is old skeleton under brown turf algae
   // detail where it is seen: each piece gets the triangles its size in the view deserves (lumps need few, branches many);
   // the biggest in view are served first, and what no longer fits the stretch's budget is left out
-  const CAP = { whip: 420, 'encrusting-montipora': 260, 'red-sea-fan': 700, 'coral-rubble': 420, cauliflower: 2600, 'birds-nest': 2600, millepora: 2600, 'cats-paw': 2600, acropora: 3200, staghorn: 2800, scroll: 1800, whorl: 1800, hedgehog: 1100, honeycomb: 800, star: 800, maze: 800, grooved: 800, table: 1000, sarcophyton: 560, turf: 110, zoanthids: 420, 'star-polyps': 420, 'finger-montipora': 1800 };
+  const CAP = { whip: 420, 'encrusting-montipora': 260, 'red-sea-fan': 700, 'coral-rubble': 420, cauliflower: 1700, 'birds-nest': 1700, millepora: 1700, 'cats-paw': 1700, acropora: 2300, staghorn: 2000, scroll: 1500, whorl: 1500, hedgehog: 1100, honeycomb: 800, star: 800, maze: 800, grooved: 800, table: 1000, sarcophyton: 560, turf: 110, zoanthids: 420, 'star-polyps': 420, 'finger-montipora': 1800 };
   const PLATE = new Set(['scroll', 'whorl', 'hedgehog'].map(k => SP[k])), LUMP = new Set(['grooved', 'maze', 'honeycomb', 'star', 'encrusting-montipora', 'mushroom', 'elephant-ear', 'zoanthids', 'star-polyps', 'coral-rubble', 'xenia'].map(k => SP[k]));
-  const budget = (L, max, far) => { const out = []; let left = max; const a = r => r.s / Math.max(r.d, far); const pr = r => r.mini ? r.ph : a(r) * (r.sp && !LUMP.has(r.sp) && r.s < 1.2 ? 1.7 : r.name === 'coral-rubble' ? 0.55 : 1); L.sort((p, q) => pr(q) - pr(p)); const solid = !L[0].sp, KQ = far ? (solid && L[0].free ? 14000 : solid ? 6000 : 3800) : solid ? 14000 : 7600; let br = max * 0.74, plates = 0;
-    for (const r of L) { const isB = r.sp && !LUMP.has(r.sp) && !r.sp.meadow; if (isB && br < 0 && !r.mini) continue; if (!far && r.sp && PLATE.has(r.sp) && a(r) > 0.1 && ++plates > 2) continue; const w = r.mini ? 190 : Math.min(CAP[r.name] || 9999, KQ * a(r) ** 1.3 * (!r.sp ? 1 : r.sp.meadow ? 0.26 : LUMP.has(r.sp) ? 0.36 : 1)), n = r.m.L.length - 1; let l = 0; if (!far && r.min !== undefined) l = r.min; else { while (l < n && r.m.L[l].ni / 3 > w * 1.4) l++; if (solid && !far) l = Math.min(l, n - 1); if (r.sp && !LUMP.has(r.sp) && !r.sp.meadow && !far) l = Math.min(l, r.mini || a(r) < 0.06 || r.sp.fan ? n - 1 : PLATE.has(r.sp) && a(r) > 0.2 ? 1 : n - 2); while (solid && l < (far ? n : n - 1) && r.m.L[l].ni / 3 > left) l++; }
+  const budget = (L, max, far) => { const out = []; let left = max; const a = r => r.s / Math.max(r.d, far); const pr = r => r.mini ? r.s * (0.5 + r.ph) * (0.15 + ss(0.42, 0.66, fbm(r.x * 0.55 + 3, r.z * 0.55 + r.y * 0.5))) / r.d ** 1.6 : a(r) * (r.sp && !LUMP.has(r.sp) && r.s < 1.2 ? 1.7 : r.name === 'coral-rubble' ? 0.55 : 1); L.sort((p, q) => pr(q) - pr(p)); const solid = !L[0].sp, KQ = far ? (solid && L[0].free ? 14000 : solid ? 6000 : 3800) : solid ? 11000 : 5200; let br = max * 0.74, plates = 0;
+    for (const r of L) { const isB = r.sp && !LUMP.has(r.sp) && !r.sp.meadow; if (isB && br < 0 && !r.mini) continue; if (!far && r.sp && PLATE.has(r.sp) && a(r) > 0.1 && ++plates > 2) continue; const w = r.mini ? (r.s > 0.3 && r.d < 3 ? 130 : 60) : Math.min(CAP[r.name] || 9999, KQ * a(r) ** 1.3 * (!r.sp ? 1 : r.sp.meadow ? 0.26 : LUMP.has(r.sp) ? 0.36 : 1)), n = r.m.L.length - 1; let l = 0; if (!far && r.min !== undefined) l = r.min; else { while (l < n && r.m.L[l].ni / 3 > w * 1.4) l++; if (solid && !far) l = Math.min(l, n - 1); if (r.sp && !LUMP.has(r.sp) && !r.sp.meadow && !far) l = Math.min(l, r.mini || a(r) < 0.06 || r.sp.fan ? n - 1 : PLATE.has(r.sp) && a(r) > 0.2 ? 1 : n - 2); while (solid && l < (far ? n : n - 1) && r.m.L[l].ni / 3 > left) l++; }
       const t = r.m.L[l].ni / 3; if (t > left && !(r.min !== undefined && !far)) { if (solid) { r.l = far ? n : n - 1; out.push(r); } continue; } left -= t; if (isB) br -= t; r.l = l; if (!far) r.used = t; out.push(r); } return out; };
   const count = L => { let nv = 0, ni = 0; for (const r of L) { const l = r.m.L[r.l]; nv += l.n; ni += l.ni; } return [nv, ni]; };
   const xform = (r, l, i, o, P, N) => { let lb = 1; if (r.sp && r.sp.lobe && l.ni < 9000) { const a = l.p[i * 3] * K, b = l.p[i * 3 + 1] * K, c = l.p[i * 3 + 2] * K, q = r.ph * 97; lb = 1 + r.sp.lobe * 2 * (noise(a * 4.2 + q, c * 4.2 + b * 3.4 - q) - 0.5) + r.sp.lobe * 0.9 * (noise(a * 9 - q, c * 9 + b * 8) - 0.5); } v.set(l.p[i * 3] * K * r.s * lb, l.p[i * 3 + 1] * K * r.sy * lb, l.p[i * 3 + 2] * K * r.s * lb).applyQuaternion(r.q); P[o * 3] = v.x + r.x; P[o * 3 + 1] = v.y + r.y; P[o * 3 + 2] = v.z + r.z; nn.set(l.q[i * 4] / r.s, l.q[i * 4 + 1] / r.sy, l.q[i * 4 + 2] / r.s).normalize().applyQuaternion(r.q); N[o * 4] = nn.x * 127; N[o * 4 + 1] = nn.y * 127; N[o * 4 + 2] = nn.z * 127; };
-  // both versions of a stretch are chosen first, so each piece knows whether the other version has it too
-  const pair = (near, far) => { const a = near.map(r => [r, r.l]), f = far().map(r => [r, r.l]), sa = new Set(a.map(e => e[0])), sf = new Set(f.map(e => e[0])); return [[0, a, sf], [15, f, sa]]; };
-  const code = (r, far, other) => other.has(r) ? -reachOf(r) : far ? 0 : reachOf(r);
-  const put4 = (E, o, r, w) => { E[o] = Math.round(r.x * 200); E[o + 1] = Math.round(r.y * 200); E[o + 2] = Math.round(r.z * 200); E[o + 3] = w; };
+  // sun shadows and contact shade on the seabed: points of every piece dropped along the sun onto the ground, soft and darker near the foot
+  { const S = W.uSun.value, sx = S.x / S.y, sz = S.z / S.y, G = GROUND, PX = G.w / G.n; const drop = (r, np, r0, a0) => { const L = r.m.L, l = L[Math.min(r.sp ? 2 : 1, L.length - 1)], st = Math.max(1, Math.floor(l.n / np)); for (let i = 0; i < l.n; i += st) { rp(r, l, i, lp); let h = lp.y - hAt(lp.x, lp.z); if (h < -0.05 || h > 5) continue; h = Math.max(0, h); const x = lp.x - sx * h, z = lp.z - sz * h, q = (r0 + 0.10 * h) / PX, a = a0 / (1 + h * 0.5), cx = (x - G.x) / PX - 0.5, cz = (z - G.z) / PX - 0.5;
+      for (let j = Math.max(0, Math.ceil(cz - q)); j <= Math.min(G.n - 1, cz + q); j++) for (let i2 = Math.max(0, Math.ceil(cx - q)); i2 <= Math.min(G.n - 1, cx + q); i2++) { const d = ((j - cz) ** 2 + (i2 - cx) ** 2) / (q * q); if (d < 1) gd[j * G.n + i2] *= 1 - a * (1 - d); } } };
+    let n = 0; for (const r of live) { if (r.sp.meadow || r.y < -40) continue; drop(r, r.mini ? 8 : 34, 0.06 + 0.06 * r.s, r.mini ? 0.30 : 0.24); if (++n % 3000 === 0) await tick(); } for (const r of rocks) drop(r, 260, 0.06 + 0.06 * r.s, 0.24);
+    const d = gdTex.image.data; for (let i = 0; i < d.length; i++) d[i] = 255 * (0.30 + 0.70 * gd[i]); gdTex.needsUpdate = true; }
   for (let c = 0; c < NG; c++) { const out = c >= NCH, L0 = live.filter(r => r.c === c), T0 = L0.filter(r => r.mini), G0 = L0.filter(r => !r.mini); if (!L0.length) continue;
-    const near = (G0.length ? budget(G0, out ? OUT_LIVE * (outX(c) > 109 ? 3 : outX(c) > 88 ? 1.8 : 1) : NEAR_LIVE * (rocks.concat(walls).some(r => r.c === c && r.free) ? 0.62 : 0.9), out ? 8 : 0) : []).concat(T0.length && !out ? budget(T0, NEAR_TURF, 0) : []);
-  for (const [far, LL, other] of pair(near, () => out || !G0.length ? [] : budget(G0, FAR_LIVE, 15))) { if (!LL.length) continue; const L = LL.map(e => { e[0].l = e[1]; return e[0]; });
-    const [nv, ni] = count(L), P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), C = new Uint8Array(nv * 4), D = new Uint8Array(nv * 4), E = new Int16Array(nv * 4), I = new Uint32Array(ni); let a = 0, b = 0;
+    const near = (G0.length ? budget(G0, out ? OUT_LIVE * (outX(c) > 109 ? 2.2 : outX(c) > 88 ? 1.4 : 1) : NEAR_LIVE * (rocks.concat(walls).some(r => r.c === c && r.free) ? 0.62 : 0.9), out ? 8 : 0) : []).concat(T0.length && !out ? budget(T0, NEAR_TURF, 0) : []);
+  { const L = near; if (!L.length) continue;
+    const [nv, ni] = count(L), P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), C = new Uint8Array(nv * 4), D = new Uint8Array(nv * 4), I = new Uint32Array(ni); let a = 0, b = 0;
     for (const r of L) { const l = r.m.L[r.l], mean = r.m.mean, keep = r.pal === null, soft = r.sp.soft || 0, rich = r.sp.rich, ds = r.sk[1] / 20 * 255, dst = r.sk[0] * 64 + r.sk[2], th = Math.min(255, soft * 300);
-      const wA = out ? 0 : code(r, far, other); for (let i = 0; i < l.n; i++) { xform(r, l, i, a + i, P, N); put4(E, (a + i) * 4, r, wA); const o4 = (a + i) * 4, y01 = l.p[i * 3 + 1] * K / r.m.h, mo = rich ? 1 : 0.80 + 0.38 * noise(P[(a + i) * 3] * 4.3 + 7, P[(a + i) * 3 + 2] * 4.3 + P[(a + i) * 3 + 1] * 3.1), ao = mo * (0.30 + 0.70 * (l.q[i * 4 + 3] / 127)) * (r.sp.lobe ? 0.30 + 0.70 * Math.min(1, Math.max(0, y01 - 0.12) * 2.2) : 0.50 + 0.50 * Math.min(1, y01 * 2.6)) * r.ao * r.br * (rich ? 0.55 + 0.75 * y01 : 1), lu = (l.c[i * 4] + l.c[i * 4 + 1] + l.c[i * 4 + 2]) / 765;
-        for (let q = 0; q < 3; q++) { let cl = (l.c[i * 4 + q] / 255) ** 2.2; cl = keep ? (cl * 0.8 + lu * lu * 0.2) * 0.8 : r.pal[q] * (0.35 + 0.65 * Math.min(cl / (mean[q] + 0.01), 2.2)); C[o4 + q] = Math.max(0, Math.min(255, cl * ao * 255)); }
+      for (let i = 0; i < l.n; i++) { xform(r, l, i, a + i, P, N); const o4 = (a + i) * 4, y01 = l.p[i * 3 + 1] * K / r.m.h, mo = rich ? 1 : 0.80 + 0.38 * noise(P[(a + i) * 3] * 4.3 + 7, P[(a + i) * 3 + 2] * 4.3 + P[(a + i) * 3 + 1] * 3.1), ao = mo * (0.30 + 0.70 * (l.q[i * 4 + 3] / 127)) * (r.sp.lobe ? 0.30 + 0.70 * Math.min(1, Math.max(0, y01 - 0.12) * 2.2) : 0.50 + 0.50 * Math.min(1, y01 * 2.6)) * r.ao * r.br * (rich ? 0.55 + 0.75 * y01 : 1), lu = (l.c[i * 4] + l.c[i * 4 + 1] + l.c[i * 4 + 2]) / 765;
+        for (let q = 0; q < 3; q++) { let cl = (l.c[i * 4 + q] / 255) ** 2.2; cl = keep ? (cl * 0.8 + lu * lu * 0.2) * 0.8 : r.pal[q] * (0.35 + 0.65 * Math.min(cl / (mean[q] + 0.01), 2.2)); const old = rich ? 0 : (1 - ss(0.05, 0.42, y01)) * 0.75, tip = r.sp.lobe || rich ? 1 : 0.9 + 0.35 * y01 * y01; cl = (cl * (1 - old) + ALG[q] * old) * tip; C[o4 + q] = Math.max(0, Math.min(255, cl * ao * 255)); }
         C[o4 + 3] = Math.min(255, l.c[i * 4 + 3] * soft * r.s * 1.2); D[o4] = ds; D[o4 + 1] = dst; D[o4 + 2] = r.ph * 255; D[o4 + 3] = th; }
       for (let i = 0; i < l.ni; i++) I[b + i] = a + l.x[i]; a += l.n; b += l.ni; }
-    fin(c, { position: [P, 3], normal: [N, 4, true], color: [C, 4, true], aD: [D, 4, true], aA: [E, 4, false] }, I, (far ? matsF : mats).live, 'live', far); } if (c % 9 === 8) await tick(); }
+    fin(c, { position: [P, 3], normal: [N, 4, true], color: [C, 4, true], aD: [D, 4, true]  }, I, mats.live, 'live'); } if (c % 9 === 8) await tick(); }
   prog(0.7); await tick();
   /* ---- seabed: tiles of the height field, finer near the route, joined per stretch ---- */
   const TS = 20, tiles = Array.from({ length: NG }, () => []);          // tile = 20 cells = 10 m
@@ -279,16 +289,16 @@ export async function buildReef({ M, W, tex, A, tick, prog }) {
           const s = Math.max(ss(0.45, 0.95, sandK(x, z)) * ss(0.5, 0.8, nn.y), ss(2.0, 0.9, rd + (noise(x * 0.8, z * 0.8) - 0.5) * 1.8) * ss(0.7, 0.9, nn.y), ss(0.62, 0.72, fbm(x * 0.16 + 20, z * 0.16)) * ss(0.86, 0.95, nn.y) * low); col(x - y * 0.55, z + y * 0.4, ct); C.push(ct[0] * 255, ct[1] * 255, ct[2] * 255, Math.max(0.42, ao) * 255); S.push(s * 255); }
       const w = m + 3; for (let j = 0; j < m + 2; j++) for (let i = 0; i < m + 2; i++) { const a = base + j * w + i; I.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } }
     const L0 = rocks.concat(walls).filter(r => r.c === c);
-    const big = L0.some(r => r.free) ? 2.4 : 1, tiers = pair(L0.length ? budget(L0.slice(), (out ? OUT_ROCK : NEAR_ROCK) * big, out ? 8 : 0) : [], () => out || !L0.length ? [] : budget(L0.slice(), FAR_ROCK * (big > 1 ? 5 : 1.3), 15));
-    for (const [far, LL, other] of out ? tiers.slice(0, 1) : tiers) { const L = LL.map(e => { e[0].l = e[1]; return e[0]; }); const g = P.length / 3, gi = I.length; if (!L.length && !gi) continue; const [rv, ri] = count(L), nv = g + rv, p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), cl = new Uint8Array(nv * 4), sa = new Uint8Array(nv), ix = new Uint32Array(gi + ri), an = new Int16Array(nv * 4); p.set(P); n.set(N); cl.set(C); sa.set(S); ix.set(I); let a = g, b = gi;
-      for (const r of L) { const l = r.m.L[r.l], wA = out ? 0 : code(r, far, other); for (let i = 0; i < l.n; i++) { const j = a + i; xform(r, l, i, j, p, n); put4(an, j * 4, r, wA); const x = p[j * 3], z = p[j * 3 + 2]; if (!r.free) { const g0 = hAt(x, z), up0 = p[j * 3 + 1] - g0; if (up0 < 0.16) p[j * 3 + 1] -= 0.30 * (1 - Math.max(0, up0) / 0.16) * (1 + Math.max(0, n[j * 4 + 1]) / 127); }   // edges dive into the ground: two surfaces never lie on each other
+    const big = L0.some(r => r.free) ? 1.35 : 1;
+    { const L = L0.length ? budget(L0.slice(), (out ? OUT_ROCK : NEAR_ROCK) * big, out ? 8 : 0) : []; const g = P.length / 3, gi = I.length; if (!L.length && !gi) continue; const [rv, ri] = count(L), nv = g + rv, p = new Float32Array(nv * 3), n = new Int8Array(nv * 4), cl = new Uint8Array(nv * 4), sa = new Uint8Array(nv * 2), ix = new Uint32Array(gi + ri); p.set(P); n.set(N); cl.set(C); for (let i = 0; i < g; i++) sa[i * 2] = S[i]; ix.set(I); let a = g, b = gi;
+      for (const r of L) { const l = r.m.L[r.l], kids = r.kids || []; for (let i = 0; i < l.n; i++) { const j = a + i; xform(r, l, i, j, p, n); sa[j * 2 + 1] = 255; const x = p[j * 3], z = p[j * 3 + 2]; if (!r.free) { const g0 = hAt(x, z), up0 = p[j * 3 + 1] - g0; if (up0 < 0.16) p[j * 3 + 1] -= 0.30 * (1 - Math.max(0, up0) / 0.16) * (1 + Math.max(0, n[j * 4 + 1]) / 127); }   // edges dive into the ground: two surfaces never lie on each other
           const y = p[j * 3 + 1], up = ss(-0.2, 0.7, nn.y), gd = r.free ? 1 : ss(-0.1, 0.7, y - hAt(x, z)), nz = noise(x * 1.1, z * 1.1 + y * 1.7), c2 = CR[(Math.floor(nz * 23) + Math.floor(Math.abs(r.x) * 3)) & 7], w2 = ss(0.45, 0.6, nz);
-          for (let q = 0; q < 3; q++) cl[j * 4 + q] = Math.min(255, (r.crust[q] * (1 - w2) + c2[q] * w2) * (0.8 + 0.4 * up) * r.br * 255); cl[j * 4 + 3] = 255 * (0.25 + 0.75 * l.q[i * 4 + 3] / 127) * (0.42 + 0.58 * gd) * (0.62 + 0.38 * up); }
+          for (let q = 0; q < 3; q++) cl[j * 4 + q] = Math.min(255, (r.crust[q] * (1 - w2) + c2[q] * w2) * (0.8 + 0.4 * up) * r.br * 255); cl[j * 4 + 3] = 255 * (0.25 + 0.75 * l.q[i * 4 + 3] / 127) * (0.42 + 0.58 * gd) * (0.62 + 0.38 * up); let ct2 = 1; for (let e = 0; e < kids.length; e++) { const q = kids[e], dx = x - q.x, dz = z - q.z; if (dx > q.s || dx < -q.s || dz > q.s || dz < -q.s) continue; const dy = y - q.y, d2 = (dx * dx + dy * dy + dz * dz) / (0.36 * q.s * q.s + 0.004); if (d2 < 1) ct2 *= 1 - 0.55 * (1 - d2); } cl[j * 4 + 3] *= Math.max(0.35, ct2); }
         for (let i = 0; i < l.ni; i++) ix[b + i] = a + l.x[i]; a += l.n; b += l.ni; }
-      fin(c, { position: [p, 3], normal: [n, 4, true], color: [cl, 4, true], aSand: [sa, 1, true], aA: [an, 4, false] }, ix, (far ? matsF : mats).solid, 'solid', far); } if (c % 8 === 7) await tick(); }
+      fin(c, { position: [p, 3], normal: [n, 4, true], color: [cl, 4, true], aK: [sa, 2, true] }, ix, mats.solid, 'solid'); } if (c % 8 === 7) await tick(); }
   prog(0.82); await tick();
   const topY = (x, z) => { const k = cellAt(x, z), f = hAt(x, z); return k < 0 ? f : Math.max(f, TOP[k]); };
-  return { group, chunks, mats, uEye, live, hAt, topY, redFan, polyp, clam, colonies: live.length, rocks: rocks.length, walls: walls.length };
+  return { group, chunks, mats, live, hAt, topY, redFan, polyp, clam, colonies: live.length, rocks: rocks.length, walls: walls.length };
 }
 // a metre of seagrass: ribbon blades, bending and browning towards the tips (own model). Four levels.
 function meadow(turf) { const mk = (blades, seg, wide, seed) => { if (turf) { const T = { 5: [90, 2, 1.0], 6: [60, 1, 1.3], 7: [44, 1, 1.6], 8: [34, 1, 1.9], 9: [16, 1, 3] }[seed]; blades = T[0]; seg = T[1]; wide = T[2]; } const r = rng(seed), p = [], q = [], c = [], x = [], K = 32767 / 1.6; for (let b = 0; b < blades; b++) { const a = r() * 6.283, d = Math.sqrt(r()) * 0.5, bx = Math.cos(a) * d, bz = Math.sin(a) * d, h = (0.26 + r() * 0.26) * (turf ? 0.19 : 1), f = r() * 6.283, w = (0.0055 + r() * 0.003) * wide, bend = (0.05 + r() * 0.16) * (turf ? 0.6 : 1), ca = Math.cos(f), sa = Math.sin(f), cb = Math.cos(f + 1.2), sb = Math.sin(f + 1.2), br = 0.7 + r() * 0.6, o = p.length / 3;
@@ -297,7 +307,7 @@ function meadow(turf) { const mk = (blades, seg, wide, seed) => { if (turf) { co
     return { n: p.length / 3, ni: x.length, p: Int16Array.from(p), q: Int8Array.from(q), c: Uint8ClampedArray.from(c), x: Uint16Array.from(x) }; };
   return { h: turf ? 0.16 : 0.5, mean: [0.21, 0.29, 0.10], L: [mk(150, 4, 1, 5), mk(100, 3, 1.4, 6), mk(56, 2, 2.2, 7), mk(34, 1, 3.4, 8), mk(16, 1, 6.5, 9)] }; }
 // a table coral: a wavy plate on a short stalk, dark underneath (own model)
-function tableCoral() { const K = 32767 / 1.6, mk = (S, rings) => { const p = [], q = [], c = [], x = [], add = (r, y, nyy, br) => { for (let i = 0; i < S; i++) { const a = i / S * 6.2832, w = r * (1 + (r > 0.2 ? 0.10 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5) + 0.04 * Math.sin(a * 11) : 0)), yy = y + (r > 0.12 && y > 0.12 ? 0.022 * Math.sin(a * 2 + 2) * r * 2 + 0.012 * Math.sin(a * 7 + r * 30) : 0); p.push(Math.cos(a) * w * K, yy * K, Math.sin(a) * w * K); const o = nyy === 0 ? 1 : 0.18; q.push(Math.cos(a) * 120 * o, nyy * 120, Math.sin(a) * 120 * o, 127); c.push(150 * br, 150 * br, 150 * br, 0); } };
+function tableCoral() { const K = 32767 / 1.6, mk = (S, rings) => { const p = [], q = [], c = [], x = [], add = (r, y, nyy, br) => { for (let i = 0; i < S; i++) { const a = i / S * 6.2832, w = r * (1 + (r > 0.2 ? 0.10 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5) + 0.04 * Math.sin(a * 11) : 0)), yy = y + (r > 0.12 && y > 0.12 ? 0.022 * Math.sin(a * 2 + 2) * r * 2 + 0.012 * Math.sin(a * 7 + r * 30) : 0); p.push(Math.cos(a) * w * K, yy * K, Math.sin(a) * w * K); const o = nyy === 0 ? 1 : 0.18; q.push(Math.cos(a) * 120 * o, nyy * 120, Math.sin(a) * 120 * o, 127); const b2 = Math.min(1.6, br * (0.78 + 0.5 * noise(Math.cos(a) * r * 15 + 40, Math.sin(a) * r * 15 + 40))); c.push(150 * b2, 150 * b2, 150 * b2, 0); } };
     add(0.11, -0.03, 0, 0.45); add(0.075, 0.12, 0, 0.4); add(0.30, 0.185, -1, 0.35); add(0.5, 0.215, -1, 0.5); add(0.505, 0.235, 0, 1.25); for (let j = 0; j < rings; j++) { const r = 0.49 * (1 - j / rings); add(Math.max(r, 0.01), 0.245 - 0.028 * (1 - r * 2), 1, 1.12 - 0.25 * (1 - r * 2)); } add(0.001, 0.215, 1, 0.9);
     const R = p.length / 3 / S; for (let j = 0; j < R - 1; j++) for (let i = 0; i < S; i++) { const a = j * S + i, b = j * S + (i + 1) % S; x.push(a, a + S, b, b, a + S, b + S); } return { n: p.length / 3, ni: x.length, p: Int16Array.from(p), q: Int8Array.from(q), c: Uint8ClampedArray.from(c), x: Uint16Array.from(x) }; };
   return { h: 0.25, mean: [0.31, 0.31, 0.31], L: [mk(44, 6), mk(30, 3), mk(26, 2), mk(20, 1), mk(8, 1)] }; }
@@ -317,4 +327,4 @@ function seaFan() { const mk = (depth, wide) => { const r = rng(77), p = [], q =
 // one colony as its own mesh (for pieces that move)
 export function single(m, mat, size, bright = 1) { const l = m.L[0], K = 1.6 / 32767, P = new Float32Array(l.n * 3), C = new Uint8Array(l.n * 4), D = new Uint8Array(l.n * 4);
   for (let i = 0; i < l.n; i++) { for (let q = 0; q < 3; q++) { P[i * 3 + q] = l.p[i * 3 + q] * K * size; C[i * 4 + q] = Math.min(255, (l.c[i * 4 + q] / 255) ** 2.2 * bright * (0.3 + 0.7 * l.q[i * 4 + 3] / 127) * 255); } D[i * 4] = 40; D[i * 4 + 1] = 3 * 64 + 30; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(l.q, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aD', new THREE.BufferAttribute(D, 4, true)); g.setAttribute('aA', new THREE.BufferAttribute(new Int16Array(l.n * 4), 4)); g.setIndex(new THREE.BufferAttribute(l.x, 1)); return new THREE.Mesh(g, mat); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(l.q, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aD', new THREE.BufferAttribute(D, 4, true)); g.setIndex(new THREE.BufferAttribute(l.x, 1)); return new THREE.Mesh(g, mat); }

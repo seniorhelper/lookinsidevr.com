@@ -1,5 +1,6 @@
 // The bees of the realistic hive: who is where comes from plan.js, how a body moves from acts.js and rig.js, how it looks from mats.js.
-// Near bees are full models with hair and feet that hold on to the wax; the detail grows in with distance, so nothing pops.
+// Near bees are full models with a coat of fur and feet that hold on to the wax. Models change over in a soft mix of pixels (never by growing
+// or switching), and every bee near the rider moves on every frame. What the rider can do with the bees: ../interact.js.
 import * as THREE from 'three';
 import { loadBees, makeMats, Draw, partsTexture, fanGeometry, quadGeometry, BASE } from './kit.js';
 import { newPose, pose, FLOATS, PARTS, STANCE } from './rig.js';
@@ -9,7 +10,7 @@ import { buildBrood } from './brood.js';
 import { cellAt as cellOf, cellIndex, heightAt, COLS, ROWS, toWorld, lowerEdge } from '../anchors.js';
 import { makeUniforms } from '../glsl.js';
 const { sin, cos, sqrt, abs, PI, max, min, floor } = Math, TAU = PI * 2, ss = A.ss, lerp = (a, b, k) => a + (b - a) * k;
-const LIVE = 72, NEAR = 4.6, MID = 7.6, TINY = 10.5, LOADS = [[.80, .34, .03], [.86, .50, .07], [.62, .22, .03], [.80, .62, .22], [.50, .42, .10], [.88, .42, .04]];
+const LIVE = 72, NEAR = 4.6, MID = 7.6, TINY = 11, TINY2 = 12.4, SMOOTH = 6.5, LOADS = [[.80, .34, .03], [.86, .50, .07], [.62, .22, .03], [.80, .62, .22], [.50, .42, .10], [.88, .42, .04]];
 
 export async function buildBees(ctx, env) {
   const U = env.light || makeUniforms(env.uniforms.uTime), ver = env.version || new URL(import.meta.url).search, base = env.base || BASE, [D, plan] = env.data || await Promise.all([loadBees(base, ver), Promise.all([fetch(base + 'plan.json' + ver).then(r => r.json()), fetch(base + 'plan.bin' + ver).then(r => r.arrayBuffer())]).then(([j, b]) => loadPlan(j, b))]), RIG = D.meta.rig, group = new THREE.Group(); group.name = 'bees'; ctx.scene.add(group);
@@ -41,7 +42,9 @@ export async function buildBees(ctx, env) {
   const surf = {}; for (const c of env.COMBS) surf[c.id] = footing(c);
   const lidUnder = (comb, x, y, c, s, len) => { let h = 0; for (let k = 0; k < 4; k++) { const q = .1 - k * len; h = max(h, heightAt(comb, x + c * q, y + s * q)); } return h; };
   const bees = [], byId = {}, rnd = k => { const s = sin(k * 91.7 + 13.1) * 43758.5453; return s - floor(s); };
-  const add = o => { const n = bees.length; const b = { kind: 'worker', act: 'rest', walker: null, seed: rnd(n), tint: .84 + .30 * rnd(n + .5), load: null, row: -1, at: [0, 0, 0], fx: 1, fy: 0, ux: 0, uy: 1, uz: 0, F: [1, 0, 0], N: [0, 1, 0], m: new Float64Array(12), d: 99, feet: null, lid: 0, k: 1, vis: false, turn: 0, wide: 1, ...o }; if (b.kind === 'worker') b.size = .95 + .09 * rnd(n + .9); else b.size = 1; bees.push(b); if (b.id) byId[b.id] = b; return b; };
+  const add = o => { const n = bees.length; const b = { kind: 'worker', act: 'rest', walker: null, seed: rnd(n), tint: .84 + .30 * rnd(n + .5), load: null, row: -1, at: [0, 0, 0], fx: 1, fy: 0, ux: 0, uy: 1, uz: 0, F: [1, 0, 0], N: [0, 1, 0], m: new Float64Array(12), d: 99, feet: null, lid: 0, k: 1, vis: false, turn: 0, wide: 1, alt: 0, hop: 0, hopT: 0, hi: 0, home: null, ...o }; if (b.kind === 'worker') b.size = .93 + .13 * rnd(n + .9); else b.size = 1;
+    // no two alike: age (old foragers are balder, darker, with worn wings), share of amber on the abdomen, own rhythm
+    const old = b.kind !== 'worker' ? .12 : b.comb === 'BOARD' ? .30 + .70 * rnd(n + .33) : b.air || b.flower ? .22 + .55 * rnd(n + .33) : .75 * rnd(n + .33) ** 1.8, q = rnd(n + .71); b.look = [old, b.kind === 'queen' ? 1 : 0, b.kind === 'drone' ? .75 : b.kind === 'queen' ? 0 : q * q * .95]; b.fur = [old, 0, b.flower ? 1 : b.load ? .35 : 0]; b.rest = 9 + 15 * rnd(n + .17); bees.push(b); if (b.id) byId[b.id] = b; return b; };
   const place = (b, x, y, yaw) => { const c = b.plane, cs = cos(yaw), sn = sin(yaw), q = -A.CENTER[b.kind] * b.size; b.x = x + cs * q; b.y = y + sn * q; b.yaw = yaw; for (let k = 0; k < 3; k++) { b.F[k] = c.uAxis[k] * cs + c.vAxis[k] * sn; b.N[k] = c.normal[k]; b.at[k] = c.origin[k] + c.uAxis[k] * b.x + c.vAxis[k] * b.y; } };
   // feet of a bee that stays: found once, on the rims, drawn in where a neighbor is close
   const plant = b => { const S = STANCE[b.kind], c = cos(b.yaw), s = sin(b.yaw), o = [0, 0, 0]; b.feet = new Float64Array(18); const lim = min(1, max(.70, ((b.room ?? 1) + .30) / .62)); b.wide = lim; for (let i = 0; i < 6; i++) { const l = i % 3, sd = i > 2 ? 1 : -1; let fx = S.feet[l][0], fz = S.feet[l][1] * sd * lim; if (b.act === 'head' && l === 0) { fx = .58; fz = .33 * sd; } fx += (rnd(i + b.seed * 77) - .5) * .06; o[0] = b.x + (c * fx + s * fz) * b.size; o[1] = b.y + (s * fx - c * fz) * b.size; o[2] = 0; if (surf[b.comb]) surf[b.comb](o); const dx = (o[0] - b.x) / b.size, dy = (o[1] - b.y) / b.size; b.feet[i * 3] = dx * c + dy * s; b.feet[i * 3 + 1] = o[2]; b.feet[i * 3 + 2] = dx * s - dy * c; }
@@ -71,7 +74,12 @@ export async function buildBees(ctx, env) {
   plan.air.forEach((a, i) => { for (let q = 0; q < (a.r[0] + a.r[2] > 8 ? 2 : 1); q++) add({ comb: 'AIR', plane: null, act: 'fly', role: 'air', load: (i + q) % 2 ? LOADS[(i + q) % 6] : null, air: { ...a, ph: q * PI } }); });
 
   /* ---------- one bee, one frame ---------- */
-  const eye = new THREE.Vector3(), fw = new THREE.Vector3(), q4 = new THREE.Quaternion(), fm = new Float64Array(12), free = Array.from({ length: LIVE }, (_, i) => LIVE - 1 - i); let near = NEAR, mid = MID, frame = 0, count = 0; let nearB = NEAR, jumped = true; const db = new Float32Array(200), ds = new Float32Array(1500), eye0 = new THREE.Vector3();
+  const eye = new THREE.Vector3(), fw = new THREE.Vector3(), q4 = new THREE.Quaternion(), fm = new Float64Array(12), free = Array.from({ length: LIVE }, (_, i) => LIVE - 1 - i); let near = NEAR, mid = MID, frame = 0, count = 0; let nearB = NEAR, jumped = true, picked = null; const db = new Float32Array(200), ds = new Float32Array(1500), eye0 = new THREE.Vector3();
+  const goal = new Float32Array(LIVE * FLOATS);   // the pose a bee is on her way to, for those whose legs are worked out every second frame
+  // the k-th smallest of the first n numbers, in place, nothing allocated
+  const nth = (a, n, k) => { let l = 0, r = n - 1; while (l < r) { const x = a[(l + r) >> 1]; let i = l, j = r; while (i <= j) { while (a[i] < x) i++; while (a[j] > x) j--; if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } } if (k <= j) r = j; else if (k >= i) l = i; else break; } return a[k]; };
+  // startled: up from the comb for a moment, wings on, and back to the very same spot
+  const hopAt = (b, dt) => { b.hop += dt; const T = b.hopT, q = b.hop; if (q >= T) { b.hop = 0; b.alt = 0; if (b.home) for (let k = 0; k < 3; k++) b.at[k] = b.home[k]; return; } const h = q <= 0 ? 0 : (.80 + .55 * b.seed) * ss(0, .8, q) * (1 - ss(T - 1.5, T, q)) * (1 + .06 * sin(q * 5 + b.seed * 20)); b.alt = (b.walker ? b.alt : 0) + h; const o = b.home || b.at; for (let k = 0; k < 3; k++) b.at[k] = o[k] + b.N[k] * h; };
   const matrix = b => { const F = b.F, N = b.N, m = b.m, s = b.size; const rx = F[1] * N[2] - F[2] * N[1], ry = F[2] * N[0] - F[0] * N[2], rz = F[0] * N[1] - F[1] * N[0]; m[0] = F[0] * s; m[1] = N[0] * s; m[2] = rx * s; m[3] = b.at[0]; m[4] = F[1] * s; m[5] = N[1] * s; m[6] = ry * s; m[7] = b.at[1]; m[8] = F[2] * s; m[9] = N[2] * s; m[10] = rz * s; m[11] = b.at[2]; };
   const airAt = (b, t) => { const a = b.air, th = a.ph + t * a.w, F = b.F, N = b.N, sg = a.w < 0 ? -1 : 1; const x = a.c[0] + a.r[0] * cos(th), z = a.c[2] + a.r[2] * sin(th), y = a.c[1] + a.r[1] * sin(th * 2.0 + a.a) + .12 * sin(t * 1.1 + b.seed * 9); let dx = -a.r[0] * sin(th) * sg, dz = a.r[2] * cos(th) * sg, dy = a.r[1] * 2 * cos(th * 2 + a.a) * sg * .5; const l = Math.hypot(dx, dz); dx /= l; dz /= l; dy = max(-.3, min(.3, dy / l)); const h = Math.hypot(1, dy); F[0] = dx / h; F[1] = dy / h; F[2] = dz / h; const bank = -.22 * sg, r0 = -F[2], r2 = F[0], rl = Math.hypot(r0, r2); let nx = -F[0] * F[1], ny = 1 - F[1] * F[1], nz = -F[2] * F[1]; const nl = Math.hypot(nx, ny, nz); N[0] = nx / nl + bank * r0 / rl; N[1] = ny / nl; N[2] = nz / nl + bank * r2 / rl; const n2 = Math.hypot(N[0], N[1], N[2]); N[0] /= n2; N[1] /= n2; N[2] /= n2; b.at[0] = x; b.at[1] = y; b.at[2] = z; };
   const move = (b, t, dt) => {
@@ -79,25 +87,27 @@ export async function buildBees(ctx, env) {
     else if (b.air) airAt(b, t); else if (b.hang) hangAt(b, t);
     else if (b.flower) { const w = t * .13 + b.seed * 9, r = b.flower.disc * .34, sw = .5 + .5 * sin(t * .21 + b.seed * 5), a = w + .5 * sin(w * 1.7); b.k = ss(.15, .45, sw); const x = cos(a) * r * .55, y = sin(a) * r * .55; b.x = x; b.y = y; b.yaw = a + 2.3; const c = b.plane, h = b.H(x, y); b.h0 = h; const cs = cos(b.yaw), sn = sin(b.yaw); for (let k = 0; k < 3; k++) { b.F[k] = c.uAxis[k] * cs + c.vAxis[k] * sn; b.N[k] = c.normal[k]; b.at[k] = c.origin[k] + c.uAxis[k] * x + c.vAxis[k] * y; } } };
   const livePose = (b, t, dt, w) => { const p = P[b.kind], s = b.seed, act = b.walker ? b.now : b.act; A.rest(p, b.kind); p.h += b.lid; A.idle(p, t, s, 1);
+    if (!b.walker && act === 'rest') { const u = t / b.rest + s * 7, n = floor(u), q = (u - n) * b.rest, e = ss(0, .5, q) * (1 - ss(3.4, 4.0, q)) * (1 - w); if (e > 0) { const c = rnd(n + s * 91); if (c < .42) A.groom(p, t, s, e); else if (c < .78) A.wipe(p, t, s, e); else A.antennate(p, t, s, e); } }
     if (b.walker) { const ft = b.foot, k = b.k; if (b.alt > .02) { ft.ok = false; p.h += 0; const f0 = ss(0, .5, b.alt); A.fly(p, t, s, f0, 1 - ss(.6, 2.2, b.alt)); }
       else { ft.step(b.x, b.y, b.yaw, dt); ft.write(p); if (b.size !== 1) for (let i = 0; i < 18; i++) if (i % 3 !== 1) p.feet[i] /= b.size; A.sway(p, ft.phase, min(1, (b.o.speed || 0) * 2)); const L = b.comb !== 'BOARD' ? lidUnder(b.plane, b.x, b.y, cos(b.yaw), sin(b.yaw), b.kind === 'queen' ? .45 : .28) : 0; b.lid += (L - b.lid) * min(1, dt * 5); }
       if (act === 'waggle') A.waggle(p, t, k); else if (act === 'head') { if (b.o.cx !== undefined) A.headIn(p, t, s, k); } else if (act === 'groom') A.groom(p, t, s, k); else if (act === 'antennate') A.antennate(p, t, s, k); else if (act === 'lay') A.lay(p, t, k); else if (act === 'court' || act === 'follow') { A.antennate(p, t, s, .75); for (let g = 0; g < 2; g++) { p.ant[g * 3 + 1] += .42; p.ant[g * 3 + 2] += .55; } } }
     else if (b.air) { p.h = 0; for (let i = 0; i < 6; i++) p.feet[i * 3 + 1] = 0; A.fly(p, t, s, 1, 0); }
     else if (b.flower) { b.foot.step(b.x, b.y, b.yaw, dt); b.foot.write(p); p.h += b.h0 - .03; A.drink(p, t, s, b.k, .92); }
     else { p.feet.set(b.feet); if (act === 'head') { p.hold = 1; A.headIn(p, t, s, 1); p.hold = 0; } else if (act === 'drink') A.drink(p, t, s, 1, min(1, .35 + (b.deep || .2) * 2.2)); else if (act === 'groom') A.groom(p, t, s, 1); else if (act === 'give' || act === 'take') A.share(p, t, s, 1, act === 'give'); else if (act === 'fan') A.fan(p, t, s, 1); else if (act === 'guard') { p.pitch += .10; p.h += .03; A.antennate(p, t, s, .55); } if (b.shy && act !== 'give' && act !== 'take' && act !== 'head') for (let g = 0; g < 2; g++) { const o = g * 3; p.ant[o] = lerp(p.ant[o], .42, b.shy); p.ant[o + 1] = lerp(p.ant[o + 1], .55, b.shy * .9); p.ant[o + 2] = lerp(p.ant[o + 2], 1.95, b.shy * .9); } if (act === 'chain') { p.h = HANGH; for (let g = 0; g < 2; g++) { p.ant[g * 3 + 1] += .25; p.ant[g * 3 + 2] += .75; } } }
+    if (b.hop > 0 && !b.walker && !b.air && b.alt > .02) A.fly(p, t, s, ss(0, .4, b.alt), 1 - ss(.4, 1.0, b.alt));
     if (w > 0) { calm(p, (t / 4.6 + s) % 1, (act === 'rest' || act === 'walk' || act === 'pause' ? 1 : 0) * w); if (b.walker && b.alt < .02) { const c = b.walk || (b.walk = newPose(b.kind)); A.walkCycle(c, b.kind, wrap1(b.o.walked / A.STRIDE)); for (let i = 0; i < 18; i++) p.feet[i] = lerp(p.feet[i], c.feet[i], w); } }
     b.wingShow = p.wingShow; b.wingK = p.wing; pose(f, RIG[b.kind], p); };
   const wrap1 = x => x - floor(x);
   // beating wings: two soft fans per bee, hinged at the wing roots
-  const fans = (b, hf, k) => { const S = RIG[b.kind], m = b.m, amp = b.act === 'fan' ? .62 : .95, back = b.act === 'fan' ? .55 : .12; for (let g = 0; g < 2; g++) { const s = g ? 1 : -1, O = S.fore; const X = [-sin(back), .10, s * cos(back)], Y = b.act === 'fan' ? [.45, .88, s * .20] : [.80, .60, s * .05]; const l = 1 / Math.hypot(...X); X[0] *= l; X[1] *= l; X[2] *= l; const d = X[0] * Y[0] + X[1] * Y[1] + X[2] * Y[2]; for (let i = 0; i < 3; i++) Y[i] -= X[i] * d; const l2 = 1 / Math.hypot(...Y); for (let i = 0; i < 3; i++) Y[i] *= l2; const Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]], o = [O[0] - .02, O[1] + hf, s * O[2]];
-      for (let r = 0; r < 3; r++) { const e = r * 4, a0 = m[e], a1 = m[e + 1], a2 = m[e + 2]; fm[e] = a0 * X[0] + a1 * X[1] + a2 * X[2]; fm[e + 1] = a0 * Y[0] + a1 * Y[1] + a2 * Y[2]; fm[e + 2] = a0 * Z[0] + a1 * Z[1] + a2 * Z[2]; fm[e + 3] = a0 * o[0] + a1 * o[1] + a2 * o[2] + m[e + 3]; } FAN.add(fm, amp, 1.02 * S.wing, k, 0); } };
+  const FANS = {}; for (const kind of ['worker', 'queen', 'drone']) for (const act of ['fan', 'fly']) FANS[kind + act] = [-1, 1].map(s => { const S = RIG[kind], O = S.fore, back = act === 'fan' ? .55 : .12, X = new THREE.Vector3(-sin(back), .10, s * cos(back)).normalize(), Y = (act === 'fan' ? new THREE.Vector3(.45, .88, s * .20) : new THREE.Vector3(.80, .60, s * .05)); Y.addScaledVector(X, -X.dot(Y)).normalize(); const Z = new THREE.Vector3().crossVectors(X, Y); return [X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z, O[0] - .02, O[1], s * O[2], 1.02 * S.wing]; });
+  const fans = (b, hf, k) => { const fanning = b.act === 'fan' && !b.hop, L = FANS[b.kind + (fanning ? 'fan' : 'fly')], m = b.m; for (let g = 0; g < 2; g++) { const v = L[g]; for (let r = 0; r < 3; r++) { const e = r * 4, a0 = m[e], a1 = m[e + 1], a2 = m[e + 2]; fm[e] = a0 * v[0] + a1 * v[1] + a2 * v[2]; fm[e + 1] = a0 * v[3] + a1 * v[4] + a2 * v[5]; fm[e + 2] = a0 * v[6] + a1 * v[7] + a2 * v[8]; fm[e + 3] = a0 * v[9] + a1 * (v[10] + hf) + a2 * v[11] + m[e + 3]; } FAN.add(fm, fanning ? .62 : .95, v[12], k, 0); } };
   const sm = new Float64Array(12), blob = (b, x, z, len, wid, op, up) => { const m = b.m; for (let r = 0; r < 3; r++) { const e = r * 4; sm[e] = m[e] * len; sm[e + 1] = 0; sm[e + 2] = m[e + 2] * wid; sm[e + 3] = m[e + 3] + m[e] * x + m[e + 2] * z + m[e + 1] * up; } SH.add(sm, op, 0, 0, 0); };
   const FARLOOP = { rest: 'rest', head: 'head', drink: 'drink', groom: 'groom', fan: 'fan', fly: 'fly', give: 'rest', take: 'rest', guard: 'rest', chain: 'hang', flower: 'drink' };
 
   const brood = buildBrood(U, env.uniforms.uTime, env.COMBS, env.cellAt, COLS, ROWS, toWorld); group.add(brood.group);
   const targets = []; const tgt = (id, b, radius, range) => { if (!b) return; const obj = new THREE.Object3D(); ctx.scene.add(obj); targets.push({ id, obj, radius, range, bee: b }); };
   tgt('queen', byId.queen, 1.0, 14); tgt('dancer', byId.dancer, .9, 14); tgt('guard', byId[plan.guards[0]], .8, 16); tgt('fanner', byId[plan.fanners[2]], .9, 16); tgt('pollenLand', byId.lander0, .9, 16); tgt('eyes', bees.find(b => b.flower), .8, 14);
-  const fz = [0, 0, 0], ONE = [1, 0, 0], QN = [1, 1, 0], NONE = [0, 0, 0], DUST = [0, 0, 1], stat = { near: 0, mid: 0, far: 0, tris: 0 };
+  const NOPE = [0, 0, 0], stat = { near: 0, mid: 0, far: 0, tris: 0, poses: 0 };
 
   // nothing to draw behind solid wood or behind the middle comb: where does the line of sight cross them?
   const hidden = b => { const ex = eye.x, ez = eye.z, bx = b.at[0], by = b.at[1], bz = b.at[2];
@@ -105,38 +115,45 @@ export async function buildBees(ctx, env) {
     if (ez < -1 && bz > 1.5) { const k = (-1 - ez) / (bz - ez), y = eye.y + (by - eye.y) * k; if (y > 6.4) return true; }
     if (ex * bx < 0 && b.comb !== 'BOARD' && b.comb !== 'CHAIN') { const k = ex / (ex - bx), y = eye.y + (by - eye.y) * k, z = ez + (bz - ez) * k; if (z < -8.5 && z > -65.5 && y < 26.5 && y > lowerEdge(0, z) + 1.6) return true; }
     return false; };
+  const seen = (b, still) => { const dx = b.at[0] - eye.x, dy = b.at[1] - eye.y, dz = b.at[2] - eye.z, d = sqrt(dx * dx + dy * dy + dz * dz); b.d = d; if (d > 52 || dx * fw.x + dy * fw.y + dz * fw.z < d * .34 - 1.6) return false; if (b.N[0] * dx + b.N[1] * dy + b.N[2] * dz > .8 && (still ? b.comb !== 'CHAIN' : b.walker && b.comb !== 'BOARD')) return false; return !(d > 9 && hidden(b)); };
   function update(dt, t, u) {
-    dt = min(max(dt || 0, 0), .1); frame++; const cam = ctx.camera; cam.getWorldPosition(eye); cam.getWorldQuaternion(q4); fw.set(0, 0, -1).applyQuaternion(q4); for (const d of draws) d.begin(); let n0 = 0, n1 = 0, n2 = 0, nd = 0, nb = 0;
+    dt = min(max(dt || 0, 0), .1); frame++; const cam = ctx.camera; cam.getWorldPosition(eye); cam.getWorldQuaternion(q4); fw.set(0, 0, -1).applyQuaternion(q4); for (const d of draws) d.begin(); let n0 = 0, n1 = 0, n2 = 0, nd = 0, nb = 0, np = 0;
     for (const b of bees) {
-      if (!b.walker && !b.flower && !b.air && !b.hang) { // still bees: cheap tests first
-        const dx = b.at[0] - eye.x, dy = b.at[1] - eye.y, dz = b.at[2] - eye.z, d = sqrt(dx * dx + dy * dy + dz * dz); b.d = d; if (d > 52 || dx * fw.x + dy * fw.y + dz * fw.z < d * .34 - 1.6 || (b.N[0] * dx + b.N[1] * dy + b.N[2] * dz > .8 && b.comb !== 'CHAIN') || (d > 9 && hidden(b))) { if (b.row >= 0) { free.push(b.row); b.row = -1; } b.show = false; continue; }
-      } else { move(b, t, dt); const dx = b.at[0] - eye.x, dy = b.at[1] - eye.y, dz = b.at[2] - eye.z, d = sqrt(dx * dx + dy * dy + dz * dz); b.d = d; if (d > 52 || dx * fw.x + dy * fw.y + dz * fw.z < d * .34 - 1.6 || (b.walker && b.comb !== 'BOARD' && b.N[0] * dx + b.N[1] * dy + b.N[2] * dz > .8) || (d > 9 && hidden(b))) { if (b.row >= 0) { free.push(b.row); b.row = -1; } if (b.foot) b.foot.ok = false; b.show = false; continue; } }
+      const still = !b.walker && !b.flower && !b.air && !b.hang; if (!still) move(b, t, dt); if (b.hop !== 0) hopAt(b, dt);
+      if (!seen(b, still)) { if (b.row >= 0) { free.push(b.row); b.row = -1; } if (b.foot) b.foot.ok = false; b.show = false; continue; }
       b.show = true; if (b.kind !== 'queen' && nd < 1500) ds[nd++] = b.d; if (b.comb === 'BOARD' && nb < 200) db[nb++] = b.d; }
     // how many full and middle models the frame can carry: the nearest ones get them, and the two distances glide
     { // the brood nest has the heaviest wax, so the bees take less there
-      const B = 270000 - 110000 * ss(.33, .37, u || 0) * (1 - ss(.53, .57, u || 0)), uu = u || 0, nH = uu < .25 || uu > .66 || (uu > .36 && uu < .47) ? 1 : uu > .33 && uu < .61 ? 2 : 3, nL = nH + max(12, min(34, floor(B * .40 / 4320))), srt = ds.subarray(0, nd).sort(), Rt = min(NEAR, nd > nH ? srt[nH] : 99), Mt = min(MID * 1.5, nd > nL ? srt[nL] : 99), jump = frame < 4 || eye.distanceToSquared(eye0) > 4; eye0.copy(eye); jumped = jump;
+      const uu = u || 0, B = 270000 - 110000 * ss(.33, .37, uu) * (1 - ss(.53, .57, uu)), nH = uu < .25 || uu > .66 || (uu > .36 && uu < .47) ? 1 : uu > .33 && uu < .61 ? 2 : 3, nL = nH + max(11, min(30, floor(B * .35 / 4320))), Rt = min(NEAR, nd > nH ? nth(ds, nd, nH) : 99), Mt = min(MID * 1.5, nd > nL ? nth(ds, nd, nL) : 99), jump = frame < 4 || eye.distanceToSquared(eye0) > 4; eye0.copy(eye); jumped = jump;
       near = jump ? Rt : near + max(-dt * 1.6, min(dt * .5, Rt - near)); mid = jump ? Mt : mid + max(-dt * 2.4, min(dt * .8, Mt - mid)); }
     // on the landing board, in daylight, the four nearest are full models from further away
-    { const srt = db.subarray(0, nb).sort(), Bt = min(8.5, nb > 5 ? srt[5] : 99); nearB = jumped ? Bt : nearB + max(-dt * 1.6, min(dt * .5, Bt - nearB)); }
+    { const Bt = min(8.5, nb > 5 ? nth(db, nb, 5) : 99); nearB = jumped ? Bt : nearB + max(-dt * 1.6, min(dt * .5, Bt - nearB)); }
     const R0 = near, MD0 = max(mid, near * 1.25), RB = max(near, nearB);
-    for (const b of bees) { if (!b.show) continue;
-      matrix(b); const d = b.d, K = Q[b.kind], qn = b.kind === 'queen', R = qn ? 9.5 : b.comb === 'BOARD' ? RB : R0, MD = qn ? 14 : MD0, isLive = d < MD && (b.row >= 0 || free.length > 0), g0 = 1 - ss(R * .78, R, d), g1 = ss(R * .72, R * .94, d) * (1 - ss(MD * .82, MD * .98, d)), g = max(g0, g1), up = .012 + (b.seed * .010);
+    for (const b of bees) { if (b === picked) b.hi = min(1, b.hi + dt * 4); else if (b.hi > 0) b.hi = max(0, b.hi - dt * 2.5); if (!b.show) continue;
+      matrix(b); const d = b.d, K = Q[b.kind], qn = b.kind === 'queen', R = qn ? 9.5 : b.comb === 'BOARD' ? RB : R0, MD = qn ? 14 : MD0, isLive = d < MD && (b.row >= 0 || free.length > 0), up = .012 + (b.seed * .010), tint = b.tint * (1 + .55 * b.hi), Lk = b.look;
+      let far = !isLive, share = 0;   // share: how much of the pixels the near model holds while it hands over to the far one
       if (isLive) {
-        const isNew = b.row < 0; if (isNew) b.row = free.pop(); const e = b.row * FLOATS, own = b.walker || b.flower || b.air || b.hang, hero = d < R;
-        if (own || hero || isNew || ((frame + b.row) & 1)) { livePose(b, t, own ? dt : dt * 2, ss(MD * .80, MD * .97, d)); live.set(f, e); b.hinge = f[7] + 0; }
-        if (hero) { n0++; const dust = b.flower ? DUST : qn ? QN : NONE; fz[0] = 1 - g0; fz[1] = qn ? 1 : 0; K[0].add(b.m, b.row, g, b.tint, b.seed, fz); K[3].add(b.m, b.row, g0, b.tint, b.seed, dust); if (g1 > .01) K[4].add(b.m, b.row, g1, b.tint, b.seed, dust); } else { n1++; K[1].add(b.m, b.row, g, b.tint, b.seed, qn ? QN : ONE); if (g1 > .01) K[4].add(b.m, b.row, g1, b.tint, b.seed, b.flower ? DUST : qn ? QN : NONE); }
-        if (b.wingShow > .02) (d < R ? V0 : V1).add(b.m, b.row, 1, 1, b.seed); if (b.wingShow < .98) fans(b, b.hinge, 1 - b.wingShow); if (b.load) (d < R * .9 ? L0 : L1).add(b.m, b.row, 1, 1, b.seed, b.load);
-      } else {
-        if (b.row >= 0) { free.push(b.row); b.row = -1; } n2++; let row; const act = b.walker ? (b.alt > .3 ? 'fly' : 'walk') : FARLOOP[b.act];
+        const isNew = b.row < 0; if (isNew) b.row = free.pop(); const e = b.row * FLOATS, own = b.walker || b.flower || b.air || b.hang || b.hop !== 0, every = own || isNew || d < R || d < SMOOTH;
+        if (every || ((frame + b.row) & 1)) { livePose(b, t, dt, ss(MD * .80, MD * .92, d)); np++; if (every) live.set(f, e); else for (let k = 0; k < FLOATS; k++) { live[e + k] = (live[e + k] + f[k]) * .5; goal[e + k] = f[k]; } b.half = !every; b.hinge = f[7]; }
+        else if (b.half) { for (let k = 0; k < FLOATS; k++) live[e + k] = goal[e + k]; b.half = false; }
+        const coat = 1 - ss(MD * .80, MD * .93, d), km = 1 - ss(MD * .91, MD * .995, d), k0 = d < R ? 1 - ss(R * .86, R, d) : 0; share = km < 1 ? km : 0; far = km < 1;
+        if (k0 > 0) { n0++; const s0 = k0 < 1 ? k0 : 0; K[0].add(b.m, b.row, 1, tint, b.seed, Lk, s0); K[3].add(b.m, b.row, 1, tint, b.seed, b.fur, s0); if (b.wingShow > .02) V0.add(b.m, b.row, 1, 1, b.seed, Lk, s0); }
+        if (k0 < 1 && km > 0) { n1++; const s1 = k0 > 0 ? -k0 : share; K[1].add(b.m, b.row, coat, tint, b.seed, Lk, s1); if (coat > .01) K[4].add(b.m, b.row, coat, tint, b.seed, b.fur, k0 > 0 ? -k0 : 0); if (b.wingShow > .02) V1.add(b.m, b.row, 1, 1, b.seed, Lk, s1); }
+        if (b.wingShow < .98) fans(b, b.hinge, 1 - b.wingShow); if (b.load) (d < R * .9 ? L0 : L1).add(b.m, b.row, 1, 1, b.seed, b.load);
+      } else if (b.row >= 0) { free.push(b.row); b.row = -1; }
+      if (far) { n2++; let row; const act = b.walker || b.hop !== 0 ? (b.alt > .3 ? 'fly' : b.walker ? 'walk' : FARLOOP[b.act]) : FARLOOP[b.act];
         if (act === 'walk') row = loopAt[b.kind + 'walk'] + wrap1(b.o.walked / A.STRIDE) * LOOPS.walk; else { const kk = b.kind === 'worker' ? act : 'rest'; row = loopAt[b.kind + kk] + wrap1(t / PER[kk] + b.seed) * LOOPS[kk]; }
-        K[d < TINY ? 2 : 5].add(b.m, row, 0, b.tint, b.seed, qn ? QN : ONE); if (act === 'fan' || act === 'fly') fans(b, act === 'fly' ? .02 : .40, 1); else if (d < 14) V2.add(b.m, row, 1, 1, b.seed); }
+        const kt = isLive ? 1 : 1 - ss(TINY, TINY2, d); if (kt > 0) K[2].add(b.m, row, 0, tint, b.seed, Lk, isLive ? -share || -1e-4 : kt < 1 ? kt : 0); if (kt < 1) K[5].add(b.m, row, 0, tint, b.seed, Lk, kt > 0 ? -kt : 0);
+        if (act === 'fan' || act === 'fly') { if (!isLive) fans(b, act === 'fly' ? .02 : .40, 1); } else if (d < 13.8) V2.add(b.m, row, 1, 1, b.seed, Lk, isLive ? -share || -1e-4 : 0); }
       // soft shade where she stands
       if (b.air || b.comb === 'CHAIN' || b.flower) continue; const a = b.alt ? 1 - ss(0, 1.6, b.alt) : 1; if (a < .02) continue; const q = b.kind === 'queen'; blob(b, q ? -.52 : -.26, 0, q ? 1.15 : .86, .40, .66 * a * (1 - ss(40, 60, d)), up);
       if (isLive && !b.alt) { const p = b.walker ? b.foot : b, fk = 1 - ss(MD * .7, MD * .97, d); if (b.walker) { const c = cos(b.yaw), s = sin(b.yaw); for (let i = 0; i < 6; i++) { const x = p.p[i * 3] - b.x, y = p.p[i * 3 + 1] - b.y, h = p.p[i * 3 + 2]; blob(b, (x * c + y * s) / b.size, (x * s - y * c) / b.size * .95, .075, .045, .40 * fk * (1 - ss(.02, .10, h)), up + .003 + h * .5); } } else for (let i = 0; i < 6; i++) blob(b, b.feet[i * 3], b.feet[i * 3 + 2] * .95, .075, .045, .40 * fk, up + .003 + b.feet[i * 3 + 1]); }
     }
-    stat.near = n0; stat.mid = n1; stat.far = n2; stat.R = near; stat.M = mid; stat.tris = 0; for (const d of draws) { d.end(); stat.tris += d.n * d.tris; } liveTex.needsUpdate = n0 + n1 > 0; brood.update(eye, fw); for (const g of targets) g.obj.position.set(g.bee.at[0] + g.bee.N[0] * .3, g.bee.at[1] + g.bee.N[1] * .3, g.bee.at[2] + g.bee.N[2] * .3);
+    stat.poses = np; stat.near = n0; stat.mid = n1; stat.far = n2; stat.R = near; stat.M = mid; stat.tris = 0; for (const d of draws) { d.end(); stat.tris += d.n * d.tris; } liveTex.needsUpdate = n0 + n1 > 0; brood.update(eye, fw); for (const g of targets) g.obj.position.set(g.bee.at[0] + g.bee.N[0] * .3, g.bee.at[1] + g.bee.N[1] * .3, g.bee.at[2] + g.bee.N[2] * .3);
   }
+  // near bees lift off when touched (at most `most` of them); returns how many
+  function startle(p, r, most = 12) { let n = 0; for (const b of bees) { if (b.kind === 'queen' || b.role === 'dancer' || b.role === 'follow' || b.role === 'court' || b.hang || b.air || b.hop !== 0 || n >= most) continue; const d = Math.hypot(b.at[0] - p.x, b.at[1] - p.y, b.at[2] - p.z); if (d > r) continue; n++; if (!b.walker && !b.flower) b.home = b.home || b.at.slice(); b.hop = -.01 - .25 * d / max(r, .1); b.hopT = 3.1 + 1.6 * b.seed; } return n; }
   for (const b of bees) if (b.walker || b.flower || b.air || b.hang) move(b, 0, 0);
   update(.016, 0, 0);
-  return { update, targets, cullables: [], stat, bees, plan, group, draws, byId, brood };
+  return { update, targets, cullables: [], stat, bees, plan, group, draws, byId, brood, startle, pick(b) { picked = b; } };
 }

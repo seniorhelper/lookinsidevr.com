@@ -1,10 +1,8 @@
-# Volcano world: bake the tileable lava-crust and crater-wall texture sets (original, procedural, no downloads).
+# Volcano world: bake the tileable lava-crust (original, procedural) and rock texture sets (from CC0 scans). No downloads.
 #   python js/worlds/volcano/tools/bake_tex.py <repo root>
-# Needs numpy + Pillow. Writes assets/volcano/crust_a.png, crust_n.png, wall_a.png, wall_n.png, wall_o.png
+# Needs numpy + Pillow. Writes assets/volcano/crust_a.png, crust_n.png and {basalt,cinder,flows}_{a,n}.webp
 #   crust_a: R = distance to the nearest plate seam (0 on the seam, 1 = 4 % of the tile inside the plate), G = plate id, B = skin height
 #   crust_n: RG = tangent normal of the wrinkled skin (x, y), B = tileable smooth noise (used for warps and the heat field)
-#   wall_a:  albedo of stacked lava flows (dense jointed cores, rubbly clinker tops, baked red soil between flows)
-#   wall_n:  tangent normal;  wall_o: R = ambient occlusion, G = roughness, B = joint / crack mask
 import sys, os, numpy as np
 from PIL import Image
 
@@ -68,20 +66,23 @@ def crust():
     sx, sy, sr = [], [], []
     for _ in range(6000):
         x, y = rs.rand(), rs.rand(); k = dens[int(y * S), int(x * S)]
-        rad = 0.045 + 0.16 * np.clip((k - 0.3) * 2.2, 0, 1) ** 1.5
+        rad = 0.07 + 0.36 * np.clip((k - 0.36) * 3.0, 0, 1) ** 1.3
         if all(np.hypot(wrapd(x - a), wrapd(y - b)) > 0.5 * (rad + c) for a, b, c in zip(sx, sy, sr)): sx.append(x); sy.append(y); sr.append(rad)
     for (x0, y0, ang) in ((0.2, 0.3, 0.5), (0.7, 0.8, 2.1)):
-        for i in range(16):
-            t = i / 16; x = (x0 + np.cos(ang) * t * 0.6 + 0.04 * np.sin(t * 9) + rs.randn() * 0.012) % 1; y = (y0 + np.sin(ang) * t * 0.6 + 0.04 * np.cos(t * 7) + rs.randn() * 0.012) % 1
+        for i in range(9):
+            t = i / 9; x = (x0 + np.cos(ang) * t * 0.6 + 0.04 * np.sin(t * 9) + rs.randn() * 0.012) % 1; y = (y0 + np.sin(ang) * t * 0.6 + 0.04 * np.cos(t * 7) + rs.randn() * 0.012) % 1
             sx.append(x); sy.append(y); sr.append(0.03)
     sx, sy, sr = np.array(sx), np.array(sy), np.array(sr); n = len(sx); print('plates', n)
-    w = (sr - sr.mean()) * 0.35 + rs.randn(n) * 0.006
+    w = (sr - sr.mean()) * 0.42 + rs.randn(n) * 0.012
     # warped lookup: wiggly, torn edges instead of straight Voronoi lines
-    wx = xx + (fbm(3, 3, 11) - 0.5) * 0.085 + (fbm(14, 2, 12) - 0.5) * 0.014
-    wy = yy + (fbm(3, 3, 13) - 0.5) * 0.085 + (fbm(14, 2, 14) - 0.5) * 0.014
+    wx = xx + (fbm(3, 3, 11) - 0.5) * 0.17 + (fbm(12, 3, 12) - 0.5) * 0.05 + (fbm(48, 2, 15) - 0.5) * 0.012
+    wy = yy + (fbm(3, 3, 13) - 0.5) * 0.17 + (fbm(12, 3, 14) - 0.5) * 0.05 + (fbm(48, 2, 16) - 0.5) * 0.012
     f1, f2, idx = voronoi(wx, wy, sx, sy, w)
     edge = (f2 - f1) * 0.5
     sdf = np.clip(edge / 0.04, 0, 1)
+    heal = np.clip((fbm(6, 3, 17) - 0.47) * 7, 0, 1)                          # long stretches of seam have welded shut
+    sdf = np.clip(sdf + heal * 0.55 * (1 - sdf), 0, 1)
+    pinch = fbm(17, 2, 18); sdf = np.clip(sdf * (0.45 + 1.5 * pinch), 0, 1)    # and the open ones pinch and widen
     pid = rs.rand(n)[idx]
     # per plate: ropy pahoehoe folds (curved, piled toward the downstream edge), a slight tilt, a thick upturned lip
     dxp = wrapd(wx - sx[idx]); dyp = wrapd(wy - sy[idx]); ang = (rs.rand(n) * 6.283)[idx]
@@ -92,9 +93,9 @@ def crust():
     crinkle = (wr ** 3 * 0.65 + wr2 ** 3 * 0.35) * np.clip(vnoise(a * 40 + off, b * 40) * 1.6 - 0.2, 0.25, 1)
     # ropy folds only as short arcs piled against the downstream lip, broken up by noise
     ropy = (rs.rand(n) ** 0.6)[idx]; curv = (2 + rs.rand(n) * 7)[idx] / np.maximum(size, 0.03)
-    phase = (a + curv * b * b * 0.5) * (300 + 200 * ropy)
-    lipband = np.clip((a / np.maximum(size, 0.03) - 0.35) * 3, 0, 1) * np.clip(sdf * 6, 0, 1)
-    ropes = (0.5 + 0.5 * np.sin(phase)) ** 1.5 * lipband * ropy * (vnoise(a * 60 + off, b * 25) > 0.45)
+    phase = (a + curv * b * b * 0.5 + (fbm(9, 2, 19) - 0.5) * 0.06) * (190 + 130 * ropy)
+    lipband = np.clip((a / np.maximum(size, 0.03) + 0.35) * 2, 0, 1) * np.clip(sdf * 6, 0, 1)
+    ropes = (0.5 + 0.5 * np.sin(phase)) ** 1.5 * lipband * ropy * np.clip((vnoise(a * 30 + off, b * 13) - 0.3) * 3, 0, 1)
     # vesicles (gas pits, some with a raised rim) and a few blisters, some burst open
     ves = np.zeros((S, S))
     for k in range(9000):
@@ -115,61 +116,71 @@ def crust():
     g1, g2, _ = voronoi(wx + (fbm(20, 2, 31) - 0.5) * 0.01, wy + (fbm(20, 2, 32) - 0.5) * 0.01, cx.ravel(), cy.ravel(), np.zeros(cs * cs))
     fine = np.clip((g2 - g1) / 0.004, 0, 1); fineK = (fbm(4, 2, 41) > 0.5) * np.clip((sdf - 0.3) * 3, 0, 1)
     grit = fbm(48, 3, 51) - 0.5
-    h = 0.5 + 0.07 * crinkle + 0.1 * ropes + 0.1 * tilt + 0.2 * lip + 0.3 * seam - 0.12 * (1 - fine) * fineK + 0.05 * grit + 0.1 * (fbm(8, 2, 61) - 0.5) + 0.12 * ves
+    h = 0.5 + 0.07 * crinkle + 0.12 * ropes + 0.1 * tilt + 0.2 * lip + 0.3 * seam - 0.12 * (1 - fine) * fineK + 0.05 * grit + 0.1 * (fbm(8, 2, 61) - 0.5) + 0.12 * ves
     h = np.clip(h, 0, 1)
     nx, ny, _ = normal_from(blur(h, 1), 5.5 * S / 1024 * 4)
     save('crust_a.png', sdf, pid, h)
     save('crust_n.png', nx * 0.5 + 0.5, ny * 0.5 + 0.5, fbm(4, 5, 71))
 
-# ------------------------------------------------------------------ crater / chamber wall: stacked lava flows (u = along the wall, v = up)
-def wall():
-    v = 1 - yy                                            # v up
-    und = (fbm(3, 3, 101) - 0.5) * 0.08                    # flow contacts undulate along the wall
-    vv = (v + und) % 1
-    # flow thicknesses: a few thick ponded flows between stacks of thin ones (periodic in v)
-    th = np.array([0.05, 0.12, 0.04, 0.03, 0.17, 0.05, 0.08, 0.04, 0.14, 0.05, 0.035, 0.11, 0.085]); th = th / th.sum(); b0 = np.concatenate([[0], np.cumsum(th)])
-    li = np.clip(np.searchsorted(b0, vv, side='right') - 1, 0, len(th) - 1); t = (vv - b0[li]) / th[li]; thick = th[li]
-    lr = np.random.RandomState(7).rand(len(th), 4)
-    dm = np.minimum(t, 1 - t) * thick                      # distance to the nearest contact (tile units)
-    # dense core: columnar cooling joints (vertical, a little wavy), blocky cross joints
-    cols = (14 + lr[li, 0] * 18) / np.sqrt(thick / 0.08)
-    ju = xx * cols + lr[li, 1] * 7 + (fbm(7, 3, 111) - 0.5) * 0.9
-    jf = np.abs(ju - np.round(ju)); colid = np.floor(ju + 0.5)
-    hj = np.abs(((t * (1 + np.floor(lr[li, 3] * 3)) + (np.sin(colid * 12.9898 + li) * 43758.5453) % 1) % 1) - 0.5)
-    hk = ((np.sin(colid * 91.7 + li * 5.3) * 43758.5453) % 1) > 0.55
-    joint = np.minimum(np.clip(jf / 0.07, 0, 1) ** 0.6, np.where(hk, np.clip((0.5 - hj) / 0.03, 0, 1), 1.0))
-    colh = 0.5 + 0.5 * np.sin(colid * 78.233 + li * 3.1)   # each column stands in or out a little
-    core = np.clip((t - 0.1) / 0.08, 0, 1) * np.clip((0.86 - t) / 0.08, 0, 1) * np.clip(thick / 0.05, 0.5, 1)
-    # rubble (a'a clinker) at the top and base of each flow
-    rub = fbm(40, 3, 121); rub2 = fbm(90, 2, 122)
-    clink = np.clip(1.3 - 2.2 * np.abs(rub - 0.5) * 2, 0, 1) * 0.55 + 0.45 * rub2
-    h = (1 - core) * (0.3 + 0.28 * clink) + core * (0.62 + 0.14 * colh + 0.05 * (fbm(24, 2, 131) - 0.5)) * (0.72 + 0.28 * joint)
-    h += 0.12 * (fbm(5, 3, 141) - 0.5)
-    h -= 0.2 * np.exp(-(dm / 0.006) ** 2)                 # recessed baked soil at every contact
-    h = np.clip(h, 0, 1)
-    hb = blur(h, 1); nx, ny, _ = normal_from(hb, 9.0)
-    ao = np.clip(0.7 + (h - blur(h, 10)) * 1.8 + (h - blur(h, 3)) * 1.0, 0.25, 1)
-    # albedo (sRGB-encoded values): grey-black dense basalt, rusty clinker, brick-red baked contacts, pale ash dust on rubble
-    tone = 0.8 + 0.4 * lr[li, 2]
-    g = (0.115 + 0.06 * fbm(30, 3, 151)) * tone
-    coreC = np.stack([g * 0.99, g * 1.0, g * 1.04], -1)                      # dense basalt: dark, faintly blue-grey
-    rubC = np.stack([0.075 + 0.07 * clink, 0.072 + 0.066 * clink, 0.072 + 0.064 * clink], -1)   # clinker: near black
-    col = coreC * core[..., None] + rubC * (1 - core[..., None])
-    # thin oxidised (red-brown) crust on top of some flows, just under the contact with the flow above
-    topd = (1 - t) * thick; ox = (lr[li, 1] > 0.5) * np.exp(-(topd / 0.007) ** 2) * np.clip(fbm(6, 2, 181) * 2.2 - 0.4, 0, 1)
-    ox = ox[..., None] * 0.85
-    col = col * (1 - ox) + ox * np.stack([0.27 + 0.06 * rub, 0.13 + 0.03 * rub, 0.08 + 0 * rub], -1)
-    # pale grey-yellow sulfur / ash staining that streaks down the face in places
-    streak = np.clip(pnoise(9, 163) * 2.2 - 1.15, 0, 1) * np.clip(blur(fbm(40, 2, 164), 1) * 1.2, 0, 1) * (0.6 + 0.4 * np.roll(fbm(3, 2, 165), 0, 0))
-    stain = (streak * (0.5 + 0.5 * pnoise(64, 166)))[..., None]
-    col = col * (1 - 0.6 * stain) + 0.6 * stain * np.array([0.5, 0.48, 0.36])
-    col *= (0.6 + 0.4 * ao)[..., None] * (0.82 + 0.18 * fbm(3, 3, 191))[..., None] / 0.9
-    rough = np.clip(0.9 - 0.32 * core * joint * (0.5 + 0.5 * fbm(16, 2, 171)) + 0.08 * (1 - core), 0.4, 1)
-    crack = core * (1 - joint) + (1 - core) * np.clip(1 - clink * 2.2, 0, 1) * 0.6
-    save('wall_a.png', col[..., 0], col[..., 1], col[..., 2])
-    save('wall_n.png', nx * 0.5 + 0.5, ny * 0.5 + 0.5, np.ones((S, S)))
-    save('wall_o.png', ao, rough, blur(crack, 1))
+# ------------------------------------------------------------------ rock sets from CC0 scans already on the site
+# Sources: the cave ride's scans in assets/cave (CC0, see js/worlds/volcano/ASSET-CREDITS.md). Re-graded here to fresh
+# basalt, cinder and jointed flow walls. <set>_a.webp: albedo. <set>_n.webp: RG = normal x/y, B = occlusion (1 = open).
+def scan(n, ch):
+    im = Image.open(os.path.join(ROOT, 'assets', 'cave', 'l%d_%s.webp' % (n, ch))).convert('RGB').resize((S, S), Image.LANCZOS)
+    return np.asarray(im).astype(np.float64) / 255
+
+def grade(a, base, contrast, tint_var, tv_col):
+    lum = a @ np.array([0.3, 0.55, 0.15]); lum = (lum - lum.mean()) / (lum.std() + 1e-5)
+    v = np.clip(base * np.exp(lum * contrast), 0.015, 0.72)
+    col = v[..., None] * np.array([1.0, 0.975, 0.955])
+    k = np.clip((fbm(3, 4, 303) - 0.52) * 5, 0, 1)[..., None] * tint_var          # weathered / oxidised patches
+    return col * (1 - k) + k * col * np.array(tv_col), lum
+
+def occl(h):
+    h = (h - h.mean()) / (h.std() + 1e-5)
+    wide = h - (blur_fft(h, 24)); near = h - blur_fft(h, 5)
+    return np.clip(0.82 + wide * 0.22 + near * 0.35, 0.08, 1)
+
+def blur_fft(a, r):
+    fy = np.fft.fftfreq(S)[:, None]; fx = np.fft.rfftfreq(S)[None, :]
+    return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (np.pi * r) ** 2 * (fx * fx + fy * fy)), s=(S, S))
+
+def webp(name, a, q):
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, name), quality=q, method=6)
+    print(name, os.path.getsize(os.path.join(OUT, name)) // 1024, 'KB')
+
+def rockset(name, a, n, h, base, contrast, ns, tint=0.3, tvc=(1.18, 0.93, 0.8), pits=0.0):
+    col, lum = grade(a, base, contrast, tint, tvc)
+    ao = occl(h); nx = (n[..., 0] - 0.5) * ns; ny = (n[..., 1] - 0.5) * ns
+    if pits:                                                                      # gas pits: scoriaceous basalt is full of holes
+        r2 = np.random.RandomState(5); ph = np.zeros((S, S))
+        for k in range(int(pits)):
+            cx, cy, rr = r2.randint(S), r2.randint(S), 1.6 + r2.rand() ** 3 * 6
+            R = int(rr) + 2; ys_, xs_ = np.mgrid[-R:R + 1, -R:R + 1]; d = np.hypot(xs_, ys_) / rr
+            ix = np.ix_((cy + np.arange(-R, R + 1)) % S, (cx + np.arange(-R, R + 1)) % S); ph[ix] = np.minimum(ph[ix], -np.clip(1 - d * d, 0, 1))
+        ph *= np.clip(fbm(5, 3, 311) * 3 - 1.1, 0, 1)
+        px, py, _ = normal_from(blur_fft(ph, 0.8), 2.2)
+        nx = nx + px * 0.6; ny = ny - py * 0.6
+        ao = ao * (1 + 0.5 * ph); col = col * (1 + 0.45 * ph)[..., None]
+    col = col * (0.55 + 0.45 * ao)[..., None] * 1.12
+    webp(name + '_a.webp', col, 86)
+    webp(name + '_n.webp', np.stack([0.5 + nx, 0.5 + ny, ao], -1), 92)
+
+def rocks():
+    # dense to scoriaceous basalt (Rock 048)
+    a0, n0 = scan(0, 'a'), scan(0, 'n')
+    rockset('basalt', a0, n0, n0[..., 2], 0.205, 0.25, 1.35, tint=0.22, pits=5200)
+    # cinder / scoria ground (Brown Mud Rocks 01)
+    a2, n2 = scan(2, 'a'), scan(2, 'n')
+    rockset('cinder', a2, n2, n2[..., 2], 0.195, 0.36, 1.2, tint=0.18)
+    # jointed lava flows in a wall (Rock 023), broken up with the rough rock so the layers never read as stripes
+    a4, n4 = scan(4, 'a'), scan(4, 'n')
+    m = np.clip((fbm(4, 3, 331) - 0.5) * 5 + 0.3, 0, 1)[..., None]
+    lum = lambda x: (x - x.mean()) / (x.std() + 1e-5) * 0.16 + 0.55
+    rl = lambda x: np.roll(x, (211, 387), (0, 1))
+    wa = lum(a4) * (1 - m) + lum(rl(a0)) * m; wn = n4 * (1 - m) + rl(n0) * m; wh = n4[..., 2] * (1 - m[..., 0]) + rl(n0)[..., 2] * m[..., 0]
+    rockset('flows', wa, wn, wh, 0.185, 0.34, 1.4, tint=0.35, tvc=(1.3, 0.9, 0.72))
 
 which = sys.argv[2] if len(sys.argv) > 2 else 'all'
 if which in ('all', 'crust'): crust()
-if which in ('all', 'wall'): wall()
+if which in ('all', 'rocks'): rocks()

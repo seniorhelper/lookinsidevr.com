@@ -59,7 +59,7 @@ sources below. Each source page was opened and read on 2026-12-20. Codes are use
 | Fleece or paper-based bedding | H | "Line the bottom of the cage with paper-based bedding or fleece." |
 
 ## Not facts (labelled as such in the ride)
-- Fluffles is the family's real guinea pig; his looks, carrier, rug, quilted cave, fleece, mesh playpen and kitchen are recreated from the family's own video (no photo of the home is used as a texture).
+- Fluffles is the family's real guinea pig; his looks, carrier, rug, quilted cave, fleece and mesh playpen are recreated from the family's own video and photos (no photo of the home is used as a texture). The kitchen around them (cabinets, worktop, tiles, oven, shelf, plant, fruit bowl, floor) is styled for the ride and is not the family's real kitchen.
 - "About 25 times bigger" and "the size of a mouse": the ride's own scale (1 m in the world = 4 cm; the rider's eyes are 6 cm off the floor).
 - The grassland trip is framed as imagination. The ride says pet guinea pigs always live indoors (H) and that there is no wild guinea pig (Z2).
 - "Under the old roots": the bank with roots and stones is scenery. The ride says plainly that wild cavies do not dig burrows (A) and never says that cavies made the hollow.

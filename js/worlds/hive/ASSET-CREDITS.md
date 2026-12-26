@@ -1,7 +1,7 @@
 # Assets used by the realistic beehive scenery (bees: see bees/ASSET-CREDITS.md)
 | File | Title | Author | Source | License | Changes |
 |---|---|---|---|---|---|
-| assets/hive/env/paint_c.webp, paint_n.webp | Wood Peeling Paint Weathered | Poly Haven | https://polyhaven.com (via github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | worn spots kept as a mask, new white paint, grain and hairline cracks painted around them |
+| assets/hive/env/paint_c.webp, paint_n.webp | Wood Peeling Paint Weathered | Poly Haven (Rob Tuytel, Dimitrios Savva) | https://polyhaven.com/a/wood_peeling_paint_weathered | CC0 1.0 | the scan's own chips, cracks, relief and shade; dark blue paint recoloured to old white (tools/paint_wood.py) |
 | assets/hive/env/pine_c.webp, pine_n.webp | Coated Pine | Poly Haven | https://polyhaven.com (via cc0-assets-cn) | CC0 1.0 | recolored to raw pine |
 | assets/hive/env/gray_c.webp, gray_n.webp | Rough Wood (listed there as 粗糙木) | Poly Haven | https://polyhaven.com (via cc0-assets-cn) | CC0 1.0 | color warmed |
 | assets/hive/env/soil_c.jpg, soil_n.jpg | Farm Soil | Poly Haven | https://polyhaven.com (via cc0-assets-cn) | CC0 1.0 | occlusion and cavities baked into the color |

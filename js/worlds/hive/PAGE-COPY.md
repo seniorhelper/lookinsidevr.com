@@ -12,3 +12,6 @@ US English, ages 10 and up. Facts, stop list and FAQ stay as on the page (see js
 - **Light inside.** A real hive is dark. We light it softly so you can see, and let the wax glow.
 - **A slower dance.** Real waggling is far faster. We slowed it down so it is calm to watch.
 - **Things close together.** Eggs, brood, queen, dance floor and honey sit nearer to each other than they would in a full-size hive.
+- **See-through lids.** Touch a sealed nursery cell and its lid turns glassy for a moment, so you can meet the pupa inside. Real lids are not see-through.
+- **Friendly bees.** Touch the bees and they hop up, buzz and settle down again.
+- **A line of light.** It can mark the dancer's straight run so you can see which way she points.

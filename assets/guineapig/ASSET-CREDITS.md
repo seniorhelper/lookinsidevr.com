@@ -1,8 +1,10 @@
 # Assets used by "Inside a Guinea Pig Home"
 | File | Title | Author | Source | License | Changes |
 |---|---|---|---|---|---|
-| fluffles.bin, cavy.bin, cavy_far.bin, hair.webp | Fluffles and the wild cavies (models, coats, hair tufts) | Eye To Ad Media | made for this site; Fluffles is modeled after the family's own video | original | |
-| floor_c.jpg, floor_n.jpg | Laminate Floor 02 | Poly Haven | https://polyhaven.com (via github.com/zhangjiashu210303/cc0-assets-cn) | CC0 1.0 | occlusion baked into the color |
+| fluffles.bin, cavy.bin, cavy_far.bin, hair.webp | Fluffles and the wild cavies (models, coats, hair tufts) | Eye To Ad Media | made for this site; Fluffles is modeled in Blender after the family's own video and photos | original | |
+| floor_c.jpg, floor_n.jpg | Wood Floor | Dimitrios Savva, Poly Haven | https://polyhaven.com/a/wood_floor | CC0 1.0 | occlusion baked into the color, resized |
+| oak_c.jpg | Rectangular Parquet | Sergej Majboroda, Jenelle van Heerden, Poly Haven | https://polyhaven.com/a/rectangular_parquet | CC0 1.0 | resized; used as the oak worktop, shelf and table |
+| kitchen.bin | Kitchen (model and baked daylight) | Eye To Ad Media | made for this site in Blender | original | |
 | fleece_c.jpg, fleece_n.jpg | Polar Fleece | Poly Haven | https://polyhaven.com (via cc0-assets-cn) | CC0 1.0 | made gray (tinted in the ride), resized |
 | teddy_c.jpg, teddy_n.jpg | Curly Teddy Natural | Poly Haven | https://polyhaven.com (via cc0-assets-cn) | CC0 1.0 | made gray (tinted in the ride), resized |
 | dirt_c.jpg, dirt_n.jpg | Brown Mud Dry | Poly Haven | https://polyhaven.com (via cc0-assets-cn) | CC0 1.0 | occlusion baked into the color |

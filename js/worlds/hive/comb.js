@@ -32,7 +32,7 @@ void main(){
   #endif
   vR = ring < 0.5 ? 0.0 : ring < 1.5 ? 0.5 : 1.0;
   #ifndef FAR
-  if (ring > 0.5) { s *= 0.955 + 0.06 * fract(aC.w * 3.1); if (fract(aV.z) < 0.25) s *= ring < 3.5 ? 0.925 : ring < 5.5 ? 0.975 : 1.0; if (ring < 1.5) h += 0.010 * sin(aC.w * 60.0 + aV.z * 2.1); }
+  if (ring > 0.5) { s *= 0.955 + 0.06 * fract(aC.w * 3.1); if (fract(aV.z) < 0.25) s *= ring < 3.5 ? 0.925 : ring < 5.5 ? 0.975 : 1.0; if (ring < 5.5) s *= 1.0 + 0.030 * sin(aC.w * 41.0 + aV.z * 2.6) + 0.018 * sin(aC.w * 97.0 + aV.z * 5.2); if (ring < 1.5) h += 0.016 * sin(aC.w * 60.0 + aV.z * 2.1); }
   #endif
   vec2 q = v * s; vQ = q; vD = d; vOff = off; vec2 xy = warpF(aC.xy + q); vF = vec3(xy, 0.0); xy.y -= d * ${f(Math.tan(CELL.tilt))};
   vec4 w = modelMatrix * vec4(xy, off + h - d, 1.0); vP = w.xyz; vC = aC; vG = aF;
@@ -41,7 +41,7 @@ void main(){
 const FS = /* glsl */`
 precision highp float;
 ${LIGHT_GLSL}
-uniform sampler2D tWax, tHcap, tBcap, tMott, tPol, tPid; uniform vec3 uN; uniform mat3 uB;
+uniform sampler2D tWax, tHcap, tBcap, tMott, tPol, tPid; uniform vec3 uN; uniform mat3 uB; uniform vec4 uPoke, uPeek; uniform float uFace;   // uPoke: touched honey (face x, y, face, time). uPeek: the capped brood cell that shows who is inside
 varying vec3 vP, vF; varying vec2 vQ; varying float vD; flat varying vec4 vC, vG; varying float vPart, vOff, vR;
 const float O = ${f(CELL.pitch / 2)}, TT = ${f(Math.tan(CELL.tilt))};
 vec3 toW(vec3 n){ return uB * n; }
@@ -59,7 +59,7 @@ void main(){
   float near = 1.0 - ss(4.5, 11.0, dist), midk = 1.0 - ss(12.0, 26.0, dist), r = length(q) / A; vec2 fp = vF.xy; vec3 mott = texture2D(tMott, (fp + vec2(d * 0.9, d * 0.55)) / 7.0).rgb;
   float al = dot(q, vec2(-wn.y, wn.x));                                                       // along the wall
   // ---- wax colour: fresh and pale, golden, or dark brown where many bees grew up
-  vec3 wax = age < 0.5 ? mix(vec3(0.80, 0.575, 0.245), vec3(0.72, 0.42, 0.135), ss(0.0, 0.5, age)) : mix(vec3(0.72, 0.42, 0.135), vec3(0.27, 0.125, 0.042), ss(0.5, 1.0, age)); wax *= (part < 0.5 ? 0.74 + 0.42 * mott.g : 0.86 + 0.16 * mott.g) * (0.86 + 0.24 * fract(seed * 5.7)); wax = mix(wax, wax * vec3(0.78, 0.60, 0.45), ss(0.42, 0.80, mott.b) * ss(0.15, 0.6, age) * (part < 0.5 ? 0.85 : 0.0)); vec3 alb = wax, trans = wax; float gloss = 0.16, ao = 1.0, sharp = 24.0, thin = 1.0, milk = 0.0;
+  float wo = clamp(age + (mott.g - 0.5) * 0.42 + (fract(seed * 11.3) - 0.5) * 0.16, 0.0, 1.0); vec3 wax = wo < 0.5 ? mix(vec3(0.84, 0.68, 0.40), vec3(0.66, 0.43, 0.19), ss(0.0, 0.5, wo)) : mix(vec3(0.66, 0.43, 0.19), vec3(0.23, 0.115, 0.048), ss(0.5, 1.0, wo)); wax *= (part < 0.5 ? 0.74 + 0.42 * mott.g : 0.86 + 0.16 * mott.g) * (0.86 + 0.24 * fract(seed * 5.7)); wax = mix(wax, wax * vec3(0.78, 0.60, 0.45), ss(0.42, 0.80, mott.b) * ss(0.15, 0.6, age) * (part < 0.5 ? 0.85 : 0.0)); vec3 alb = wax, trans = wax; float gloss = 0.16, ao = 1.0, sharp = 24.0, thin = 1.0, milk = 0.0;
   if (part < 0.5) { float t = clamp((hd - A) / (O - A), 0.0, 1.0); 
     #ifndef FAR
     t = 1.0 - vR; vec2 wr = normalize(mix(wn, q / max(r * A, 0.01), 0.7));
@@ -71,23 +71,29 @@ void main(){
     n.xy -= (texture2D(tWax, fp / 1.6).xy - 0.5) * 0.9 * near;
     #endif
     if (cap) { alb = mix(alb, kind < 4.0 ? vec3(0.46, 0.27, 0.125) : vec3(0.76, 0.58, 0.33), 0.75); ao = 0.80; } gloss = 0.22; }
-  else if (part < 1.5) { n = vec3(-normalize(mix(wn, q / max(r * A, 0.01), 0.75 * ss(0.09, 0.15, abs(al)) * exp(-d * 2.5))), 0.0); float k = d / 0.46; ao = 1.0 / (1.0 + k * k); ao = mix(ao, 1.0, 0.09); ao *= 0.72 + 0.28 * ss(0.157, 0.09, abs(al)); thin = 0.35 + 0.95 * exp(-d * 2.1); alb = mix(alb, alb * vec3(1.10, 0.80, 0.52), ss(0.1, 1.0, d)); trans = mix(wax, vec3(0.92, 0.46, 0.10), 0.35 + 0.3 * ss(0.0, 0.8, d));
+  else if (part < 1.5) { n = vec3(-normalize(mix(wn, q / max(r * A, 0.01), 0.75 * ss(0.09, 0.15, abs(al)) * exp(-d * 2.5))), 0.0); float k = d / 0.46; ao = 1.0 / (1.0 + k * k); ao = mix(ao, 1.0, 0.09); ao *= 0.72 + 0.28 * ss(0.157, 0.09, abs(al)); thin = 0.35 + 0.95 * exp(-d * 2.1); alb = mix(alb, alb * vec3(1.10, 0.80, 0.52), ss(0.1, 1.0, d)); trans = mix(wax, vec3(0.88, 0.50, 0.17), 0.35 + 0.3 * ss(0.0, 0.8, d));
     #ifndef FAR
     vec2 w = (texture2D(tWax, vec2(al + seed * 7.0, d) / 2.6).xy - 0.5) * near; n += vec3(-wn.y, wn.x, 0.0) * w.x * 0.10 + vec3(0.0, 0.0, 1.0) * (w.y * 0.22 + 0.055 * near * sin(d * 46.0 + 2.0 * sin(al * 9.0 + seed * 30.0)));
     #endif
   }
   else if (cap) { bool br = kind < 4.0; vec2 uv = fp / 5.0 + vec2(seed, fract(seed * 7.3)) * 3.0; vec2 gx = dFdx(fp) / 5.0, gy = dFdy(fp) / 5.0; vec3 tx = br ? textureGrad(tBcap, uv, gx, gy).xyz : textureGrad(tHcap, uv, gx, gy).xyz; float dm = br ? 0.62 : 0.20; n = vec3(q / A * dm * (0.4 + 0.6 * r), 1.0); n.xy -= (tx.xy * 2.0 - 1.0) * (br ? 0.75 : 1.15) * midk; ao = mix(0.66, 1.0, ss(1.03, 0.80, hd / A)) * mix(1.0, 0.55 + 0.9 * tx.z, midk * 0.8);
-    if (br) { alb = mix(vec3(0.60, 0.385, 0.185), vec3(0.42, 0.235, 0.10), ss(0.35, 0.95, age * 0.7 + (seed - 0.5) * 0.5 + (mott.g - 0.5) * 0.8)); alb = mix(alb, vec3(0.72, 0.53, 0.30), 0.35 * ss(0.5, 0.0, r)); gloss = 0.03; thin = 0.12; sharp = 8.0; }
+    if (br) { alb = mix(vec3(0.60, 0.385, 0.185), vec3(0.42, 0.235, 0.10), ss(0.35, 0.95, age * 0.7 + (seed - 0.5) * 0.5 + (mott.g - 0.5) * 0.8)); alb = mix(alb, vec3(0.72, 0.53, 0.30), 0.35 * ss(0.5, 0.0, r)); gloss = 0.03; thin = 0.12; sharp = 8.0;
+      float pt = uTime - uPeek.w; if (pt > 0.0 && pt < 6.5 && abs(uPeek.z - uFace) < 0.5 && distance(vC.xy, uPeek.xy) < 0.1) {   // the lid turns glassy: a pupa, head to the lid, eyes already coloured, feelers and legs folded
+        float op = ss(0.0, 0.9, pt) * ss(6.5, 5.2, pt); vec2 w = q / A + vl.xy / max(-vl.z, 0.3) * 0.30; w.y += 0.04 * sin(uTime * 1.3); float hd2 = length(w * vec2(1.0, 0.92) - vec2(0.0, 0.10)), body = ss(0.86, 0.72, length(w * vec2(1.05, 0.95))), head = ss(0.62, 0.56, hd2); vec2 e = vec2(abs(w.x), w.y);
+        vec3 pc = mix(vec3(0.10, 0.045, 0.018), vec3(0.78, 0.70, 0.55) * (0.62 + 0.38 * ss(0.9, 0.3, length(w))), body); pc = mix(pc, vec3(0.80, 0.70, 0.52) * (0.58 + 0.50 * ss(0.65, 0.1, hd2)), head); pc *= 1.0 - 0.45 * head * ss(0.05, 0.0, abs(hd2 - 0.585)); float ey = length((e - vec2(0.42, 0.20)) * vec2(1.9, 1.0)); pc = mix(pc, vec3(0.30, 0.125, 0.115) * (1.0 + 0.5 * ss(0.12, 0.0, length(e - vec2(0.39, 0.30)))), ss(0.29, 0.24, ey) * head);
+        float an = abs(e.x - 0.13 - 0.16 * ss(0.15, -0.5, w.y)); pc *= 1.0 - 0.38 * ss(0.05, 0.02, an) * ss(0.12, 0.02, w.y) * ss(-0.75, -0.6, w.y); pc *= 1.0 - 0.30 * ss(0.035, 0.0, abs(length(w - vec2(0.0, -0.25)) - 0.13)) * head; for (int k = 0; k < 3; k++) { float o = length((w - vec2(float(k - 1) * 0.10, 0.56 + (k == 1 ? -0.05 : 0.0))) * 1.0); pc = mix(pc, vec3(0.45, 0.20, 0.16), ss(0.045, 0.03, o)); }
+        alb = mix(alb, pc, op); n = normalize(mix(n, vec3(w * 0.7 * head, 1.0), op)); gloss = mix(gloss, 0.45, op); sharp = mix(sharp, 70.0, op); ao = mix(ao, 0.9, op); thin = mix(thin, 0.7, op); trans = mix(trans, pc, op); } }
     else { float wt = ss(0.25, 0.75, mott.r) * 0.7 + 0.2 * step(0.86, seed); alb = mix(vec3(0.82, 0.69, 0.47), vec3(0.58, 0.32, 0.09), wt); alb = mix(alb, vec3(0.84, 0.68, 0.42), 0.6 * age); gloss = 0.14 + 0.25 * wt; thin = 0.30 + 0.5 * wt; trans = vec3(0.95, 0.62, 0.20); sharp = 18.0; } }
   else if (kind > 4.5) { // honey: a small curved lake, clinging to the walls
-    float m = r * r * r; vec2 wv = vec2(sin(fp.x * 5.0 + seed * 40.0), cos(fp.y * 4.3 + seed * 23.0)) * 0.05; n = normalize(vec3(-q / A * (0.10 + 1.15 * m) + wv, 1.0)); float dk = 0.25 + 0.5 * seed + 0.25 * age; alb = mix(vec3(0.80, 0.36, 0.035), vec3(0.28, 0.075, 0.006), dk);
+    float m = r * r * r; vec2 wv = vec2(sin(fp.x * 5.0 + seed * 40.0), cos(fp.y * 4.3 + seed * 23.0)) * 0.05; n = normalize(vec3(-q / A * (0.10 + 1.15 * m) + wv, 1.0)); { vec2 pv = fp - uPoke.xy; float pt = uTime - uPoke.w, pd = length(pv), on = step(0.0, pt) * exp(-pt * 1.1) * exp(-pd * 2.2) * step(abs(uPoke.z - uFace), 0.5); n = normalize(n + vec3(pv / max(pd, 0.03) * sin(pd * 30.0 - pt * 9.0) * 0.55 * on * ss(1.0, 0.6, r), 0.0)); }
+    float dk = 0.15 + 0.6 * seed + 0.25 * age; alb = mix(vec3(0.78, 0.40, 0.060), vec3(0.30, 0.090, 0.010), dk);
     alb *= 0.62 + 0.55 * ss(0.1, 1.0, r); trans = vec3(1.0, 0.50, 0.06); gloss = 1.0; ao = mix(0.80, 1.0, ss(1.0, 0.7, r)); thin = 0.9 - 0.5 * dk; sharp = 190.0; }
   else if (kind > 3.5) { // bee bread: packed, matte, hundreds of tiny grains; one colour or two pressed together
     vec2 uv = fp / 1.25 + seed * 5.0, gx = dFdx(fp) / 1.25, gy = dFdy(fp) / 1.25; vec3 px = textureGrad(tPol, uv, gx, gy).xyz, id = textureGrad(tPid, uv, gx, gy).xyz; float gk = 1.0 - ss(5.0, 13.0, dist), s2 = fract(seed * 13.7), a2 = seed * 40.0;
     vec3 c1 = pal(s2), c2 = pal(fract(s2 + 0.31)); float side = ss(-0.05, 0.05, dot(q, vec2(cos(a2), sin(a2))) + (id.y - 0.5) * 0.16 - 0.02) * step(0.55, fract(seed * 7.9)); alb = mix(c1, c2, side) * vec3(0.92, 0.88, 0.80) * mix(1.0, 0.80 + 0.40 * id.x, gk);
     n = vec3(q / A * (0.10 + 0.42 * r * r) + vec2(sin(fp.x * 9.0 + a2), cos(fp.y * 8.0 + a2)) * 0.07 - (px.xy * 2.0 - 1.0) * 0.85 * gk, 1.0); ao = mix(1.0, 0.62 + 0.5 * px.z, gk) * mix(1.0, 0.50, ss(0.72, 1.02, hd / A)) / (1.0 + d * 0.7); gloss = 0.03; thin = 0.12; sharp = 8.0; }
   else { float k = d / 0.55; ao = 1.0 / (1.0 + k * k); vec2 dir = abs(q.x) * 0.577 > q.y * -1.0 && q.y < 0.18 ? vec2(sign(q.x) * 0.866, 0.5) : vec2(0.0, -1.0); n = normalize(vec3(-dir * 0.0 - q / A * 0.45, 1.0)); ao *= 1.25; thin = 0.28; alb *= 0.9;
-    if (kind > 1.5) { milk = ss(1.02, 0.6, r); alb = mix(alb, vec3(0.93, 0.88, 0.74), milk); gloss = mix(gloss, 0.8, milk); ao = mix(ao, 0.42, milk); sharp = 90.0; n = normalize(n + vec3(sin(fp * 17.0) * 0.05, 0.0)); } }
+    if (kind > 1.5) { milk = ss(1.0, 0.35, r + 0.16 * (mott.g - 0.5)) * (kind < 2.5 && kind > 1.5 ? 1.0 : 0.0); alb = mix(alb, vec3(0.80, 0.68, 0.48), milk * 0.62); gloss = mix(gloss, 0.45, milk); ao = mix(ao, 0.50, milk); sharp = 60.0; n = normalize(mix(n, vec3(-q * 0.5, 1.0), milk)); } }
   // ---- light
   vec3 N = normalize(toW(normalize(n))), P = vP - uN * 0.0, E, F; vec3 e1 = entrance(P, N, 0.25, E), e2 = fillL(P, N, 0.22, F);
   float dn = d; if (part > 0.5 && !cap && d > 0.02) { // walls shade the bottom when light comes from the side
@@ -117,9 +123,10 @@ export function buildComb(ctx, U, T) {
     for (const r of [0, 2, 4]) for (let i = 0; i < 12; i++) { const a = r * 12 + i, b = r * 12 + (i + 1) % 12, A2 = a + 12, B2 = b + 12; ix.push(a, b, A2, b, B2, A2); } for (let i = 0; i < 12; i++) ix.push(5 * 12 + i, 5 * 12 + (i + 1) % 12, c); return { aV, aE, ix }; })();
   const farG = (() => { const aV = [], aE = [], ix = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]; for (let k = 0; k < 6; k++) { aV.push(...pts[k * 2]); aE.push(1, 0); } return { aV, aE, ix }; })();
   const tex = { tWax: { value: T.wax }, tHcap: { value: T.hcap }, tBcap: { value: T.bcap }, tMott: { value: T.mott }, tPol: { value: T.pollen }, tPid: { value: T.pollenId } };
+  let faceNo = 0; const poke = { value: new THREE.Vector4(0, 0, -9, -100) }, peek = { value: new THREE.Vector4(0, 0, -9, -100) }; tex.uPoke = poke; tex.uPeek = peek;
   const fills = [], cell = {}, w = [0, 0], tri = { near: 0, cells: 0 };
   for (const c of [...COMBS, BACK]) {
-    const us = c.uAxis[2], own = { uK: { value: SK[c.id] }, uUS: { value: us || 1 }, uZ0: { value: c.origin[2] - HIVE.Z1 }, uN: { value: new THREE.Vector3(...c.normal) }, uB: { value: new THREE.Matrix3().set(c.uAxis[0], c.vAxis[0], c.normal[0], c.uAxis[1], c.vAxis[1], c.normal[1], c.uAxis[2], c.vAxis[2], c.normal[2]) } };
+    const us = c.uAxis[2], own = { uFace: { value: faceNo++ }, uK: { value: SK[c.id] }, uUS: { value: us || 1 }, uZ0: { value: c.origin[2] - HIVE.Z1 }, uN: { value: new THREE.Vector3(...c.normal) }, uB: { value: new THREE.Matrix3().set(c.uAxis[0], c.vAxis[0], c.normal[0], c.uAxis[1], c.vAxis[1], c.normal[1], c.uAxis[2], c.vAxis[2], c.normal[2]) } };
     const mk = far => new THREE.ShaderMaterial({ name: 'wax-' + (far ? 'far' : 'near'), vertexShader: VS, fragmentShader: FS, defines: far ? { FAR: 1 } : {}, uniforms: { ...U, ...tex, ...own } });
     const mN = mk(false), mF = mk(true); mats[c.id] = [mN, mF];
     const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(...c.uAxis), new THREE.Vector3(...c.vAxis), new THREE.Vector3(...c.normal)).setPosition(...c.origin);
@@ -136,13 +143,15 @@ export function buildComb(ctx, U, T) {
     const fm = make(farG, all, mF, 'wax-far-' + c.id); fm.renderOrder = -2; tri.cells += all.length;
     // the near cells: one draw per face, refilled with the cells around the rider whenever the rider has moved a little
     const cap = 1200, m = make(nearG, all.slice(0, cap), mN, 'wax-near-' + c.id), g = m.geometry, at = ['aC', 'aF', 'aO1', 'aO2'].map(n => g.attributes[n]); at.forEach(q => q.setUsage(THREE.DynamicDrawUsage)); m.renderOrder = -4; m.frustumCulled = false; const last = new THREE.Vector3(1e9, 0, 0), lf = new THREE.Vector3(), e = [0, 0, 0];
-    fills.push((eye, fwd) => { e[0] = bk ? eye.x - c.origin[0] : (eye.z - c.origin[2]) * us; e[1] = eye.y - c.origin[1]; e[2] = bk ? eye.z - c.origin[2] : (eye.x - c.origin[0]) * c.normal[0]; const R2 = (SWITCH + 1.3) ** 2 - e[2] * e[2]; if (e[2] < -1.5 || R2 <= 0 || e[0] < -SWITCH - 2 || e[0] > c.width + SWITCH + 2) { m.visible = false; last.x = 1e9; return; } m.visible = true; if (last.distanceToSquared(eye) < 0.5 && lf.dot(fwd) > 0.985) return; last.copy(eye); lf.copy(fwd);
+    fills.push((eye, fwd, turn) => { e[0] = bk ? eye.x - c.origin[0] : (eye.z - c.origin[2]) * us; e[1] = eye.y - c.origin[1]; e[2] = bk ? eye.z - c.origin[2] : (eye.x - c.origin[0]) * c.normal[0]; const R2 = (SWITCH + 1.3) ** 2 - e[2] * e[2]; if (e[2] < -1.5 || R2 <= 0 || e[0] < -SWITCH - 2 || e[0] > c.width + SWITCH + 2) { m.visible = false; last.x = 1e9; return false; } m.visible = true; const mv = last.distanceToSquared(eye), dt = lf.dot(fwd); if (mv < 0.4 && dt > 0.988 || !turn && mv < 1.4 && dt > 0.94) return false; last.copy(eye); lf.copy(fwd);
       const fx = c.uAxis[0] * fwd.x + c.uAxis[2] * fwd.z, fy = fwd.y, f0 = -(c.normal[0] * fwd.x + c.normal[2] * fwd.z) * e[2] + 0.9;   // cells behind the rider's back are left out
       const r = Math.sqrt(R2), j0 = Math.max(0, Math.floor((e[1] - r - 0.4) / CELL.row)), j1 = Math.min(NR - 1, Math.ceil((e[1] + r) / CELL.row)), i0 = Math.max(0, Math.floor((e[0] - r - PD) / CELL.pitch) - 1), i1 = Math.min(NC - 1, Math.ceil((e[0] + r - PD) / CELL.pitch)); let n = 0;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = (j * NC + i) * 14; if (REC[k + 2] < 0 || (REC[k] - e[0]) ** 2 + (REC[k + 1] - e[1]) ** 2 > R2 || (REC[k] - e[0]) * fx + (REC[k + 1] - e[1]) * fy + f0 < 0 || n >= cap) continue; const A4 = at[0].array, B4 = at[1].array, C3 = at[2].array, D3 = at[3].array; for (let q = 0; q < 4; q++) { A4[n * 4 + q] = REC[k + q]; B4[n * 4 + q] = REC[k + 4 + q]; } for (let q = 0; q < 3; q++) { C3[n * 3 + q] = REC[k + 8 + q]; D3[n * 3 + q] = REC[k + 11 + q]; } n++; }
-      g.instanceCount = n; for (const q of at) q.needsUpdate = true; });
+      g.instanceCount = n; for (const q of at) { q.clearUpdateRanges(); q.addUpdateRange(0, n * q.itemSize); q.needsUpdate = true; } return true; });
   }
-  return { group, mats, tri, fill: (eye, fwd) => { for (const f of fills) f(eye, fwd); } };
+  let first = 0; return { group, mats, tri, poke, peek, faces: Object.fromEntries([...COMBS, BACK].map((c, i) => [c.id, i])),
+    // at most one face is refilled in a frame (the lists reach further than a rider moves meanwhile); after a jump all of them are
+    fill: (eye, fwd) => { let free = true; for (let k = 0; k < fills.length; k++) { const i = (first + k) % fills.length; if (fills[i](eye, fwd, free)) { free = false; first = i + 1; } } } };
 }
 // the open edge of the comb (sheet: middle or side): a rounded band of wax between the two faces, and the middle wall
 export function combEdges() {

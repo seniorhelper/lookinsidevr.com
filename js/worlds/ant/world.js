@@ -328,7 +328,7 @@ async function build(ctx) {
   const antMatL1 = antMaterial({ ...mo, col: A.col, nrm: A.nrm, fuzz: 0.8 });
   const antMatL2 = antMaterial({ ...mo, col: A.col, fuzz: 1 });           // distant ants: a soft hair-fuzz rim instead of strands
   const hairMat = hairMaterial(mo);
-  const queenMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm, vertexColors: true, rimCol: 0xffc080, hero: 1 });
+  const queenMat = antMaterial({ ...mo, col: A.col, nrm: A.nrm, vertexColors: true, rimCol: 0xffc080, fill: 0.5, hero: 1 });   // the queen rests far from the rider's lantern: more fill, so she reads solid
   const pupaMat = antMaterial({ ...mo, col: A.col, fold: 1, pale: 1, rimCol: 0xfff0d8 });
   const antMats = [antMat, antMatL1, antMatL2, queenMat, pupaMat];
   const hairThin = thinHair(A.hair, 3);
@@ -341,7 +341,7 @@ async function build(ctx) {
   const carryPeb = { geo: PR.pebbleGeo(1, 4), mat: pebMat, max: 40, off: off(0, 0.19, 0.72, 0.13), colors: pebCols };
   const carryLarva = { geo: larvaGeo, mat: larvaMat, max: 40, off: off(0, 0.02, 0.76, 0.5, Math.PI / 2) };
   const carryHusk = { geo: huskGeo, mat: huskMat, max: 40, off: off(0, 0.18, 0.7, 1.0, Math.PI / 2, 0.6) };
-  const trail = new Crowd(crowdOpts({ max: [0, 44, 80], farDist: 80, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN, hairSlots: 3, hairGeo: hairThin }));
+  const trail = new Crowd(crowdOpts({ max: [0, 44, 80], farDist: 90, carry: [carrySeed, carryPeb, carryLarva, carryHusk], sun: SUN, hairSlots: 3, hairGeo: hairThin }));
   scene.add(trail.group);
   // one closed track = the whole route, in lanes; lanes are wide on the surface, draw together before a tunnel mouth and spread again in the chambers
   const laneW = (sw) => { const raw = new Float32Array(NS), w = new Float32Array(NS); for (let i = 0; i < NS; i++) { const inCh = und[i] && chambers.some(ch => inside(ch, PX[i], PY[i], PZ[i], 0.8)); raw[i] = lerp(sw, inCh ? 1.7 : 0.7, NARROW[i]); }
@@ -360,7 +360,7 @@ async function build(ctx) {
   const trailUpdate = trail.update.bind(trail);
   trail.update = (dt, cam, camF) => { for (let i = 0; i < trail.items.length; i++) { const it = trail.items[i]; if (it.carrier) it.want = ZONE_CARRY[zoneOf(it.s)]; } trailUpdate(dt, cam, camF); };
   // patrollers and nest workers on the disc around the mound (outside the two tunnel mouths)
-  const disc = new Crowd(crowdOpts({ max: [0, 16, 16], farDist: 70, carry: [carryPeb], sun: SUN }));
+  const disc = new Crowd(crowdOpts({ max: [0, 16, 16], farDist: 90, carry: [carryPeb], sun: SUN }));
   // each track is an arc out and back that stops short of the way-out trench on the north side, so nobody walks across the open hole
   const exitA = Math.atan2(-11, -1.4), gapA = 0.44, arcP = (t, w) => { const x = Math.cos(t) * w, z = Math.sin(t) * w; return [x, surfH(x, z) + 0.012, z]; };
   for (let k = 0; k < 5; k++) { const rr = 8.8 + k * 1.9, pts = [], NA = 56, tA = a => exitA + gapA + a / NA * (Math.PI * 2 - 2 * gapA);
@@ -435,7 +435,7 @@ async function build(ctx) {
     const queen = new THREE.InstancedMesh(instanceGeo(A.queen, 1), queenMat, 1); queen.frustumCulled = false;
     _m.compose(place(ch, qx, qz), _q.setFromEuler(_e.set(0, qyaw, 0)), _s.setScalar(1.45)); queen.setMatrixAt(0, _m);
     queen.geometry.attributes.aAnim.array.set([0, 0, 1.1, 0]); zoneGroups[6].add(queen);
-    const qh = new THREE.InstancedMesh(instanceGeo(queenHair(A.hair), 1, queen.geometry.attributes.aAnim), hairMat, 1); qh.instanceMatrix = queen.instanceMatrix; qh.frustumCulled = false; zoneGroups[6].add(qh);
+    const qh = new THREE.InstancedMesh(instanceGeo(queenHair(A.hair), 1, queen.geometry.attributes.aAnim), hairMat, 1); qh.geometry.attributes.aHK.array[0] = 0.45; qh.instanceMatrix = queen.instanceMatrix; qh.frustumCulled = false; zoneGroups[6].add(qh);
     const att = []; for (let i = 0; i < 11; i++) { const a = qyaw + (i / 11) * 6.283 + 0.3, rr = 1.75 + R() * 0.3 + (Math.abs(Math.cos(a - qyaw)) * 1.15), x = qx + Math.sin(a) * rr, z = qz + Math.cos(a) * rr; if (pathDist2Dk(x, z, 6)[0] < 1.3) continue; att.push({ p: place(ch, x, z), yaw: Math.atan2(qx - x, qz - z) + (R() - 0.5) * 0.3, pitch: -0.22, ant: 4 + R() * 3, mode: i % 3 ? 1 : 0 }); }
     statics(6, att);
     const eggs = []; const ex = qx - Math.sin(qyaw) * 4.2, ez = qz - Math.cos(qyaw) * 4.2;
@@ -484,9 +484,9 @@ async function build(ctx) {
       sun.intensity = 3.0 * TM * (1 - k); sunU.uSunI.value = 1 - k; skyU.uFade.value = k; skyU.uVeil.value.copy(fogC);
       hemi.color.copy(HEMI_SKY_S).lerp(HEMI_SKY_U, k); hemi.groundColor.copy(HEMI_GND_S).lerp(HEMI_GND_U, k); hemi.intensity = lerp(1.1, 0.55, k) * TM;
       lantern.intensity = 5.5 * k * TM;
-      for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(0.7, 0.1, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.35, k); }
-      queenMat.userData.U.uRim.value = lerp(0.6, 1.4, k);
-      trail.setFar(lerp(70, 30, ss(0, 0.35, k)));
+      for (let i = 0; i < antMats.length; i++) { antMats[i].envMapIntensity = lerp(0.7, 0.1, k); antMats[i].userData.U.uRim.value = lerp(0.6, 0.15, k); }
+      queenMat.userData.U.uRim.value = lerp(0.6, 0.45, k);
+      trail.setFar(lerp(90, 30, ss(0, 0.8, k)));   // 90 m: no surface walker ever reaches it, so none appears or vanishes
       puffs.light.value.copy(PUFF_S).lerp(PUFF_U, k);
       // no sky in the reflections once the roof has closed
       pebMat.envMapIntensity = lerp(0.3, 0.04, k); soilTun.envMapIntensity = soilRoom.envMapIntensity = lerp(0.12, 0.02, k); rootMat.envMapIntensity = lerp(0.1, 0.02, k);

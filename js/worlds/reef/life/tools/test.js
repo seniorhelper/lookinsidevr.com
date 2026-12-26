@@ -18,7 +18,7 @@ const NM = Object.keys(ANCHORS), stops = NM.map(n => ({ u: ANCHORS[n].u })), f =
 const t0 = performance.now(), life = await buildLife({ THREE, scene, camera, renderer, L, frameAt, mkF, wrap: x => x - Math.floor(x), stops, quality: 1 }, { ANCHORS, WATER, W, uniforms: { uTime }, quality: 1, floorY }); console.log('build ms', Math.round(performance.now() - t0), life.stats().fish);
 const look = new THREE.Vector3(); let aim = null;
 const step = dt => { uTime.value += dt; u = (u + v * dt / L) % 1; frameAt(u, f); camera.position.copy(f.pos); if (aim) look.copy(f.pos).add(new THREE.Vector3(...aim)); else look.copy(f.pos).add(f.T); camera.lookAt(look); camera.updateMatrixWorld(); life.update(dt, uTime.value, u, v, state); };
-window.T = { NM, life, api: window.__reefLife, L,
+window.T = { THREE, NM, life, api: window.__reefLife, L,
   stop(i, sec, view) { u = stops[i].u; v = 0; state = 'stop'; aim = view || ANCHORS[NM[i]].look; let n = Math.max(1, Math.round(sec * 30)); for (let k = 0; k < n; k++) step(1 / 30); return this.draw(); },
   go(sec, vel, a) { state = 'ride'; v = vel; aim = a || null; for (let k = 0; k < sec * 30; k++) step(1 / 30); return this.draw(); },
   more(sec) { for (let k = 0; k < sec * 30; k++) step(1 / 30); return this.draw(); },

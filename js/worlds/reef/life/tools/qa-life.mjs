@@ -3,12 +3,12 @@
 // Needs the site served on LIV_PORT (default 8771). Launches its own muted headless Chrome (software GL) and closes it.
 // plan.json: [{ "js": "...", "wait": ms, "name": "shot-name" }, ...]  (js runs in the page; name = screenshot file)
 import fs from 'fs';
-import { spawn } from 'child_process';
+import { spawn } from 'child_process'; import os from 'os'; import path from 'path';
 const out = process.argv[2] || '/tmp/oc-shots'; fs.mkdirSync(out, { recursive: true });
 const plan = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : [];
 const PORT = process.env.LIV_PORT || 8785, CDP = process.env.LIV_CDP_PORT || 9885, W = +(process.env.LIV_W || 1280), H = +(process.env.LIV_H || 800);
-const chrome = spawn('/usr/bin/google-chrome', ['--headless=new', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=user-gesture-required',
-  `--remote-debugging-port=${CDP}`, `--user-data-dir=/tmp/oc-chrome-${CDP}`, `--window-size=${W},${H}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), ['--headless=new', '--mute-audio', '--use-angle=' + (process.env.LIV_ANGLE || 'swiftshader'), '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=user-gesture-required',
+  `--remote-debugging-port=${CDP}`, `--user-data-dir=${path.join(os.tmpdir(), 'reef-life-chrome-' + CDP)}`, `--window-size=${W},${H}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let list = null; for (let i = 0; i < 40 && !list; i++) { await sleep(300); try { list = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json(); } catch (e) {} }
 const page = list.find(p => p.type === 'page');

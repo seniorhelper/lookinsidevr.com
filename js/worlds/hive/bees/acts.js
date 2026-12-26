@@ -33,6 +33,8 @@ export function groom(p, t, s, k) {
   p.ant[o] = lerp(p.ant[o], .58, e); p.ant[o + 1] = lerp(p.ant[o + 1], .02, e); p.ant[o + 2] = lerp(p.ant[o + 2], .95, e); p.hy += -z * .05 * e; p.hr += z * .10 * e; p.roll += -z * .015 * e;
   foot(p, i, .56 + .045 * q, .235 - .13 * q, z * (.235 + .035 * q), e); slope(p, i, -.15, -.35, e); p.pole[i] = lerp(p.pole[i], .5, e);
 }
+// a hind leg strokes back along the abdomen, first on one side, then on the other
+export function wipe(p, t, s, k) { const u = t * .8 + s * 13, c = u - floor(u), g = floor(u) & 1, e = ss(0, .16, c) * (1 - ss(.84, 1, c)) * k, q = .5 - .5 * cos(c * TAU * 3), i = g ? 5 : 2, z = g ? 1 : -1; foot(p, i, -.52 - .24 * q, .30 - .05 * q, z * (.33 - .04 * q), e); slope(p, i, .30, .05, e); p.roll += -z * .03 * e; p.abdYaw += z * .03 * e; p.curl += .012 * e; }
 // feelers reach for a neighbor
 export function antennate(p, t, s, k) { const u = t + s * 7; for (let g = 0; g < 2; g++) { const o = g * 3; p.ant[o] = lerp(p.ant[o], .42 + .16 * sin(u * 5.1 + g * 2.2), k); p.ant[o + 1] = lerp(p.ant[o + 1], .16 + .10 * sin(u * 4.3 + g), k); p.ant[o + 2] = lerp(p.ant[o + 2], .50 + .14 * sin(u * 5.7 + g * 3), k); } p.hp += .05 * k; }
 // passing nectar: tongues meet between the two heads

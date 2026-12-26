@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { instanceGeo } from './ant.js';
 
-const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _ry = new THREE.Matrix4(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _s = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _ry = new THREE.Matrix4(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _s = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2;
 
 export function makeTrack(points) { // points: array of [x,y,z]
@@ -75,15 +75,15 @@ export class Crowd {
       this.group.add(m); return { mesh: m, off: c.off, colors: c.colors || null }; });
     this.cnt = new Int32Array(this.carry.length); this.nL = new Int32Array(3);
   }
-  // ants shrink away over the last 15 % of the draw distance instead of vanishing at it
-  setFar(m) { this.far = m; this.far2 = m * m; this.fade0 = m * 0.85; }
+  // draw distance. Ants are always drawn at their full size: nothing may grow or shrink in view
+  setFar(m) { this.far = m; this.far2 = m * m; }
   walker(track, s, speed, o = {}) {
-    this.items.push({ track, s, v: 0, v0: speed, carry: o.carry ?? -1, want: o.carry ?? -1, tint: (Math.random() * 97) | 0, scale: o.scale || 1, rate: 0, ph: Math.random() * TAU, amp: 0, meet: 0, ant: 2.2 + Math.random() * 1.6, mode: 0, lod: 1,
+    this.items.push({ track, s, v: 0, v0: speed, carry: o.carry ?? -1, want: o.carry ?? -1, tint: (Math.random() * 97) | 0, scale: o.scale || 0.9 + Math.random() * 0.18, rate: 0, ph: Math.random() * TAU, amp: 0, meet: 0, ant: 2.2 + Math.random() * 1.6, mode: 0, lod: 1,
       pause: 0, next: 3 + Math.random() * 12, lat: 0, latT: 0, wob: 0.6 + Math.random() * 0.8, sd: Math.random() * 6.28, m: new THREE.Matrix4(), f: new THREE.Vector3(0, 0, 1), slot: -1, hk: 0 });
   }
   // an ant that stays where it is. o.hero: the detailed mesh with real hair, for the ants the rider passes closest to
   still(pos, yaw, o = {}) {
-    const it = { track: null, s: 0, v: 0, carry: o.carry ?? -1, want: o.carry ?? -1, tint: (Math.random() * 97) | 0, scale: o.scale || 1, rate: o.gait || 0, ph: Math.random() * TAU, amp: o.gait ? 1 : 0, meet: o.mode === 1 ? 1 : 0, ant: o.ant ?? (1.6 + Math.random() * 1.6), mode: o.mode || 0,
+    const it = { track: null, s: 0, v: 0, carry: o.carry ?? -1, want: o.carry ?? -1, tint: (Math.random() * 97) | 0, scale: o.scale || 0.92 + Math.random() * 0.14, rate: (o.gait || 0) * (0.75 + Math.random() * 0.5), ph: Math.random() * TAU, amp: o.gait ? 1 : 0, meet: o.mode === 1 ? 1 : 0, ant: o.ant ?? (1.6 + Math.random() * 1.6), mode: o.mode || 0,
       lod: o.hero && this.lods[0] ? 0 : this.lods[1] ? 1 : 2, m: new THREE.Matrix4(), slot: -1, hk: 0 };
     _f.set(Math.sin(yaw), o.pitch || 0, Math.cos(yaw)).normalize(); basis(it.m, pos, _f, it.scale);
     if (o.roll) it.m.multiply(_m.makeRotationZ(o.roll));
@@ -125,7 +125,7 @@ export class Crowd {
         _r.crossVectors(_f, UP).normalize(); _p.addScaledVector(_r, w + it.lat);
         _f.addScaledVector(_r, dw * Math.sign(it.v0) * 0.8).normalize();
         it.f.copy(_f); basis(it.m, _p, _f, it.scale);
-        const sp = Math.abs(it.v); it.rate = sp * 26;
+        const sp = Math.abs(it.v); it.rate = sp * 26 / it.scale;          // a smaller ant takes quicker, shorter steps
         const a = sp > 0.04 ? 1 : 0; it.amp += (a - it.amp) * ease;
         const mt = it.mode === 1 ? 1 : 0; it.meet += (mt - it.meet) * ease;
       }
@@ -144,7 +144,7 @@ export class Crowd {
       if (d2 > this.far2 || behind) continue;
       let k = it.lod; if (!this.lods[k] || n[k] >= this.lods[k].instanceMatrix.count) { k = k === 2 ? 1 : 2; if (!this.lods[k] || n[k] >= this.lods[k].instanceMatrix.count) continue; }
       const mesh = this.lods[k], idx = n[k]++, an = mesh.geometry.attributes.aAnim.array;
-      let mm = it.m; if (d > this.fade0) { mm = _m2.copy(it.m).scale(_s.setScalar(Math.max(0.001, (this.far - d) / (this.far - this.fade0)))); }
+      const mm = it.m;
       mesh.setMatrixAt(idx, mm); an[idx * 4] = it.amp; an[idx * 4 + 1] = it.ph; an[idx * 4 + 2] = it.ant; an[idx * 4 + 3] = it.meet;
       if (it.carry >= 0) { const c = this.carry[it.carry], ci = cnt[it.carry]; if (ci < c.mesh.instanceMatrix.count) { _m.multiplyMatrices(mm, c.off); c.mesh.setMatrixAt(ci, _m); if (c.colors) c.mesh.setColorAt(ci, c.colors[it.tint % c.colors.length]); cnt[it.carry]++; } }
       if (this.shadow && ns < this.shadow.instanceMatrix.count && d2 < 3600) {

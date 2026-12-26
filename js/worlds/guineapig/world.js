@@ -6,15 +6,17 @@ import * as THREE from 'three';
 import { EYE, TUBE_R, routePoints, ptU, posAt, tanAt, T1, T2, SWAP, LEN, groundH, STOP_AT, MARKS } from './path.js';
 import { STOPS, MISSIONS, BADGE, FINDS } from './stops.js';
 import { drawMap, MAP_STOPS, MAP_ROUTE } from './map.js';
-import { mat, placeUniforms, hayMesh, loadTex, loadJson, ASSETS, PIG, PIXEL, rng, cl, ss, TAU, V } from './mats.js';
+import { mat, placeUniforms, hayMesh, loadTex, loadJson, loadKitchen, RUSTLE, ASSETS, PIG, PIXEL, rng, cl, ss, TAU, V } from './mats.js';
 import { loadCavy, loadHair, cavyLight, cavyMaterial, Cavy } from './cavy.js';
 import { buildHome, rugH, HOME } from './home.js';
 import { buildWild, buildHawk, HERD, SUNW } from './wild.js';
+import { Bag, leaf } from './plants.js';
+import { Snacks } from './snacks.js';
 
 export default {
   id: 'guineapig', name: 'Inside a Guinea Pig Home', short: 'Guinea Pig Home', page: '/inside-a-guinea-pig-home/',
   blurb: 'Shrink to the size of a mouse and spend an afternoon with Fluffles: his playpen, his quilted cave and a mountain of timothy hay. Then follow him through a hay tunnel on an imagination trip to his wild cousins in the tall grass.',
-  introTitle: 'You are the size of a mouse', introBody: 'Fluffles is a real guinea pig, and this is his real home, recreated in 3D. Look up: the kitchen cabinets tower like buildings. Later, a hay tunnel takes you on an imagination trip to the wild grassland where his cousins live.', introFun: 'Stay close to Fluffles. He knows every tunnel!',
+  introTitle: 'You are the size of a mouse', introBody: 'Fluffles is a real guinea pig. His playpen, carrier, rug and quilted cave are recreated in 3D, in a kitchen we styled for the ride. Look up: the cabinets tower like buildings. Later, a hay tunnel takes you on an imagination trip to the wild grassland where his cousins live.', introFun: 'Stay close to Fluffles. He knows every tunnel!',
   guide: { name: 'Fluffles', shape: 'drop', color: 0xf2efe8 }, audio: { whoosh: 380, drone: 74, heartbeat: false, sparkle: 'none' }, uiAccent: '#8a6a2c',
   gradient: [[0, '#d8c79a'], [0.25, '#c9a86a'], [0.35, '#8f8a4a'], [0.7, '#c9a24e'], [1, '#d8c79a']], map: { draw: drawMap, stops: MAP_STOPS, get route() { return MAP_ROUTE; } },
   lap: false, lapDone: 'From the hay pile to the wild grass and home again. Fluffles says thanks for visiting!', events: [], pattern: 'fiber', pulse: false, radial: 16, hemi: ['#fff2dc', '#7a5f3c'], lamp: '#ffe2b0', rim: '#c9a24e', membrane: '#3a2c18', accent: '#c9a24e',
@@ -44,7 +46,7 @@ function buildTunnels(T, home, uTime) {
     const m = new THREE.Mesh(g, mat({ map: T.hayC, normalMap: T.hayN, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, envMap: home.env, envMapIntensity: 1.1 }, U, { place: 'home', nodir: 1, id: 'tun', colorOff: 1, map: '#include <map_fragment>\n diffuseColor.rgb *= gl_FrontFacing ? vColor : vec3(0.95, 0.92, 0.80);' })); m.name = 'hay tunnel'; m.renderOrder = 2; tun.add(m);
     for (const f of [u0, u1]) { posAt(f, p); tanAt(f, t); const cy = p.y + 1.0, l = Math.hypot(t.x, t.z); for (let i = 0; i < 150; i++) { const q = R() * TAU, r = TUBE_R * (1.02 + 0.10 * R()), c = Math.cos(q), s = Math.sin(q), y = cy + s * r, w = (R() - 0.5) * 0.7; if (y < p.y - EYE) continue; spots.push([p.x + t.z / l * c * r + t.x * w, y, p.z - t.x / l * c * r + t.z * w, Math.atan2(-t.z, t.x) + 1.57 * (Math.abs(s) > 0.6 ? 1 : 0.35) + (R() - 0.5) * 0.9, c * s * 1.1 * (R() - 0.2), 1.6 + 1.2 * R(), 1.1, 0.9]); } }
   }
-  const hm = mat({ color: 0xffffff, map: T.bladeC, roughness: 0.8, envMap: home.env, envMapIntensity: 1.1 }, U, { place: 'home', nodir: 1, id: 'hay', shrink: [14, 26], map: '{ vec4 tb = texture2D(map, vMapUv, 0.5); diffuseColor.rgb *= 0.55 + 1.5 * dot(tb.rgb, vec3(0.33)); }' });
+  const hm = mat({ color: 0xffffff, map: T.bladeC, roughness: 0.8, envMap: home.env, envMapIntensity: 1.1, alphaToCoverage: true }, U, { place: 'home', nodir: 1, id: 'hayt', fade: [17, 27], map: '{ vec4 tb = texture2D(map, vMapUv, 0.5); diffuseColor.rgb *= 0.55 + 1.5 * dot(tb.rgb, vec3(0.33)); }' });
   for (const L of [spots.filter(s => s[2] > 0), spots.filter(s => s[2] <= 0)]) for (const im of hayMesh(L, hm, 2)) { im.name = 'tunnel hay'; tun.add(im); } return tun;
 }
 /* ---- dust in the window light, seeds on the wind: tiny soft points that fade out before they come close ---- */
@@ -62,7 +64,7 @@ async function build(ctx) {
     floorC: tx('floor_c.jpg', 1), floorN: tx('floor_n.jpg'), fleeceC: tx('fleece_c.jpg', 1), fleeceN: tx('fleece_n.jpg'), wool: tx('wool.webp', 0, { repeat: false }), teddyC: tx('teddy_c.jpg', 1), teddyN: tx('teddy_n.jpg'), hayC: tx('hay_c.jpg', 1), hayN: tx('hay_n.jpg'),
     dirtC: tx('dirt_c.jpg', 1), dirtN: tx('dirt_n.jpg'), thatchC: tx('thatch_c.jpg', 1), thatchN: tx('thatch_n.jpg'), bladeC: tx('blade_c.jpg', 1), leafC: tx('leaves_c.webp', 1, { repeat: false }), view: tx('garden_view.jpg', 1, { repeat: false }), sky: tx('sky.jpg', 1, { repeat: false, aniso: 1 }),
     rockAC: tx('rockA_c.jpg', 1, gl), rockAN: tx('rockA_n.jpg', 0, gl), rockBC: tx('rockB_c.jpg', 1, gl), rockBN: tx('rockB_n.jpg', 0, gl), rootC: tx('root_c.jpg', 1, gl), rootN: tx('root_n.jpg', 0, gl),
-    rects: loadJson('leaves.json'), rocks: loadRocks().catch(e => { console.warn('[guineapig] stones', e); return null; }), hair: loadHair(renderer), fluff: loadCavy('fluffles.bin'), cavy: loadCavy('cavy.bin'), far: loadCavy('cavy_far.bin') };
+    rects: loadJson('leaves.json'), rocks: loadRocks().catch(e => { console.warn('[guineapig] stones', e); return null; }), hair: loadHair(renderer), oakC: tx('oak_c.jpg', 1), kitchen: loadKitchen('kitchen.bin?v=9.0'), fluff: loadCavy('fluffles.bin?v=9.4'), cavy: loadCavy('cavy.bin'), far: loadCavy('cavy_far.bin') };
   const keys = Object.keys(jobs); let done = 0; await Promise.all(keys.map(async k => { T[k] = await jobs[k]; prog(0.05 + 0.4 * ++done / keys.length); })); await tick(); for (const k of ['fluff', 'cavy', 'far']) T[k].geo.userData.eyeAx = T[k].info.eyeAx;
   // one sun and one sky light; their colours change over inside the tunnels, where neither place can be seen
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1); scene.add(sun, sun.target, hemi);
@@ -87,27 +89,55 @@ async function build(ctx) {
     const q = u + a / LEN; posAt(q, pA); tanAt(q, pT); const l = Math.hypot(pT.x, pT.z), tX = pT.x / l, tZ = pT.z / l; o.x = pA.x - tZ * r; o.z = pA.z + tX * r; const tY = Math.atan2(tX, tZ), want = wrapA(Math.atan2(o.x - posAt(u, pA).x, o.z - pA.z) + side * 0.85 - tY); o.yaw = tY - y + want * (1 - wa) * (1 - wb) * 0.92;   // while trotting he keeps a three-quarter view towards the rider
     o.k = w; o.act = act; o.y = o.x < -8 ? groundH(o.x, o.z) : o.x < 24 ? 0.10 : rugH(o.x, o.z) + 0.14; return o; };
   const last = { x: 0, z: 0, yaw: 0, ok: false }; let spd = 0, turn = 0, hopIn = 4, greetT = 0;
-  const lerpL = w => { for (const k of ['uKeyC', 'uRimC', 'uSky', 'uGnd']) lF[k].value.copy(lH[k].value).lerp(lW[k].value, w); lF.uKeyC.value.multiplyScalar(1 - 0.38 * w); lF.uKey.value.copy(lH.uKey.value).lerp(lW.uKey.value, w).normalize(); lF.uRim.value.copy(lH.uRim.value).lerp(lW.uRim.value, w).normalize(); lF.uWin.value = 1 - w; lF.uSheen.value = 0.75 - 0.42 * w; };
+  const lerpL = w => { for (const k of ['uKeyC', 'uRimC', 'uSky', 'uGnd']) lF[k].value.copy(lH[k].value).lerp(lW[k].value, w); lF.uKeyC.value.multiplyScalar(1 - 0.38 * w); lF.uKey.value.copy(lH.uKey.value).lerp(lW.uKey.value, w).normalize(); lF.uRim.value.copy(lH.uRim.value).lerp(lW.uRim.value, w).normalize(); lF.uWin.value = 1 - w; lF.uSheen.value = 0.80 - 0.30 * w; };
   const uT = [ptU(T1[0]), ptU(T1[1]), ptU(T2[0]), ptU(T2[1])], dim = u => { let m = 1; for (let i = 0; i < 4; i += 2) if (u > uT[i] && u < uT[i + 1]) m = 0.55 + 0.45 * Math.exp(-Math.min(u - uT[i], uT[i + 1] - u) * LEN / 4.5); return m; };
   if (ctx.game && ctx.game.target) { const add = (k, at, o = {}) => { const f = FINDS[k]; if (f) try { ctx.game.target(at, { tag: f.tag, label: f.label, fact: f.fact, radius: 1.6, range: 26, ...o }); } catch (e) { /* older engine */ } };
     add('hay', V(HOME.hay[0], 3.2, HOME.hay[1]), { radius: 2.6 }); add('pepper', V(HOME.greens[0] - 1, 1, HOME.greens[1] - 1)); add('carrier', V(HOME.carrier[0], 5, HOME.carrier[1] - 6), { radius: 2.6 }); add('cave', V(HOME.cave[0], 3, HOME.cave[1]), { radius: 2.6 }); add('bottle', V(HOME.bottle[0], 7.5, HOME.bottle[1]), { radius: 2 }); add('fluffles', fl.b.head, { radius: 1.3 }); herd.forEach(c => { if (c.h.tag) add(c.h.tag, c.b.head, { radius: c.h.pup ? 0.9 : 1.4 }); }); add('hawk', hawk, { radius: 6, range: 260 }); }
-  window.__gp = { fl, herd, home, wild, hawk, buildMs: 0, setPlace, pose };
+  /* ---- touch, treats and small habits ---- */
+  const sound = { on: null }, say = (name, at, o) => { try { if (sound.on && sound.on(name, at)) return; if (ctx.sfx && ctx.sfx[o.noise ? 'noise' : 'tone']) ctx.sfx[o.noise ? 'noise' : 'tone']({ ...o, at, range: o.range || 24 }); } catch (e) { /* no sound */ } };
+  const PURR = { freq: 88, points: [[0.5, 96], [1.0, 84]], dur: 1.1, vol: 0.05, harmonics: [1, 0.7, 0.35], vibrato: [22, 60], attack: 0.15, release: 0.35 }, WHEEK = { freq: 620, points: [[0.10, 1250], [0.26, 2300], [0.34, 2350]], dur: 0.40, vol: 0.035, harmonics: [1, 0.4, 0.15], vibrato: [24, 20], range: 30 }, RUST = { noise: 1, freq: 3200, to: 5200, q: 0.7, dur: 0.5, vol: 0.05, attack: 0.03 }, MUNCH = { noise: 1, freq: 2300, q: 2.2, dur: 0.07, vol: 0.016, attack: 0.008, range: 14 }, TAP = { freq: 190, points: [[0.06, 140]], dur: 0.12, vol: 0.05, harmonics: [1, 0.5, 0.2] };
+  const snacks = new Snacks({ T, hayM: home.strandM, leafM: home.eatLeafM, fl, stand: k => { const o = place2({}, SU[k]); return o; }, rugH }); home.group.add(snacks.group);
+  let petT = 0, purrT = 0, peekT = 0, peek = 0, aimT = 0, rusT = 0, wheekIn = -1, yawnIn = 9, chewS = 0, startle = 0, lastTap = -9, now = 0; const aim = V(), tmp = V(), headW = V(), bodyW = V(), eyeT = V(), look = V(), CARRIER = V(HOME.carrier[0], 4.6, HOME.carrier[1]), HAYP = V(HOME.hay[0], 2.2, HOME.hay[1]), GREENS = V(HOME.greens[0], 1.0, HOME.greens[1]);
+  const rustle = (p, k) => { if (now - rusT < 0.35) return; rusT = now; RUSTLE.value.set(p.x, p.y, p.z, Math.max(RUSTLE.value.w, k)); say('rustle', HAYP, RUST); };
+  const inCarrier = p => Math.abs(p.x - CARRIER.x) < 5.4 && p.y < 11.5 && Math.abs(p.z - CARRIER.z) < 8.8;
+  // poke: a fingertip every frame (small radius), or one click or tap (radius 0.35 or that of the thing under the pointer)
+  function poke(p, r) {
+    if (place !== 'home') { if (p.distanceToSquared(headW) < (1.5 + r) * (1.5 + r) || p.distanceToSquared(bodyW) < (2.1 + r) * (2.1 + r)) pet(p); return; }
+    if (snacks.touch(p, r)) return;
+    if (p.distanceToSquared(headW) < (1.4 + r) * (1.4 + r) || p.distanceToSquared(bodyW) < (2.0 + r) * (2.0 + r)) { pet(p); return; }
+    if (p.distanceToSquared(HAYP) < (5.6 + r) * (5.6 + r)) { rustle(p, 1); snacks.offer('hay'); return; }
+    if (p.distanceToSquared(GREENS) < (2.6 + r) * (2.6 + r)) { rustle(p, 0.6); snacks.offer('leaf'); return; }
+    if (inCarrier(p)) { if (now - lastTap > 0.8) say('tap', CARRIER, TAP); lastTap = now; peekT = 4.5; }
+  }
+  function pet(p) { petT = 1.5; tmp.copy(p); fl.obj.worldToLocal(tmp); const s = cl(tmp.x / 0.9, -1, 1); fl.petSide += (s - fl.petSide) * 0.25; }
+  // pointAt: he notices what points at him; held on him is a gentle stroke, held on food offers it
+  function pointAt(o, d, held) {
+    tmp.copy(headW).sub(o); const k = tmp.dot(d); if (k > 0 && k < 14) { tmp.copy(d).multiplyScalar(k).add(o); const q = tmp.distanceToSquared(headW); if (q < 9) { aim.copy(o); aimT = 0.6; } if (held && q < 2.2) { pet(tmp); return; } }
+    if (held && place === 'home') snacks.ray(o, d);
+  }
+  window.__gp = { fl, snacks, sound, T, herd, home, wild, hawk, buildMs: 0, setPlace, pose };
 
   function update(dt, t, u, riderVel, state) {
     dt = Math.min(dt, 0.1); camera.getWorldPosition(eye); setPlace(u > uA && u < uB ? 'wild' : 'home'); motes.U.uC.value.copy(eye); motes.U.uS.value = ctx.pointScale || 600; PIXEL.value = 1 / (ctx.pointScale || 700);
-    place2(pose, u); let dx = 0, dz = 0, dy = 0; if (last.ok) { dx = pose.x - last.x; dz = pose.z - last.z; dy = Math.atan2(Math.sin(pose.yaw - last.yaw), Math.cos(pose.yaw - last.yaw)); } if (Math.hypot(dx, dz) > 4) dx = dz = dy = 0; last.x = pose.x; last.z = pose.z; last.yaw = pose.yaw; last.ok = true;
+    now = t; place2(pose, u); { const want = (peekT > 0 ? 1 : 0) * ss(24, 8, Math.abs(wr(u - SU[1])) * LEN); peekT -= dt; peek += (want - peek) * (1 - Math.exp(-dt * 1.8)); pose.x += Math.sin(pose.yaw) * 1.5 * peek; pose.z += Math.cos(pose.yaw) * 1.5 * peek; } let dx = 0, dz = 0, dy = 0; if (last.ok) { dx = pose.x - last.x; dz = pose.z - last.z; dy = Math.atan2(Math.sin(pose.yaw - last.yaw), Math.cos(pose.yaw - last.yaw)); } if (Math.hypot(dx, dz) > 4) dx = dz = dy = 0; last.x = pose.x; last.z = pose.z; last.yaw = pose.yaw; last.ok = true;
     const v = dt > 1e-4 ? Math.hypot(dx, dz) / dt : 0; spd += (v - spd) * Math.min(1, dt * 5); turn += ((dt > 1e-4 ? dy / dt : 0) - turn) * Math.min(1, dt * 4); fl.obj.position.set(pose.x, pose.y, pose.z); fl.obj.rotation.y = pose.yaw;
     const wk = cl((spd + Math.abs(turn) * 1.6) / 1.2), here = pose.k > 0.9 && wk < 0.25, act = here ? pose.act : ''; fl.speed = Math.max(spd, Math.abs(turn) * 1.4) / FS; fl.turn = cl(turn, -1, 1) * 0.4;
-    const g = fl.goal; g.walk = wk; g.look = act ? (act === 'munch' ? 0.2 : 0.35 + 0.35 * ss(0.2, 0.7, Math.sin(t * 0.5))) : 0.55 + 0.45 * ss(-0.5, 0.2, Math.sin(t * 0.8)); fl.neck = act ? 0.55 : 0.95; g.munch = act === 'munch' || act === 'rest' ? 1 : 0; g.sniff = act === 'sniff' || act === 'greet' ? 1 : 0.35; g.freeze = act === 'freeze' ? 1 : 0;
-    if (act === 'hop' || act === 'greet') { if (act === 'hop' && (hopIn -= dt) < 0) { fl.hop(); hopIn = 6; } greetT -= dt; if (act === 'greet' && greetT < 0 && state === 'stop') { greetT = 45; try { if (ctx.sfx) ctx.sfx.tone({ freq: 620, points: [[0.10, 1250], [0.24, 2300], [0.30, 2350]], dur: 0.34, vol: 0.035, harmonics: [1, 0.4, 0.15], vibrato: [24, 20], at: fl.obj, range: 30 }); } catch (e) { /* no sound */ } } } else hopIn = Math.max(hopIn, 2.5);
-    fl.update(dt, eye); const uf = u + 7 / LEN, dm = dim(uf), sh = fMat.uniforms.uShade; lerpL(uf > uA && uf < uB ? ss(0, 6, Math.min(uf - uA, uB - uf) * LEN) : 0); sh.value += (dm - sh.value) * Math.min(1, dt * 3); lF.uKeyC.value.multiplyScalar(0.25 + 0.75 * ss(0.55, 0.95, sh.value)); lF.uRimC.value.multiplyScalar(0.25 + 0.75 * sh.value); PIG.value.set(pose.x, pose.z, pose.yaw, 1 - 0.75 * cl((fl.air || 0) / 1.1));
+    fl.b.head.getWorldPosition(headW); bodyW.copy(fl.obj.position); bodyW.y += 1.5; petT -= dt; aimT -= dt; const pt = petT > 0 && wk < 0.5; RUSTLE.value.w *= Math.exp(-dt * 2.4);
+    const g = fl.goal, food = snacks.update(dt, t, act, eye, wk); g.pet = pt ? 1 : 0; if (pt && (purrT -= dt) < 0) { purrT = 1.0 + 0.3 * Math.sin(t * 3); say('purr', fl.obj, PURR); }
+    g.walk = wk; g.look = food.reach ? 1 : act ? (act === 'munch' ? 0.2 : 0.35 + 0.35 * ss(0.2, 0.7, Math.sin(t * 0.5) * 0.6 + 0.5 * Math.sin(t * 0.23 + 1))) : 0.55 + 0.45 * ss(-0.5, 0.2, Math.sin(t * 0.8)); if (aimT > 0 && !food.reach) g.look = Math.max(g.look, 0.75); fl.neck = act ? 0.55 : 0.95;
+    g.munch = food.chew || (act === 'munch' && place === 'wild') ? 1 : 0; g.graze = food.reach ? 0.9 : act === 'munch' && place === 'wild' ? ss(0.2, 0.7, Math.sin(t * 0.37)) : 0; g.sniff = act === 'sniff' || act === 'greet' || peek > 0.3 ? 1 : food.reach ? 1 : 0.35; g.freeze = act === 'freeze' ? 1 : 0; fl.reach = food.reach;
+    if (g.munch && fl.chewAmp > 0.5 && (chewS -= dt * fl.rate) < 0) { chewS += 6.283; say('munch', fl.obj, MUNCH); }
+    if (act === 'hop' || act === 'greet') { if (act === 'hop' && (hopIn -= dt) < 0) { fl.hop(); hopIn = 4.5 + 5 * fl.rnd(); } greetT -= dt; if (act === 'greet' && greetT < 0 && state === 'stop') { greetT = 30 + 15 * fl.rnd(); fl.wheek(3); wheekIn = 0; } } else hopIn = Math.max(hopIn, 2.5);
+    if (fl.wheekT >= 0) { const i = Math.floor(fl.wheekT / 0.52); if (i >= wheekIn && i < fl.wheekN) { wheekIn = i + 1; say('wheek', fl.obj, WHEEK); } }
+    if (act === 'rest' && !pt && !food.chew && peek < 0.3) { if ((yawnIn -= dt) < 0) { fl.yawn(); yawnIn = 14 + 14 * fl.rnd(); } } else yawnIn = Math.max(yawnIn, 5);
+    fl.update(dt, food.reach ? food.at : aimT > 0 ? aim : eye); snacks.follow(); const uf = u + 7 / LEN, dm = dim(uf), sh = fMat.uniforms.uShade; lerpL(uf > uA && uf < uB ? ss(0, 6, Math.min(uf - uA, uB - uf) * LEN) : 0); sh.value += (dm - sh.value) * Math.min(1, dt * 3); lF.uKeyC.value.multiplyScalar(0.25 + 0.75 * ss(0.55, 0.95, sh.value)); lF.uRimC.value.multiplyScalar(0.25 + 0.75 * sh.value); PIG.value.set(pose.x, pose.z, pose.yaw, 1 - 0.75 * cl((fl.air || 0) / 1.1));
     // the wild cavies: quiet lives, and all of them hold still while the hawk is up
     if (place === 'wild') { const hk = ss(26, 14, Math.abs(wr(u - SU[7])) * LEN);
-      for (let i = 0; i < herd.length; i++) { const c = herd[i], h = c.h.role, d = c.obj.position.distanceTo(eye); c.obj.visible = d < 62; if (!c.obj.visible) continue; if (c.h.hi) { if (d > 32) c.mesh.geometry = T.far.geo; else if (d < 29.5) c.mesh.geometry = T.cavy.geo; } const f = h === 'freeze' ? hk : hk * 0.6, busy = 0.5 + 0.5 * Math.sin(t * 0.23 + c.seed * 1.9), q = c.goal; q.freeze = f; q.sniff = h === 'watch' ? 0.8 : 0.45; q.munch = (h === 'munch' || h === 'nurse' ? 1 : h === 'graze' ? 0.8 : 0) * (1 - f) * ss(0.12, 0.3, busy); q.graze = h === 'graze' ? (1 - f) * ss(0.2, 0.45, busy) : 0; q.look = h === 'watch' ? 0.7 : h === 'pup' ? 0.35 * ss(0.7, 0.9, busy) : 0.5 * ss(0.75, 0.95, busy); if (h === 'pup' && f < 0.1 && Math.sin(t * 0.31 + c.seed * 2.3) > 0.996) c.hop(); c.update(dt, d < 30 ? eye : null); if (c.headK) c.b.head.scale.multiplyScalar(c.headK); }
+      for (let i = 0; i < herd.length; i++) { const c = herd[i], h = c.h.role, d = c.obj.position.distanceTo(eye); c.fade = 1 - ss(58, 70, d); c.obj.visible = c.fade > 0.02; if (!c.obj.visible) continue; if (c.h.hi) { if (d > 32) c.mesh.geometry = T.far.geo; else if (d < 29.5) c.mesh.geometry = T.cavy.geo; } const f = h === 'freeze' ? hk : hk * 0.6, busy = 0.5 + 0.5 * Math.sin(t * 0.23 + c.seed * 1.9), q = c.goal; q.freeze = f; q.sniff = h === 'watch' ? 0.8 : 0.45; q.munch = (h === 'munch' || h === 'nurse' ? 1 : h === 'graze' ? 0.8 : 0) * (1 - f) * ss(0.12, 0.3, busy); q.graze = h === 'graze' ? (1 - f) * ss(0.2, 0.45, busy) : 0; q.look = h === 'watch' ? 0.7 : h === 'pup' ? 0.35 * ss(0.7, 0.9, busy) : 0.5 * ss(0.75, 0.95, busy); if (h === 'pup' && f < 0.1 && Math.sin(t * 0.31 + c.seed * 2.3) > 0.996) c.hop(); c.update(dt, d < 30 ? eye : null); if (c.headK) c.b.head.scale.multiplyScalar(c.headK); }
       const a = t * 0.085; hawk.position.set(-98 + Math.cos(a) * 46, 88 + 3 * Math.sin(t * 0.11), -78 + Math.sin(a) * 46); hawk.rotation.y = -a; hawk.children[0].rotation.z = -0.32; hawk.children[0].rotation.x = 0.03 * Math.sin(t * 0.5); }
   }
   setPlace('home'); update(0.016, 0, 0, 0, 'intro');
   // compile every shader and send every texture before the ride starts
   try { for (const w of ['wild', 'home']) { setPlace(w); renderer.compile(scene, camera); renderer.render(scene, camera); } for (const k in T) if (T[k] && T[k].isTexture) renderer.initTexture(T[k]); renderer.initTexture(home.shade); renderer.initTexture(wild.shade); } catch (e) { /* the first frame does it */ }
-  prog(0.97); window.__gp.buildMs = performance.now() - t0; return { update, cullables: [] };
+  prog(0.97); window.__gp.buildMs = performance.now() - t0; return { update, poke, pointAt, onSound(f) { sound.on = f; }, fluffles: out => out.copy(headW), cullables: [] };
 }

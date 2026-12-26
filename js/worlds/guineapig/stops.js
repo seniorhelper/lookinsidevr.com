@@ -3,29 +3,30 @@
 import { stopU } from './path.js';
 
 const U = stopU();
+const HIM = (out, world) => world && world.fluffles ? world.fluffles(out) : null;   // the card and lingering follow Fluffles himself
 export const STOPS = [
-  { title: 'Meet Fluffles', u: U[0], kicker: 'Stop 1 · Shrink down', pal: [0xece3c8, 0x2a2624],
+  { title: 'Meet Fluffles', u: U[0], subject: HIM, lookRadius: 2.5, kicker: 'Stop 1 · Shrink down', pal: [0xece3c8, 0x2a2624],
     facts: ['This is Fluffles, a real guinea pig, in his playpen on the kitchen floor. You are the size of a mouse, so everything looks about 25 times bigger than usual.',
       'Guinea pigs are not pigs at all. They are rodents, and they first came from South America.',             // [Z][V]
       'People in South America began keeping guinea pigs around 5,000 B.C., about 7,000 years ago.',               // [P]
       'A loud, long squeal called a wheek usually means excitement, like at feeding time.'],                    // [M]
     fun: 'Wheek wheek! That means hello. Also maybe snacks. Mostly snacks.',
     quiz: { q: 'What kind of animal is a guinea pig?', choices: ['A rodent', 'A small pig', 'A rabbit'], answer: 0, why: 'Despite the name, guinea pigs are rodents. They first came from South America.' } },
-  { title: 'The carrier hideout', u: U[1], kicker: 'Stop 2 · A place to hide', pal: [0xb8a27a, 0x1b2340],
+  { title: 'The carrier hideout', u: U[1], subject: HIM, lookRadius: 2.5, kicker: 'Stop 2 · A place to hide', pal: [0xb8a27a, 0x1b2340],
     facts: ['Fluffles uses this tan pet carrier as a little house. Soft navy fleece lines the floor.',
       'Guinea pigs like a cave or a little hidey house to sleep and hide in.',                                    // [H]
       'Guinea pigs talk with chutts, squeaks, whistles, purrs and chirps. A purr usually means a guinea pig feels content.',   // [P]
       'Space matters: one guinea pig needs a living space of about 7 square feet, plus 1 to 2 square feet for each extra guinea pig.'],   // [H]
     fun: 'My house has forty windows. I counted. Then I napped.',
     quiz: { q: 'What does a guinea pig purr usually mean?', choices: ['It feels content', 'It is hungry', 'It is cold'], answer: 0, why: 'Guinea pigs make many sounds. A purr is usually a sign that a guinea pig feels content.' } },
-  { title: 'The hay pile', u: U[2], kicker: 'Stop 3 · Timothy hay', pal: [0xc7c08a, 0x9fd23a],
+  { title: 'The hay pile', u: U[2], subject: HIM, lookRadius: 2.5, kicker: 'Stop 3 · Timothy hay', pal: [0xc7c08a, 0x9fd23a],
     facts: ['Grass hay, like this timothy hay, should make up about 75 percent of what a guinea pig eats every day.',   // [V]
       'A guinea pig has 20 teeth, and they keep growing for its whole life.',                                     // [Z][V]
       'Chewing grass hay all day wears the teeth down, so they do not grow too long.',                            // [V]
       'Grass hay and fresh, clean water should be there for a guinea pig at all times.'],                         // [H]
     fun: 'This is not a mess. This is a buffet you can also nap in.',
     quiz: { q: 'Why do guinea pigs need to chew hay every day?', choices: ['Their teeth keep growing', 'To stay warm', 'To build a nest'], answer: 0, why: 'All of their teeth grow continuously. Chewing grass hay wears them down.' } },
-  { title: 'Greens and water', u: U[3], kicker: 'Stop 4 · Vitamin C', pal: [0xc8141a, 0x3d8a22],
+  { title: 'Greens and water', u: U[3], subject: HIM, lookRadius: 2.5, kicker: 'Stop 4 · Vitamin C', pal: [0xc8141a, 0x3d8a22],
     facts: ['Guinea pigs, like humans, cannot make their own vitamin C. It has to come from their food every day.',   // [V][H]
       'Red and green bell peppers, parsley, cauliflower and broccoli are vegetables high in vitamin C.',          // [V]
       'A handful of fresh leafy vegetables a day is great. Fruit and treats should be just a little.'],          // [H]
@@ -66,7 +67,7 @@ export const STOPS = [
       'Eating in a group means each cavy spends less time watching for danger.'],   // [A]
     fun: 'Golden hour is snack hour. Then it is time to head home.',
     quiz: { q: 'When are wild cavies especially active?', choices: ['Around dawn and dusk', 'Only at midnight', 'Never in daylight'], answer: 0, why: 'Wild cavies are active by day, and especially around dawn and dusk.' } },
-  { title: 'Home sweet home', u: U[9], kicker: 'Stop 10 · The quilted cave', pal: [0xe08a3a, 0x1b2340],
+  { title: 'Home sweet home', u: U[9], subject: HIM, lookRadius: 2.5, kicker: 'Stop 10 · The quilted cave', pal: [0xe08a3a, 0x1b2340],
     facts: ['Back home, where pet guinea pigs belong: indoors, away from drafts and very hot or cold temperatures.',   // [H]
       'A happy guinea pig may jump straight up in the air. This is called popcorning!',                           // [H][Z2]
       'Guinea pigs are very social animals and usually do better with a buddy.',                                   // [V]
