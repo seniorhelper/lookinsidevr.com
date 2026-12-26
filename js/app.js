@@ -1,12 +1,12 @@
-﻿// LookInsideVR ride engine v6 â€” seated, hands-free, recliner-ready, comfort-first. World contract: WORLD-API.md
+// LookInsideVR ride engine v6 — seated, hands-free, recliner-ready, comfort-first. World contract: WORLD-API.md
 import * as THREE from 'three';
 // ?v= cache key: bump it in ALL places together (play/index.html: app.js, play.css and the modulepreload links; here: the
 // imports below and the world import; js/fx/pod.js: its decor.js import). A module loaded under two URLs runs twice.
-import { WORLDS, WORLD_LIST } from './worlds.js?v=8.0.1';
-import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=8.0.1';
-import { createGame } from './game/game.js?v=8.0.1';
-import { buildPod } from './fx/pod.js?v=8.0.1';
-import { createSfx } from './fx/sfx.js?v=8.0.1';
+import { WORLDS, WORLD_LIST } from './worlds.js?v=8.0.2';
+import { buildDecor, buildGuide, softMat, ENV, NOISE } from './decor.js?v=8.0.2';
+import { createGame } from './game/game.js?v=8.0.2';
+import { buildPod } from './fx/pod.js?v=8.0.2';
+import { createSfx } from './fx/sfx.js?v=8.0.2';
 
 const params = new URLSearchParams(location.search);
 // v2 realism worlds live in js/worlds/<id>/world.js (see WORLD-API.md). ?classic=1 forces the v1 tube.
@@ -31,7 +31,7 @@ if (W_META && W_META.look) {
 }
 // start card: an honest message and the other worlds, then stop (used for an unknown id, a world still being built, no WebGL)
 function haltCard(title, body) {
-  document.title = title + ' â€” LookInsideVR';
+  document.title = title + ' — LookInsideVR';
   document.getElementById('world-name').textContent = title; document.getElementById('world-blurb').textContent = body;
   const l = document.getElementById('loading'); if (l) l.hidden = true;
   document.querySelector('#overlay .row').hidden = true; document.querySelector('#overlay .modes').hidden = true; document.getElementById('back-btn').hidden = true;
@@ -44,7 +44,7 @@ if (PRELOAD[WORLD_ID] && !params.has('classic')) for (const as of ['fetch', 'ima
   const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.crossOrigin = 'anonymous'; l.href = `/assets/${WORLD_ID}/${f}`; document.head.appendChild(l); });
 if (!W_META) await haltCard('World not found', 'There is no world with that name. Please pick one of the worlds below.');
 if (!params.has('classic') || !WORLD) {
-  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=8.0.1`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
+  try { const m = await import(`./worlds/${WORLD_ID}/world.js?v=8.0.2`); WORLD = { ...(WORLD || {}), ...m.default }; hasV2 = true; }
   catch (e) { console.warn('[liv] no v2 module for', WORLD_ID, WORLD ? '- using classic' : '', e && e.message);
     // a missing file reads "failed to fetch / import"; anything else (a syntax error in the module) is a real load failure
     if (!/fetch|import|module script/i.test(String(e && e.message))) loadFail = String(e && e.name || 'Error'); }
@@ -62,7 +62,7 @@ const MENU = WORLD_LIST.filter(w => !w.look || w.id === lookPick(w.page));   // 
 const NEXT_RIDE = MENU[(MENU.findIndex(w => w === W_META || (w.look && w.page === W_META.page)) + 1) % MENU.length];
 { const nr = document.getElementById('next-ride'); if (nr && NEXT_RIDE) { const a = document.createElement('a'); a.href = '/play/?w=' + NEXT_RIDE.id; a.textContent = NEXT_RIDE.short;
   nr.textContent = 'Next ride: '; nr.appendChild(a); nr.hidden = false; } }
-document.title = WORLD.name + ' â€” LookInsideVR';
+document.title = WORLD.name + ' — LookInsideVR';
 
 /* ---------------- settings (saved per viewer) ---------------- */
 // vig: comfort frame (edge vignette). It was never actually drawn before v3 (a comment had swallowed the line that added it),
@@ -731,7 +731,7 @@ if (GRAPH) { const s0 = segStops[rSeg][0]; rS = s0 ? Math.max(0, s0.at - s0.Rc *
 let riderVel = 0;
 let currentStop = -1, factIndex = 0, nextStopIdx = 0, stopTimer = 0, lapTime = 0, recenterT = -1, autoRecenterT = -1;
 const riderF = mkF(), aheadF = mkF(), targetQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
-// the view only ever turns left/right with the route (never tilts or rolls) â€” much easier on the stomach
+// the view only ever turns left/right with the route (never tilts or rolls) — much easier on the stomach
 const riderTargetQuat = (u, out) => {
   if (GRAPH) { relFrame(3, aheadF); routeFrame(rSeg, rS, riderF); tmpB.subVectors(aheadF.pos, riderF.pos); return out.setFromAxisAngle(UP, Math.atan2(-tmpB.x, -tmpB.z)); }
   frameAt(u, riderF); return out.setFromAxisAngle(UP, stopYaw(u, Math.atan2(-riderF.T.x, -riderF.T.z))); };
@@ -773,13 +773,13 @@ function recenterNow() {
   } else { yaw = pitch = 0; camera.rotation.set(0, 0, 0); seat.quaternion.identity(); seat.position.set(0, 0, 0); }
   uiAnchor.rotation.y = 0;
 }
-function startRecenter() { recenterT = 3; toast('Look where you want "forward"', 'Recentering in 3â€¦', 1.2); }
+function startRecenter() { recenterT = 3; toast('Look where you want "forward"', 'Recentering in 3…', 1.2); }
 
 function showIntro() {
   state = 'intro'; setMap(false); showInfo(true);
   const mission = game.mode === 'mission';
-  drawInfo({ kicker: 'LookInsideVR Â· ' + WORLD.short + (mission ? ' Â· Mission' : ''), title: WORLD.introTitle, body: WORLD.introBody + ' Look at any button for a moment to choose it. No controllers needed.',
-    footer: mission ? 'Your missions: ' + game.missions.map(m => m.title).join(' Â· ') : WORLD.guide.name + ': ' + WORLD.introFun, page: '' });
+  drawInfo({ kicker: 'LookInsideVR · ' + WORLD.short + (mission ? ' · Mission' : ''), title: WORLD.introTitle, body: WORLD.introBody + ' Look at any button for a moment to choose it. No controllers needed.',
+    footer: mission ? 'Your missions: ' + game.missions.map(m => m.title).join(' · ') : WORLD.guide.name + ': ' + WORLD.introFun, page: '' });
   layoutRow(infoButtons, [btnIntroSettings, btnIntroCenter, btnMode, btnStart], -0.55, -2.0, 0.05);
 }
 let rideDist = 0, stopReal = false;   // metres ridden this run; false while the stop panel is only the lap summary
@@ -789,14 +789,14 @@ function setMode(m) {
   game.setMode(m); rideDist = 0; const mission = game.mode === 'mission';
   btnMode.setLabel(mission ? 'Mode: Mission' : 'Mode: Explore'); btnMode.setSelected(mission);
   for (const k of ['explore', 'mission']) if (modeEls[k]) { const on = k === game.mode; modeEls[k].setAttribute('aria-checked', on ? 'true' : 'false'); modeEls[k].classList.toggle('on', on); }
-  if (modeEls.note) { const r = game.saved(); modeEls.note.textContent = mission ? game.missions.map(x => x.title).join(' Â· ') + (r.best ? `. Your best score: ${r.best}${r.badge ? ', badge earned' : ''}.` : '.') : ''; }
+  if (modeEls.note) { const r = game.saved(); modeEls.note.textContent = mission ? game.missions.map(x => x.title).join(' · ') + (r.best ? `. Your best score: ${r.best}${r.badge ? ', badge earned' : ''}.` : '.') : ''; }
   if (state === 'intro') showIntro();
 }
 function beginRide() {
   riderTargetQuat(riderS / L + 0.004, targetQ); rig.quaternion.copy(targetQ); rig.updateMatrixWorld(true);
   state = 'ride'; showInfo(false); nextStopIdx = 0; faceHead(); game.begin(); rideDist = 0;
-  if (game.mode === 'mission') factToast('Your missions', game.missions.map(m => m.title).join(' Â· ') + '. Glance down for the menu and your score.', 9);
-  else toast('Glance down for the menu', 'Pause Â· Speed Â· Settings Â· Map Â· View Â· Recenter Â· Exit', 6);
+  if (game.mode === 'mission') factToast('Your missions', game.missions.map(m => m.title).join(' · ') + '. Glance down for the menu and your score.', 9);
+  else toast('Glance down for the menu', 'Pause · Speed · Settings · Map · View · Recenter · Exit', 6);
 }
 function arriveStop(i) {
   settingsGroup.visible = false; setMap(false);
@@ -1276,7 +1276,7 @@ function frame(time) {
   // timers: recenter countdown, exit confirm, toast
   if (autoRecenterT > 0) { autoRecenterT -= rawDt; if (autoRecenterT <= 0) recenterNow(); }
   if (recenterT > 0) { const before = Math.ceil(recenterT); recenterT -= rawDt; const now = Math.ceil(recenterT);
-    if (recenterT <= 0) { recenterNow(); toast('Centered', 'Sit back and enjoy the ride', 2.5); } else if (now !== before) toast('Look where you want "forward"', `Recentering in ${now}â€¦`, 1.2); }
+    if (recenterT <= 0) { recenterNow(); toast('Centered', 'Sit back and enjoy the ride', 2.5); } else if (now !== before) toast('Look where you want "forward"', `Recentering in ${now}…`, 1.2); }
   if (lookArm > 0) lookArm -= rawDt;
   if (exitArm > 0) { exitArm -= rawDt; if (exitArm <= 0) { hudExit.setLabel('Exit'); hudExit.setSelected(false); } }
   if (toastT > 0) { toastT -= rawDt; toastAge += rawDt; toastMesh.material.opacity = Math.max(0, Math.min(1, toastAge / 0.25, toastT / 0.4)); if (toastT <= 0) hideToast(); }

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -6,21 +6,21 @@
 <!-- Only this site's own files may load or run here. The sha256 is the inline import map below (check or refresh it with: node tools/csp-hash.mjs). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-md1DOZd2tUXcGJyJCne9ciY+JWvHp2MKAnLRBrI4yIU='; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: https://vra-pass.pages.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Ride â€” LookInsideVR</title>
+<title>Ride — LookInsideVR</title>
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://www.lookinsidevr.com/play/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#ff2d8a">
-<link rel="stylesheet" href="/css/play.css?v=8.0.1">
+<link rel="stylesheet" href="/css/play.css?v=8.0.2">
 <!-- the import map must stay above every module preload and module script -->
 <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
 <link rel="modulepreload" href="/vendor/three/three.module.min.js">
-<link rel="modulepreload" href="/js/app.js?v=8.0.1">
-<link rel="modulepreload" href="/js/worlds.js?v=8.0.1">
-<link rel="modulepreload" href="/js/decor.js?v=8.0.1">
-<link rel="modulepreload" href="/js/game/game.js?v=8.0.1">
-<link rel="modulepreload" href="/js/fx/pod.js?v=8.0.1">
-<link rel="modulepreload" href="/js/fx/sfx.js?v=8.0.1">
+<link rel="modulepreload" href="/js/app.js?v=8.0.2">
+<link rel="modulepreload" href="/js/worlds.js?v=8.0.2">
+<link rel="modulepreload" href="/js/decor.js?v=8.0.2">
+<link rel="modulepreload" href="/js/game/game.js?v=8.0.2">
+<link rel="modulepreload" href="/js/fx/pod.js?v=8.0.2">
+<link rel="modulepreload" href="/js/fx/sfx.js?v=8.0.2">
 </head>
 <body>
 <canvas id="c" aria-label="3D ride view"></canvas>
@@ -28,9 +28,9 @@
 <div id="overlay">
   <div class="card">
     <p class="kicker">LookInsideVR</p>
-    <h1 id="world-name">Loadingâ€¦</h1>
+    <h1 id="world-name">Loading…</h1>
     <p id="world-blurb"></p>
-    <div id="loading" hidden role="status" aria-live="polite"><p class="load-label">Building your worldâ€¦ <b id="load-pct">0%</b></p><div class="load-bar"><i id="load-fill"></i></div></div>
+    <div id="loading" hidden role="status" aria-live="polite"><p class="load-label">Building your world… <b id="load-pct">0%</b></p><div class="load-bar"><i id="load-fill"></i></div></div>
     <div id="look" class="look" role="radiogroup" aria-label="Look of this ride" hidden>
       <button type="button" role="radio" aria-checked="false" data-w="reef"><b>Realistic</b></button><button type="button" role="radio" aria-checked="false" data-w="ocean"><b>Cartoon</b></button>
       <p>Two looks of the same ride. Switching reloads the ride.</p>
@@ -41,7 +41,7 @@
     </div>
     <p id="mode-note" aria-live="polite"></p>
     <div class="row">
-      <button id="enter-vr" class="primary" type="button" disabled>Checking for headsetâ€¦</button>
+      <button id="enter-vr" class="primary" type="button" disabled>Checking for headset…</button>
       <button id="play-screen" type="button" disabled>Play on this screen</button>
     </div>
     <p id="xr-note"></p>
@@ -57,6 +57,6 @@
   </div>
 </div>
 <script src="/js/pass-lock.js?v=1" data-game="lookinsidevr" data-free="body" data-part="ride" data-demo="The Human Body ride" data-name="LookInsideVR"></script>
-<script type="module" src="/js/app.js?v=8.0.1"></script>
+<script type="module" src="/js/app.js?v=8.0.2"></script>
 </body>
 </html>
